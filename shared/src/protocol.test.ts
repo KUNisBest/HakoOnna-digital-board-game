@@ -48,6 +48,11 @@ test("all supported game actions require a usable actionId", () => {
       type: "turn.endHakoOnna",
       actionId: "action-004",
     },
+    {
+      type: "visitor.move",
+      roomId: "living-room",
+      actionId: "action-005",
+    },
   ];
 
   for (const action of actions) {
@@ -57,7 +62,7 @@ test("all supported game actions require a usable actionId", () => {
     gameActionPayloadSchema.parse({
       type: "noise.flip",
       cardPosition: 6,
-      actionId: "action-005",
+      actionId: "action-006",
     }),
   );
   assert.throws(() =>

@@ -3,6 +3,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type FormEvent,
 } from "react";
 
@@ -17,8 +18,13 @@ import {
 import type {
   ClientSession,
   GameActionPayload,
+  MapRoomSnapshot,
+  MapTileSnapshot,
+  PublicBoardView,
   RoomSnapshot,
 } from "@hako/shared";
+
+import { mapTileAsset } from "./mapAssets.ts";
 
 const SESSION_KEY = "hako-onna-session-v1";
 
@@ -365,72 +371,97 @@ export function App() {
                   : game.phase === "VISITOR_MAIN_ACTION"
                     ? game.pendingTrigger === "time-overdue"
                       ? "Time Overdue 已待处理。完成本回合后进入箱女回合。"
-                      : "你避开了声音。本原型的主动作以结束回合代表。"
+                      : "你避开了声音。请选择一个通过门或楼梯连接的相邻房间。"
                     : "箱女行动。结束回合后，六张杂音牌会重新洗混。"}
               </p>
             </div>
 
-            <div className="noise-board" aria-label="三列两行杂音卡">
-              {game.noise.cards.map((card) => {
-                const selectable =
-                  snapshot.you.canAct &&
-                  game.phase === "VISITOR_NOISE_STEP" &&
-                  card.selectable;
-                return (
-                  <button
-                    key={card.position}
-                    className={[
-                      "noise-card",
-                      card.status,
-                      card.value !== null ? `value-${card.value}` : "",
-                      selectedCard === card.position ? "selected" : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" ")}
-                    onClick={() => {
-                      if (selectable) {
-                        setSelection(card.position);
-                      }
-                    }}
-                    disabled={!selectable}
-                    aria-pressed={selectedCard === card.position}
-                    aria-label={cardLabel(card.status, card.position, card.value)}
-                  >
-                    <span className="card-index">
-                      {String(card.position + 1).padStart(2, "0")}
-                    </span>
-                    {card.status === "face-down" ? (
-                      <>
-                        <span className="card-eye" aria-hidden="true">
-                          ◉
-                        </span>
-                        <span className="card-caption">NOISE</span>
-                      </>
-                    ) : card.status === "revealed" ? (
-                      <>
-                        <strong className="card-value">{card.value}</strong>
-                        <span className="card-caption">公开</span>
-                      </>
-                    ) : (
-                      <>
-                        <span className="empty-mark" aria-hidden="true">
-                          ×
-                        </span>
-                        <span className="card-caption">已取走</span>
-                      </>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+            {game.phase === "VISITOR_NOISE_STEP" ? (
+              <div className="noise-board" aria-label="三列两行杂音卡">
+                {game.noise.cards.map((card) => {
+                  const selectable =
+                    snapshot.you.canAct &&
+                    game.phase === "VISITOR_NOISE_STEP" &&
+                    card.selectable;
+                  return (
+                    <button
+                      key={card.position}
+                      className={[
+                        "noise-card",
+                        card.status,
+                        card.value !== null ? `value-${card.value}` : "",
+                        selectedCard === card.position ? "selected" : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
+                      onClick={() => {
+                        if (selectable) {
+                          setSelection(card.position);
+                        }
+                      }}
+                      disabled={!selectable}
+                      aria-pressed={selectedCard === card.position}
+                      aria-label={cardLabel(
+                        card.status,
+                        card.position,
+                        card.value,
+                      )}
+                    >
+                      <span className="card-index">
+                        {String(card.position + 1).padStart(2, "0")}
+                      </span>
+                      {card.status === "face-down" ? (
+                        <>
+                          <span className="card-eye" aria-hidden="true">
+                            ◉
+                          </span>
+                          <span className="card-caption">NOISE</span>
+                        </>
+                      ) : card.status === "revealed" ? (
+                        <>
+                          <strong className="card-value">{card.value}</strong>
+                          <span className="card-caption">公开</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="empty-mark" aria-hidden="true">
+                            ×
+                          </span>
+                          <span className="card-caption">已取走</span>
+                        </>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : snapshot.board ? (
+              <MapBoard
+                board={snapshot.board}
+                canMove={snapshot.you.canAct}
+                busy={busy}
+                onMove={(roomId) => {
+                  void handleAction({
+                    type: "visitor.move",
+                    roomId,
+                    actionId: newActionId(),
+                  });
+                }}
+              />
+            ) : null}
 
             <div className="action-deck">
               <div className="selection-copy">
                 <span>当前行动</span>
                 <strong>
-                  {selectedCard === null
-                    ? "尚未选择卡牌"
-                    : `第 ${selectedCard + 1} 张`}
+                  {game.phase === "VISITOR_NOISE_STEP"
+                    ? selectedCard === null
+                      ? "尚未选择卡牌"
+                      : `第 ${selectedCard + 1} 张`
+                    : game.phase === "VISITOR_MAIN_ACTION"
+                      ? snapshot.board?.mainActionUsed
+                        ? "移动已完成"
+                        : "请选择相邻房间"
+                      : "箱女行动"}
                 </strong>
               </div>
               {snapshot.you.canAct &&
@@ -474,18 +505,22 @@ export function App() {
                 </>
               ) : snapshot.you.canAct &&
                 game.phase === "VISITOR_MAIN_ACTION" ? (
-                <button
-                  className="primary-button compact"
-                  disabled={busy}
-                  onClick={() =>
-                    void handleAction({
-                      type: "turn.endVisitor",
-                      actionId: newActionId(),
-                    })
-                  }
-                >
-                  结束访客回合
-                </button>
+                snapshot.board?.mainActionUsed ? (
+                  <button
+                    className="primary-button compact"
+                    disabled={busy}
+                    onClick={() =>
+                      void handleAction({
+                        type: "turn.endVisitor",
+                        actionId: newActionId(),
+                      })
+                    }
+                  >
+                    结束访客回合
+                  </button>
+                ) : (
+                  <span className="waiting-chip">选择高亮房间</span>
+                )
               ) : snapshot.you.canAct && game.phase === "HAKO_TURN" ? (
                 <button
                   className="danger-button compact"
@@ -506,7 +541,8 @@ export function App() {
               )}
             </div>
 
-            {game.noise.passBlockedByZero ? (
+            {game.phase === "VISITOR_NOISE_STEP" &&
+            game.noise.passBlockedByZero ? (
               <p className="rule-note">
                 数值 0 已经公开：本局不能再用取走杂音牌的方式跳过回合。
               </p>
@@ -526,6 +562,185 @@ export function App() {
         </section>
       ) : null}
     </main>
+  );
+}
+
+function MapBoard({
+  board,
+  canMove,
+  busy,
+  onMove,
+}: {
+  board: PublicBoardView;
+  canMove: boolean;
+  busy: boolean;
+  onMove: (roomId: string) => void;
+}) {
+  const firstFloor = board.tiles.filter((tile) => tile.floor === "first");
+  const detached = board.tiles.filter((tile) => tile.floor !== "first");
+  const columns = firstFloor.map((tile) => tile.column);
+  const rows = firstFloor.map((tile) => tile.row);
+  const minColumn = Math.min(...columns);
+  const minRow = Math.min(...rows);
+  const maxColumn = Math.max(...columns);
+  const maxRow = Math.max(...rows);
+  const currentRoom = board.rooms.find(
+    (room) => room.roomId === board.currentRoomId,
+  );
+  const floorStyle: CSSProperties = {
+    gridTemplateColumns: `repeat(${maxColumn - minColumn + 1}, minmax(0, 1fr))`,
+    gridTemplateRows: `repeat(${maxRow - minRow + 1}, auto)`,
+  };
+
+  return (
+    <section className="map-board" aria-label="宅邸地图">
+      <div className="map-status">
+        <div>
+          <span>当前位置</span>
+          <strong>{currentRoom?.name ?? "箱女席位"}</strong>
+        </div>
+        <p>
+          {canMove && !board.mainActionUsed
+            ? "高亮房间可通过门或楼梯到达。"
+            : "访客位置已同步。"}
+        </p>
+      </div>
+
+      <div className="map-floor">
+        <p className="map-floor-title">1F · 主楼层</p>
+        <div className="map-floor-grid" style={floorStyle}>
+          {firstFloor.map((tile) => (
+            <MapTileCard
+              key={tile.tileId}
+              tile={tile}
+              board={board}
+              canMove={canMove}
+              busy={busy}
+              onMove={onMove}
+              style={{
+                gridColumn: tile.column - minColumn + 1,
+                gridRow: tile.row - minRow + 1,
+              }}
+            />
+          ))}
+        </div>
+      </div>
+
+      <div className="map-detached">
+        {detached.map((tile) => (
+          <MapTileCard
+            key={tile.tileId}
+            tile={tile}
+            board={board}
+            canMove={canMove}
+            busy={busy}
+            onMove={onMove}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function MapTileCard({
+  tile,
+  board,
+  canMove,
+  busy,
+  onMove,
+  style,
+}: {
+  tile: MapTileSnapshot;
+  board: PublicBoardView;
+  canMove: boolean;
+  busy: boolean;
+  onMove: (roomId: string) => void;
+  style?: CSSProperties;
+}) {
+  const rooms = board.rooms.filter((room) => room.tileId === tile.tileId);
+  const asset = mapTileAsset(tile.tileId);
+  const floorLabel =
+    tile.floor === "second"
+      ? "2F"
+      : tile.floor === "basement"
+        ? "B"
+        : null;
+
+  return (
+    <article className="map-tile" style={style}>
+      {asset ? (
+        <img src={asset} alt="" draggable={false} />
+      ) : (
+        <div className="map-asset-missing">{tile.title}</div>
+      )}
+      {floorLabel ? <span className="map-floor-badge">{floorLabel}</span> : null}
+      <div className="map-room-layer">
+        {rooms.map((room) => (
+          <MapRoomZone
+            key={room.roomId}
+            room={room}
+            board={board}
+            canMove={canMove}
+            busy={busy}
+            onMove={onMove}
+          />
+        ))}
+      </div>
+    </article>
+  );
+}
+
+function MapRoomZone({
+  room,
+  board,
+  canMove,
+  busy,
+  onMove,
+}: {
+  room: MapRoomSnapshot;
+  board: PublicBoardView;
+  canMove: boolean;
+  busy: boolean;
+  onMove: (roomId: string) => void;
+}) {
+  const occupants = board.occupants.filter(
+    (occupant) => occupant.roomId === room.roomId,
+  );
+  const available = canMove && board.availableMoves.includes(room.roomId);
+  const current = board.currentRoomId === room.roomId;
+
+  return (
+    <button
+      type="button"
+      className={[
+        "map-room-zone",
+        `room-${room.area}`,
+        available ? "move-target" : "",
+        current ? "current-room" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      disabled={!available || busy}
+      onClick={() => {
+        if (available) {
+          onMove(room.roomId);
+        }
+      }}
+      aria-label={`${room.name}${available ? "，可移动" : ""}`}
+    >
+      <span className="map-room-name">{room.name}</span>
+      <small>{room.subtitle}</small>
+      {occupants.length > 0 ? (
+        <span className="map-occupants">
+          {occupants.map((occupant) => (
+            <span className="map-pawn" key={occupant.playerId}>
+              {occupant.displayName.slice(0, 1)}
+              <em>{occupant.displayName}</em>
+            </span>
+          ))}
+        </span>
+      ) : null}
+    </button>
   );
 }
 

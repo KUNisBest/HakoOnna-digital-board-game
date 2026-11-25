@@ -7,6 +7,7 @@ import type {
   GameActionPayload,
   JoinRoomPayload,
   PlayerRole,
+  PublicBoardView,
   ReconnectPayload,
   ReconnectResponse,
   RoomDescription,
@@ -15,6 +16,17 @@ import type {
   SessionResponse,
 } from "@hako/shared";
 
+import {
+  availableMoves,
+  boardLinks,
+  createBoard,
+  moveVisitor,
+  placeVisitors,
+  publicBoardRooms,
+  publicBoardTiles,
+  roomName,
+  type BoardState,
+} from "../game/board.ts";
 import {
   RuleError,
   createNoiseGame,
@@ -44,8 +56,11 @@ interface RoomRecord {
   code: string;
   hostPlayerId: string;
   status: RoomStatus;
+  revision: number;
   players: PlayerRecord[];
   game: NoiseGameState | null;
+  board: BoardState | null;
+  processedActions: Record<string, string>;
   eventLog: string[];
   createdAt: number;
   updatedAt: number;
@@ -63,6 +78,8 @@ export interface RoomManagerOptions {
   roomCodeFactory?: RoomCodeFactory;
   shuffleCards?: ShuffleCards;
   selectHakoOnna?: HakoSelector;
+  shuffleRooms?: (tileIds: string[]) => string[];
+  selectHakoStart?: (roomIds: string[]) => string;
   now?: () => number;
 }
 
@@ -81,6 +98,8 @@ export class RoomManager {
   readonly #roomCodeFactory: RoomCodeFactory;
   readonly #shuffleCards: ShuffleCards | undefined;
   readonly #selectHakoOnna: HakoSelector;
+  readonly #shuffleRooms: ((tileIds: string[]) => string[]) | undefined;
+  readonly #selectHakoStart: ((roomIds: string[]) => string) | undefined;
   readonly #now: () => number;
 
   constructor(options: RoomManagerOptions = {}) {
@@ -88,6 +107,8 @@ export class RoomManager {
     this.#shuffleCards = options.shuffleCards;
     this.#selectHakoOnna =
       options.selectHakoOnna ?? ((playerIds) => randomItem(playerIds));
+    this.#shuffleRooms = options.shuffleRooms;
+    this.#selectHakoStart = options.selectHakoStart;
     this.#now = options.now ?? Date.now;
   }
 
@@ -195,6 +216,13 @@ export class RoomManager {
         player.id === hakoOnnaId ? "hako-onna" : "visitor";
     }
     const visitorOrder = playerIds.filter((id) => id !== hakoOnnaId);
+    const board = createBoard({
+      ...(this.#shuffleRooms ? { shuffle: this.#shuffleRooms } : {}),
+      ...(this.#selectHakoStart
+        ? { selectHakoStart: this.#selectHakoStart }
+        : {}),
+    });
+    placeVisitors(board, visitorOrder);
     room.game = createNoiseGame({
       hakoOnnaId,
       visitorOrder,
@@ -202,6 +230,9 @@ export class RoomManager {
         ? { shuffleCards: this.#shuffleCards }
         : {}),
     });
+    room.board = board;
+    room.revision = 0;
+    room.processedActions = {};
     room.status = "playing";
     this.#appendLog(room, "游戏开始，杂音牌已按 3×2 面朝下排列。");
     this.#touch(room);
@@ -215,8 +246,50 @@ export class RoomManager {
   ): ActionResult {
     const room = this.#requireRoom(roomCode);
     this.#requirePlayer(room, playerId);
-    if (room.status !== "playing" || !room.game) {
+    if (room.status !== "playing" || !room.game || !room.board) {
       throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
+    }
+
+    const signature = actionSignature(action, playerId);
+    const processedSignature = room.processedActions[action.actionId];
+    if (processedSignature) {
+      if (processedSignature !== signature) {
+        throw new RuleError(
+          "ACTION_ID_CONFLICT",
+          "同一个 actionId 不能用于不同动作。",
+        );
+      }
+      return {
+        snapshot: this.#snapshotFor(room, playerId),
+        duplicate: true,
+      };
+    }
+
+    if (action.type === "visitor.move") {
+      if (room.game.phase !== "VISITOR_MAIN_ACTION") {
+        throw new RuleError(
+          "INVALID_PHASE",
+          "只有访客主动作阶段可以移动。",
+        );
+      }
+      if (currentVisitorId(room.game) !== playerId) {
+        throw new RuleError(
+          "NOT_CURRENT_VISITOR",
+          "只有当前访客可以移动。",
+        );
+      }
+      moveVisitor(room.board, playerId, action.roomId);
+      room.revision += 1;
+      room.processedActions[action.actionId] = signature;
+      this.#appendLog(
+        room,
+        `${this.#requirePlayer(room, playerId).displayName} 移动到了 ${roomName(action.roomId)}。`,
+      );
+      this.#touch(room);
+      return {
+        snapshot: this.#snapshotFor(room, playerId),
+        duplicate: false,
+      };
     }
 
     let result;
@@ -263,8 +336,16 @@ export class RoomManager {
       }
     }
 
+    const previousPhase = room.game.phase;
     room.game = result.state;
     if (!result.duplicate) {
+      if (result.state.phase !== "VISITOR_MAIN_ACTION") {
+        room.board.mainActionUsed = false;
+      } else if (previousPhase !== "VISITOR_MAIN_ACTION") {
+        room.board.mainActionUsed = false;
+      }
+      room.revision += 1;
+      room.processedActions[action.actionId] = signature;
       this.#appendGameEvents(room, playerId, result.events);
       this.#touch(room);
     }
@@ -331,8 +412,11 @@ export class RoomManager {
           code,
           hostPlayerId: "",
           status: "lobby",
+          revision: 0,
           players: [],
           game: null,
+          board: null,
+          processedActions: {},
           eventLog: [],
           createdAt: timestamp,
           updatedAt: timestamp,
@@ -377,6 +461,42 @@ export class RoomManager {
     const viewer = this.#requirePlayer(room, viewerId);
     const game = room.game ? publicNoiseView(room.game) : null;
     const canAct = game?.actorId === viewerId;
+    let board: PublicBoardView | null = null;
+    if (room.board && room.game) {
+      const moves =
+        canAct &&
+        room.game.phase === "VISITOR_MAIN_ACTION" &&
+        !room.board.mainActionUsed
+          ? availableMoves(room.board, viewerId)
+          : [];
+      if (game && canAct && moves.length > 0) {
+        game.allowedActions.push("visitor.move");
+      }
+      board = {
+        tiles: publicBoardTiles(room.board.tiles),
+        rooms: publicBoardRooms(),
+        links: boardLinks(room.board),
+        occupants: Object.entries(room.board.positions).flatMap(
+          ([playerId, roomId]) => {
+            const player = room.players.find(
+              (candidate) => candidate.id === playerId,
+            );
+            return player?.role === "visitor"
+              ? [
+                  {
+                    playerId,
+                    displayName: player.displayName,
+                    roomId,
+                  },
+                ]
+              : [];
+          },
+        ),
+        availableMoves: moves,
+        currentRoomId: room.board.positions[viewerId] ?? null,
+        mainActionUsed: room.board.mainActionUsed,
+      };
+    }
     if (game && !canAct) {
       game.allowedActions = [];
     }
@@ -384,7 +504,7 @@ export class RoomManager {
     return {
       roomCode: room.code,
       status: room.status,
-      revision: room.game?.revision ?? 0,
+      revision: room.revision,
       players: room.players.map((player) => ({
         playerId: player.id,
         displayName: player.displayName,
@@ -406,6 +526,7 @@ export class RoomManager {
         room.players.length <= 5 &&
         room.players.every((player) => player.connected),
       game,
+      board,
       log: [...room.eventLog],
     };
   }
@@ -481,6 +602,30 @@ function sessionFor(room: RoomRecord, player: PlayerRecord): ClientSession {
     playerId: player.id,
     reconnectToken: player.reconnectToken,
   };
+}
+
+function currentVisitorId(game: NoiseGameState): string {
+  const visitorId = game.visitorOrder[game.currentVisitorIndex];
+  if (!visitorId) {
+    throw new RuleError("INVALID_VISITOR_ORDER", "无法确定当前访客。");
+  }
+  return visitorId;
+}
+
+function actionSignature(
+  action: GameActionPayload,
+  playerId: string,
+): string {
+  switch (action.type) {
+    case "noise.flip":
+    case "noise.pass":
+      return `${action.type}:${playerId}:${action.cardPosition}`;
+    case "visitor.move":
+      return `${action.type}:${playerId}:${action.roomId}`;
+    case "turn.endVisitor":
+    case "turn.endHakoOnna":
+      return `${action.type}:${playerId}`;
+  }
 }
 
 function generateRoomCode(): string {

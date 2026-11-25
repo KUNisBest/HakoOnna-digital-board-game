@@ -1,3 +1,5 @@
+import type { PublicBoardView } from "./board.ts";
+
 export type RoomStatus = "lobby" | "playing";
 export type PlayerRole = "unassigned" | "hako-onna" | "visitor";
 export type GamePhase =
@@ -61,6 +63,7 @@ export interface RoomSnapshot {
   };
   canStart: boolean;
   game: PublicNoiseView | null;
+  board: PublicBoardView | null;
   log: string[];
 }
 

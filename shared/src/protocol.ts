@@ -34,6 +34,12 @@ const actionIdSchema = z
   .max(100, "actionId 过长。");
 
 const cardPositionSchema = z.number().int().min(0).max(5);
+const roomIdSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .regex(/^[a-z0-9-]+$/, "目标房间无效。");
 
 export const gameActionPayloadSchema = z.discriminatedUnion("type", [
   z.object({
@@ -52,6 +58,11 @@ export const gameActionPayloadSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("turn.endHakoOnna"),
+    actionId: actionIdSchema,
+  }),
+  z.object({
+    type: z.literal("visitor.move"),
+    roomId: roomIdSchema,
     actionId: actionIdSchema,
   }),
 ]);

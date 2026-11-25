@@ -79,7 +79,9 @@ test("Socket.IO room flow assigns roles, hides values, and resumes a seat", asyn
   const gameServer = createGameServer({
     roomCodeFactory: () => "TEST24",
     shuffleCards: (values) => [...values],
+    shuffleRooms: (tileIds) => [...tileIds],
     selectHakoOnna: (playerIds) => playerIds[2] ?? playerIds[0] ?? "",
+    selectHakoStart: () => "red-bedroom",
     serveClient: false,
   });
   await gameServer.app.listen({ host: "127.0.0.1", port: 0 });
@@ -188,6 +190,20 @@ test("Socket.IO room flow assigns roles, hides values, and resumes a seat", asyn
       duplicateFlip.data.snapshot.revision,
       firstFlip.data.snapshot.revision,
     );
+    const destination = firstFlip.data.snapshot.board?.availableMoves[0];
+    assert.ok(destination);
+    const moved = await emitAck<ActionResult>(host, "game.action", {
+      type: "visitor.move",
+      roomId: destination,
+      actionId: "integration-move-001",
+    });
+    assert.equal(moved.ok, true);
+    assert.ok(moved.data);
+    assert.equal(
+      moved.data.snapshot.board?.currentRoomId,
+      destination,
+    );
+    assert.equal(moved.data.snapshot.board?.mainActionUsed, true);
 
     const savedSession = secondJoined.data.session;
     second.disconnect();
