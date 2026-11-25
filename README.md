@@ -7,6 +7,17 @@
 - Node.js 24
 - npm 11
 
+## 目录结构
+
+```text
+shared/  前后端共享的领域类型、Socket.IO 协议和 Zod Schema
+server/  Fastify + Socket.IO 权威游戏服务
+client/  React + Vite 联机界面
+assets/  地图、卡牌和官方参考资源
+```
+
+`shared` 必须先构建，服务端和客户端才能解析最新的协议产物。根目录脚本已经自动处理这个顺序。
+
 ## 安装
 
 ```powershell
@@ -46,6 +57,7 @@ npm run build
 - 已实现刷新或网络恢复后的席位重连，凭据保存在浏览器本地存储。
 - 已实现杂音翻卡、取牌跳过、公开总和 11、Time Overdue、箱女回合结束重置和 `actionId` 幂等。
 - 每个玩家的快照包含自己的身份与权限；非当前行动者不会收到可执行动作列表。
+- 房间视图、Socket.IO 事件和请求校验统一由 `@hako/shared` 定义，前后端不再维护重复协议。
 - 普通卡原文未补齐，因此未实现地图移动、暗格、物品、日记、箱女能力或完整胜负流程。
 - SQLite、Drizzle、Docker Compose、Caddy 和持久化房间尚未接入。
 

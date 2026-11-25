@@ -3,13 +3,14 @@ import test from "node:test";
 
 import { io, type Socket } from "socket.io-client";
 
-import { createGameServer } from "./app.ts";
 import type {
   ActionResult,
   ReconnectResponse,
   RoomSnapshot,
   SessionResponse,
-} from "./rooms/room-manager.ts";
+} from "@hako/shared";
+
+import { createGameServer } from "./app.ts";
 
 interface Ack<T> {
   ok: boolean;

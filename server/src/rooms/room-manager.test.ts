@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import type { GameActionPayload } from "../protocol.ts";
+import type { GameActionPayload } from "@hako/shared";
+
 import { RoomError, RoomManager } from "./room-manager.ts";
 
 function createManager() {

@@ -1,5 +1,20 @@
 import { randomBytes, randomUUID } from "node:crypto";
 
+import type {
+  ActionResult,
+  ClientSession,
+  CreateRoomPayload,
+  GameActionPayload,
+  JoinRoomPayload,
+  PlayerRole,
+  ReconnectPayload,
+  ReconnectResponse,
+  RoomDescription,
+  RoomSnapshot,
+  RoomStatus,
+  SessionResponse,
+} from "@hako/shared";
+
 import {
   RuleError,
   createNoiseGame,
@@ -12,49 +27,8 @@ import {
   type GameEvent,
   type NoiseActionCommand,
   type NoiseGameState,
-  type PublicNoiseView,
   type ShuffleCards,
 } from "../rules/noise.ts";
-import type {
-  CreateRoomPayload,
-  GameActionPayload,
-  JoinRoomPayload,
-  ReconnectPayload,
-} from "../protocol.ts";
-
-export type RoomStatus = "lobby" | "playing";
-export type PlayerRole = "unassigned" | "hako-onna" | "visitor";
-
-export interface ClientSession {
-  roomCode: string;
-  playerId: string;
-  reconnectToken: string;
-}
-
-export interface PlayerSnapshot {
-  playerId: string;
-  displayName: string;
-  role: PlayerRole;
-  connected: boolean;
-  isHost: boolean;
-}
-
-export interface RoomSnapshot {
-  roomCode: string;
-  status: RoomStatus;
-  revision: number;
-  players: PlayerSnapshot[];
-  you: {
-    playerId: string;
-    displayName: string;
-    role: PlayerRole;
-    isHost: boolean;
-    canAct: boolean;
-  };
-  canStart: boolean;
-  game: PublicNoiseView | null;
-  log: string[];
-}
 
 interface PlayerRecord {
   id: string;
@@ -75,26 +49,6 @@ interface RoomRecord {
   eventLog: string[];
   createdAt: number;
   updatedAt: number;
-}
-
-export interface SessionResponse {
-  session: ClientSession;
-  snapshot: RoomSnapshot;
-}
-
-export interface ReconnectResponse extends SessionResponse {
-  replacedSocketId: string | null;
-}
-
-export interface ActionResult {
-  snapshot: RoomSnapshot;
-  duplicate: boolean;
-}
-
-export interface RoomDescription {
-  roomCode: string;
-  status: RoomStatus;
-  playerCount: number;
 }
 
 export interface ConnectedPlayer {

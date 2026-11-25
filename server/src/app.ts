@@ -11,51 +11,21 @@ import {
   gameActionPayloadSchema,
   joinRoomPayloadSchema,
   reconnectPayloadSchema,
-  type SocketAck,
-} from "./protocol.ts";
-import {
-  RoomError,
-  RoomManager,
   type ActionResult,
+  type ClientToServerEvents,
   type ReconnectResponse,
   type RoomDescription,
   type RoomSnapshot,
-  type RoomManagerOptions,
+  type ServerToClientEvents,
   type SessionResponse,
+  type SocketAck,
+} from "@hako/shared";
+import {
+  RoomError,
+  RoomManager,
+  type RoomManagerOptions,
 } from "./rooms/room-manager.ts";
 import { RuleError } from "./rules/noise.ts";
-
-interface ClientToServerEvents {
-  "room.create": (
-    payload: unknown,
-    respond: (ack: SocketAck<SessionResponse>) => void,
-  ) => void;
-  "room.join": (
-    payload: unknown,
-    respond: (ack: SocketAck<SessionResponse>) => void,
-  ) => void;
-  "room.reconnect": (
-    payload: unknown,
-    respond: (ack: SocketAck<ReconnectResponse>) => void,
-  ) => void;
-  "game.start": (
-    payload: unknown,
-    respond: (ack: SocketAck<RoomSnapshot>) => void,
-  ) => void;
-  "game.action": (
-    payload: unknown,
-    respond: (ack: SocketAck<ActionResult>) => void,
-  ) => void;
-  "room.snapshot": (
-    payload: unknown,
-    respond: (ack: SocketAck<RoomSnapshot>) => void,
-  ) => void;
-}
-
-interface ServerToClientEvents {
-  "room.snapshot": (snapshot: RoomSnapshot) => void;
-  "session.replaced": () => void;
-}
 
 interface InterServerEvents {}
 

@@ -15,7 +15,7 @@ test("room codes are normalized and restricted to six safe characters", () => {
   assert.throws(() => roomCodeSchema.parse("ABCDE"));
 });
 
-test("display names are trimmed and payloads reject unknown room state", () => {
+test("display names are trimmed and payloads reject invalid values", () => {
   assert.deepEqual(
     createRoomPayloadSchema.parse({ displayName: "  小夜  " }),
     { displayName: "小夜" },

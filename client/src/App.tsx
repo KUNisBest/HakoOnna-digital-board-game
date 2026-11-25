@@ -18,7 +18,7 @@ import type {
   ClientSession,
   GameActionPayload,
   RoomSnapshot,
-} from "./types.ts";
+} from "@hako/shared";
 
 const SESSION_KEY = "hako-onna-session-v1";
 

@@ -4,6 +4,7 @@ server/node_modules/
 client/node_modules/
 client/dist/
 server/dist/
+shared/dist/
 .env
 .env.*
 *.log

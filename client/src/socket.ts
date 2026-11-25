@@ -10,7 +10,7 @@ import type {
   ServerToClientEvents,
   SessionResponse,
   SocketAck,
-} from "./types.ts";
+} from "@hako/shared";
 
 export const socket = io({
   autoConnect: false,

@@ -1,12 +1,13 @@
+import type {
+  GamePhase,
+  NoiseCardStatus,
+  PendingTrigger,
+  PublicNoiseView,
+} from "@hako/shared";
+
 const NOISE_VALUES = [0, 1, 2, 3, 4, 5] as const;
 
 export type NoiseValue = (typeof NOISE_VALUES)[number];
-export type GamePhase =
-  | "VISITOR_NOISE_STEP"
-  | "VISITOR_MAIN_ACTION"
-  | "HAKO_TURN";
-export type PendingTrigger = "none" | "made-noise" | "time-overdue";
-export type NoiseCardStatus = "face-down" | "revealed" | "taken";
 
 export interface NoiseCard {
   position: number;
@@ -54,32 +55,6 @@ export interface EngineResult {
   state: NoiseGameState;
   events: GameEvent[];
   duplicate: boolean;
-}
-
-export interface PublicNoiseCard {
-  position: number;
-  status: NoiseCardStatus;
-  value: NoiseValue | null;
-  selectable: boolean;
-}
-
-export interface PublicNoiseView {
-  revision: number;
-  phase: GamePhase;
-  actorId: string;
-  currentVisitorId: string;
-  visitorOrder: string[];
-  hakoOnnaId: string;
-  pendingTrigger: PendingTrigger;
-  noise: {
-    cards: PublicNoiseCard[];
-    revealedTotal: number;
-    remainingFaceDown: number;
-    canPass: boolean;
-    passBlockedByZero: boolean;
-    round: number;
-  };
-  allowedActions: string[];
 }
 
 export type ShuffleCards = (values: NoiseValue[]) => NoiseValue[];

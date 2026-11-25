@@ -1,0 +1,47 @@
+import type {
+  ActionResult,
+  ClientSession,
+  ReconnectResponse,
+  RoomSnapshot,
+  SessionResponse,
+} from "./domain.ts";
+import type {
+  CreateRoomPayload,
+  GameActionPayload,
+  JoinRoomPayload,
+  SocketAck,
+} from "./protocol.ts";
+
+export type EmptyPayload = Record<string, never>;
+
+export interface ClientToServerEvents {
+  "room.create": (
+    payload: CreateRoomPayload,
+    respond: (ack: SocketAck<SessionResponse>) => void,
+  ) => void;
+  "room.join": (
+    payload: JoinRoomPayload,
+    respond: (ack: SocketAck<SessionResponse>) => void,
+  ) => void;
+  "room.reconnect": (
+    payload: ClientSession,
+    respond: (ack: SocketAck<ReconnectResponse>) => void,
+  ) => void;
+  "game.start": (
+    payload: EmptyPayload,
+    respond: (ack: SocketAck<RoomSnapshot>) => void,
+  ) => void;
+  "game.action": (
+    payload: GameActionPayload,
+    respond: (ack: SocketAck<ActionResult>) => void,
+  ) => void;
+  "room.snapshot": (
+    payload: EmptyPayload,
+    respond: (ack: SocketAck<RoomSnapshot>) => void,
+  ) => void;
+}
+
+export interface ServerToClientEvents {
+  "room.snapshot": (snapshot: RoomSnapshot) => void;
+  "session.replaced": () => void;
+}
