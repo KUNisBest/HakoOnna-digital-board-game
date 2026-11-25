@@ -200,25 +200,23 @@
   <!-- Unified doors: each unit is 300 x 28 SVG pixels (area 8400) -->
   <g>
     <!-- North door -->
-    <rect x="450" y="292" width="300" height="28" rx="2" fill="#4a2e21" stroke="#a17a55" stroke-width="2"/>
-    <path d="M462 300 H738 M462 312 H738" stroke="#d2b182" stroke-width="1" opacity=".33"/>
-    <path d="M459 319 H741" stroke="#160e0b" stroke-width="4" opacity=".54"/>
+    <rect x="450" y="31" width="300" height="28" rx="2" fill="#4a2e21" stroke="#a17a55" stroke-width="2"/>
+    <path d="M462 39 H738 M462 51 H738" stroke="#d2b182" stroke-width="1" opacity=".33"/>
+    <path d="M459 58 H741" stroke="#160e0b" stroke-width="4" opacity=".54"/>
 
-    <!-- West door: centered on the left edge of the inset hall square -->
-    <rect x="112" y="640" width="28" height="300" rx="2" fill="#4a2e21" stroke="#a17a55" stroke-width="2"/>
-    <path d="M120 652 V928 M132 652 V928" stroke="#d0ae80" stroke-width="1" opacity=".31"/>
-    <path d="M111 652 V928" stroke="#160e0b" stroke-width="4" opacity=".5"/>
+    <!-- West door: centered on the canvas so square neighbors meet it -->
+    <rect x="112" y="750" width="28" height="300" rx="2" fill="#4a2e21" stroke="#a17a55" stroke-width="2"/>
+    <path d="M120 762 V1038 M132 762 V1038" stroke="#d0ae80" stroke-width="1" opacity=".31"/>
+    <path d="M111 762 V1038" stroke="#160e0b" stroke-width="4" opacity=".5"/>
 
-    <!-- East door: centered on the right edge of the inset hall square -->
-    <rect x="1060" y="640" width="28" height="300" rx="2" fill="#4a2e21" stroke="#a17a55" stroke-width="2"/>
-    <path d="M1068 652 V928 M1080 652 V928" stroke="#d0ae80" stroke-width="1" opacity=".31"/>
-    <path d="M1059 652 V928" stroke="#160e0b" stroke-width="4" opacity=".5"/>
+    <!-- East door: centered on the canvas so square neighbors meet it -->
+    <rect x="1060" y="750" width="28" height="300" rx="2" fill="#4a2e21" stroke="#a17a55" stroke-width="2"/>
+    <path d="M1068 762 V1038 M1080 762 V1038" stroke="#d0ae80" stroke-width="1" opacity=".31"/>
+    <path d="M1059 762 V1038" stroke="#160e0b" stroke-width="4" opacity=".5"/>
   </g>
 
-  <!-- 1F Hall title -->
+  <!-- Room-label backing marks; names are rendered by the client UI. -->
   <g text-anchor="middle">
-    <text class="display" x="600" y="662" font-size="96" letter-spacing="5" opacity=".9">1F Hall</text>
-    <text class="cn" x="600" y="718" font-size="36" letter-spacing="12" opacity=".78">1楼大厅</text>
     <path d="M438 747 H762" class="hairline"/>
     <path d="M487 756 H713" class="hairline" opacity=".16"/>
   </g>
@@ -280,18 +278,12 @@
     <circle cx="581" cy="1349" r="5" fill="#a59a89"/>
     <circle cx="619" cy="1349" r="5" fill="#a59a89"/>
 
-    <!-- Entrance title -->
-    <g text-anchor="middle">
-      <text class="display" x="600" y="1549" font-size="80" letter-spacing="5" opacity=".82">Entrance</text>
-      <text class="cn" x="600" y="1601" font-size="31" letter-spacing="13" opacity=".62">入口</text>
-    </g>
   </g>
 
-  <!-- Floor label plaque -->
+  <!-- Stair marker plaque; the client supplies all labels. -->
   <g>
     <path d="M130 171 H348 V282 H130Z" fill="url(#plaque)" stroke="#cfc5b1" stroke-width="6"/>
     <path d="M141 183 H337 V270 H141Z" fill="none" stroke="#8b8377" stroke-width="1"/>
-    <text class="display" x="160" y="253" font-size="73" letter-spacing="1">2F</text>
 
     <!-- Top-down stair symbol -->
     <rect x="256" y="190" width="66" height="76" fill="#0b0c0f" stroke="#d6cdb8" stroke-width="4"/>

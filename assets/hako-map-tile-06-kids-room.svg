@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" role="img" aria-labelledby="title desc">
-  <title id="title">Hako map tile 06 - Kid's Bedroom</title>
-  <desc id="desc">Dark Kid's Bedroom map tile with centred doors on the top, left and right edges and four empty square card slots.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200">
   <defs>
     <linearGradient id="boardBg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#18191d"/>
@@ -347,10 +345,8 @@
     <path d="M788 804 L970 1010" stroke="#e1d5c0" stroke-width="1.4" opacity=".045"/>
   </g>
 
-  <!-- Room title visible in the reference -->
+  <!-- Room-label backing marks; names are rendered by the client UI. -->
   <g text-anchor="middle">
-    <text class="display" x="600" y="604" font-size="66" letter-spacing=".25" filter="url(#titleGlow)" opacity=".97">Kid's Bedroom</text>
-    <text class="cn" x="600" y="648" font-size="24" letter-spacing="7" opacity=".76">儿 童 卧 室</text>
     <path d="M420 670 H780" class="hairline"/>
     <path d="M460 678 H740" class="hairline" opacity=".12"/>
   </g>

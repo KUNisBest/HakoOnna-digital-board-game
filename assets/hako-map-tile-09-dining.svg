@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" role="img" aria-labelledby="title desc">
-  <title id="title">Hako map tile 09 - Dining Room</title>
-  <desc id="desc">Dark Dining Room map tile with standard doors centred on the top, left and right edges and two empty 260 by 260 square card slots.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200">
   <defs>
     <linearGradient id="boardBg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#18191d"/>
@@ -242,10 +240,8 @@
     <path d="M509 794 L692 977" stroke="#e1d5c0" stroke-width="1.4" opacity=".05"/>
   </g>
 
-  <!-- Room title and Chinese subtitle -->
+  <!-- Room-label backing marks; names are rendered by the client UI. -->
   <g text-anchor="middle">
-    <text x="600" y="629" class="display" font-size="74" letter-spacing=".5" filter="url(#titleGlow)" opacity=".97">Dining Room</text>
-    <text x="600" y="676" class="cn" font-size="24" letter-spacing="7" opacity=".76">餐 厅</text>
     <path d="M386 699 H814" class="hairline"/>
     <path d="M447 709 H753" class="hairline" opacity=".1"/>
   </g>

@@ -228,13 +228,10 @@
           fill="none" stroke="#07080a" stroke-width="7" opacity=".28"/>
   </g>
 
-  <!-- Room titles; unreadable secondary text is omitted -->
+  <!-- Room-label backing marks; names are rendered by the client UI. -->
   <g text-anchor="middle">
-    <text class="display" x="560" y="281" font-size="64" letter-spacing=".5" opacity=".95">Storage Room</text>
     <path d="M420 301 H800" class="hairline"/>
 
-    <text class="display" x="414" y="614" font-size="76" letter-spacing="1" opacity=".94">Kitchen</text>
-    <text class="cn" x="414" y="660" font-size="25" letter-spacing="8" opacity=".7">（厨房）</text>
     <path d="M293 679 H536" class="hairline"/>
   </g>
 
@@ -242,7 +239,6 @@
   <g>
     <path d="M118 176 H340 V260 H118Z" fill="#090a0d" stroke="#ded5c1" stroke-width="3"/>
     <path d="M129 187 H329 V249 H129Z" fill="none" stroke="#756d62" stroke-width="1"/>
-    <text class="display" x="161" y="233" font-size="52" letter-spacing="1" opacity=".96">B</text>
     <path d="M235 237 H254 V221 H273 V205 H293"
           fill="none" stroke="#d8cfbd" stroke-width="3" stroke-linecap="square" opacity=".78"/>
     <path d="M266 242 L307 196" stroke="#d8cfbd" stroke-width="2" opacity=".62"/>

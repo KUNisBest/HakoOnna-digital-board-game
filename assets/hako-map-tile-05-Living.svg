@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" role="img" aria-labelledby="title desc">
-  <title id="title">Hako map tile 05 - Living Room</title>
-  <desc id="desc">Dark Living Room map tile with centred doors on all four sides and three empty square card slots.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200">
   <defs>
     <linearGradient id="boardBg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#17191d"/>
@@ -219,10 +217,8 @@
     <path d="M838 833 L1020 1041" stroke="#dbcbb5" stroke-width="1.4" opacity=".045"/>
   </g>
 
-  <!-- Room title visible in the reference -->
+  <!-- Room-label backing marks; names are rendered by the client UI. -->
   <g text-anchor="middle">
-    <text class="display" x="600" y="608" font-size="74" letter-spacing=".5" filter="url(#titleGlow)" opacity=".97">Living Room</text>
-    <text class="cn" x="600" y="652" font-size="25" letter-spacing="9" opacity=".76">客 厅</text>
     <path d="M404 675 H796" class="hairline"/>
     <path d="M448 683 H752" class="hairline" opacity=".12"/>
   </g>

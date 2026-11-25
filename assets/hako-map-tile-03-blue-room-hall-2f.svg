@@ -188,14 +188,10 @@
     <path d="M739 720 L934 921" stroke="#e1d5c0" stroke-width="1.4" opacity=".05"/>
   </g>
 
-  <!-- Room titles -->
+  <!-- Room-label backing marks; names are rendered by the client UI. -->
   <g text-anchor="middle">
-    <text class="display" x="397" y="322" font-size="62" letter-spacing=".5" opacity=".95">Blue Bedroom</text>
-    <text class="cn" x="397" y="370" font-size="25" letter-spacing="7" opacity=".72">（蓝色卧室）</text>
     <path d="M283 388 H513" class="hairline"/>
 
-    <text class="display" x="346" y="566" font-size="70" letter-spacing="1" opacity=".93">2F Hall</text>
-    <text class="cn" x="580" y="564" font-size="24" letter-spacing="4" opacity=".72">（2楼大厅）</text>
     <path d="M249 587 H665" class="hairline"/>
   </g>
 
@@ -203,7 +199,6 @@
   <g>
     <path d="M199 739 H418 V829 H199Z" fill="#090a0d" stroke="#e2d9c7" stroke-width="3"/>
     <path d="M210 750 H407 V818 H210Z" fill="none" stroke="#72695d" stroke-width="1"/>
-    <text class="display" x="226" y="807" font-size="58" letter-spacing="1">1F</text>
     <path d="M332 764 H357 V781 H375 V798 H392 V814 H374 V797 H357 V780 H332Z"
           fill="none" stroke="#d9d0be" stroke-width="3"/>
 

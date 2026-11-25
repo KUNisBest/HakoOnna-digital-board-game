@@ -209,10 +209,8 @@
     <path d="M133 808 L316 991" stroke="#e1d5c0" stroke-width="1.4" opacity=".05"/>
   </g>
 
-  <!-- Basement title -->
+  <!-- Basement label backing; names are rendered by the client UI. -->
   <g text-anchor="middle">
-    <text class="display" x="600" y="606" font-size="96" letter-spacing="4" opacity=".96">Basement</text>
-    <text class="cn" x="600" y="663" font-size="29" letter-spacing="10" opacity=".74">（地下室）</text>
     <path d="M366 697 H834" class="hairline"/>
   </g>
 

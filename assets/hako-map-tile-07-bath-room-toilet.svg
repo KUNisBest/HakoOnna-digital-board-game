@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" role="img" aria-labelledby="title desc">
-  <title id="title">Hako map tile 07 - Toilet and Bathroom</title>
-  <desc id="desc">Dark bathroom map tile with centre doors on the left, right and bottom edges, a toilet compartment at the top, an oval bathtub and a washing machine.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200">
   <defs>
     <linearGradient id="boardBg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#17191d"/>
@@ -187,10 +185,8 @@
     </g>
   </g>
 
-  <!-- Toilet title and top-down toilet fixture -->
+  <!-- Toilet label backing and top-down toilet fixture -->
   <g text-anchor="middle">
-    <text class="display" x="600" y="258" font-size="62" letter-spacing="1" filter="url(#titleGlow)" opacity=".96">Toilet</text>
-    <text class="cn" x="600" y="296" font-size="22" letter-spacing="7" opacity=".72">厕 所</text>
     <path d="M482 314 H718" class="hairline"/>
   </g>
   <g transform="rotate(2 600 368)">
@@ -237,10 +233,8 @@
     <path d="M928 595 H1054" stroke="#030405" stroke-width="5" opacity=".45"/>
   </g>
 
-  <!-- Bathroom title -->
+  <!-- Bathroom label backing; names are rendered by the client UI. -->
   <g text-anchor="middle">
-    <text class="display" x="600" y="604" font-size="74" letter-spacing=".6" filter="url(#titleGlow)" opacity=".96">Bathroom</text>
-    <text class="cn" x="600" y="648" font-size="24" letter-spacing="8" opacity=".73">浴 室</text>
     <path d="M396 670 H804" class="hairline"/>
     <path d="M452 678 H748" class="hairline" opacity=".12"/>
   </g>

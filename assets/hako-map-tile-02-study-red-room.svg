@@ -268,15 +268,11 @@
     <path d="M840 812 L1032 1018" stroke="#dbcbb5" stroke-width="1.4" opacity=".04"/>
   </g>
 
-  <!-- Room titles -->
+  <!-- Room-label backing marks; names are rendered by the client UI. -->
   <g text-anchor="middle">
-    <text class="display" x="367" y="317" font-size="65" letter-spacing="2" opacity=".94">Study</text>
-    <text class="cn" x="526" y="313" font-size="24" letter-spacing="5" opacity=".75">（书房）</text>
     <path d="M270 338 H554" class="hairline"/>
     <path d="M299 346 H526" class="hairline" opacity=".14"/>
 
-    <text class="display" x="827" y="654" font-size="62" letter-spacing=".5" opacity=".93">Red Bedroom</text>
-    <text class="cn" x="827" y="706" font-size="26" letter-spacing="8" opacity=".7">（红色卧室）</text>
     <path d="M697 725 H958" class="hairline"/>
   </g>
 
@@ -298,9 +294,9 @@
   <!-- Doors are represented as dark-brown rectangular strips -->
   <g>
     <!-- North door -->
-    <rect x="450" y="142" width="300" height="28" rx="2" fill="#4a2e21" stroke="#a17a55" stroke-width="2"/>
-    <path d="M462 150 H738 M462 162 H738" stroke="#d2b182" stroke-width="1" opacity=".33"/>
-    <path d="M459 169 H741" stroke="#160e0b" stroke-width="4" opacity=".54"/>
+    <rect x="450" y="31" width="300" height="28" rx="2" fill="#4a2e21" stroke="#a17a55" stroke-width="2"/>
+    <path d="M462 39 H738 M462 51 H738" stroke="#d2b182" stroke-width="1" opacity=".33"/>
+    <path d="M459 58 H741" stroke="#160e0b" stroke-width="4" opacity=".54"/>
 
     <!-- Central door between Study and Red Bedroom -->
     <rect x="548" y="425" width="300" height="28" rx="2" fill="#4a2e21" stroke="#a17a55" stroke-width="2"/>
