@@ -1,0 +1,1287 @@
+{
+  "schemaVersion": 1,
+  "purpose": "《箱女》私人电子版的卡牌、故事板块和长板美术数据基线",
+  "baseline": "WizKids English 4th Edition (2019)",
+  "updatedAt": "2026-11-25",
+  "statusValues": [
+    "confirmed",
+    "pending",
+    "conflict"
+  ],
+  "sources": [
+    {
+      "id": "RULEBOOK",
+      "path": "assets/reference/official-wizkids-4e/Hako-Onna-Rulebook-4e.pdf",
+      "notes": "PDF pages 2-6, 13-19, 24"
+    },
+    {
+      "id": "GALLERY",
+      "path": "assets/reference/official-wizkids-4e",
+      "notes": "WizKids official gallery images archived locally"
+    }
+  ],
+  "summary": {
+    "boards": {
+      "total": 7,
+      "hakoOnnaBoard": 1,
+      "hakoOnnaSummary": 1,
+      "safeBoard": 1,
+      "visitorSummary": 4
+    },
+    "cards": {
+      "total": 38,
+      "basic": 27,
+      "advanced": 11,
+      "hakoPower": 12,
+      "timeOfDespair": 1,
+      "diary": 12,
+      "visitorItem": 13
+    },
+    "storyTiles": {
+      "total": 58,
+      "empty": 24,
+      "diary": 10,
+      "combination": 6,
+      "hakobito": 4,
+      "item": 10,
+      "weakness": 3,
+      "hakoOnna": 1
+    },
+    "noiseCards": 6
+  },
+  "artRules": {
+    "officialArtUse": "仅供私人联机游玩，不公开传播或商业化",
+    "missingContent": "不得填补推测的卡名、编号、效果或官方插画",
+    "textLayering": "文字与插画分层；未确认文字不得烘焙进正式成品",
+    "currentCardMaster": "assets/cards/card-master-preview.html",
+    "existingOfficialPlaceholderWarning": "assets/cards/exports/card-BACK-1440x2160.png 是版式方向样卡，不是已核准的官方实体卡背"
+  },
+  "boards": [
+    {
+      "id": "B01",
+      "officialName": "Hako Onna board",
+      "quantity": 1,
+      "orientation": "portrait",
+      "officialDimensions": null,
+      "verification": "confirmed",
+      "layout": [
+        {
+          "id": "weakness",
+          "label": "WEAKNESS",
+          "position": "upper-left slot",
+          "content": "one facedown weakness tile",
+          "verification": "confirmed"
+        },
+        {
+          "id": "stolen-items",
+          "label": "STOLEN ITEMS",
+          "position": "upper-right area",
+          "content": "item or random tile stolen by No.7 I Want Her",
+          "verification": "confirmed"
+        },
+        {
+          "id": "location",
+          "label": "LOCATION",
+          "position": "lower-center slot",
+          "content": "tile displaced by Hako Onna movement; out of reach of Visitors",
+          "verification": "confirmed"
+        },
+        {
+          "id": "set-power-zones",
+          "label": "Set Power",
+          "position": "outside the left and right edges; not printed on the board",
+          "content": "up to two set Power cards",
+          "verification": "confirmed"
+        }
+      ]
+    },
+    {
+      "id": "B02",
+      "officialName": "Hako Onna Summary",
+      "quantity": 1,
+      "orientation": "landscape",
+      "officialDimensions": null,
+      "verification": "confirmed",
+      "layout": [
+        {
+          "id": "important-items",
+          "label": "IMPORTANT ITEMS",
+          "position": "left reference column",
+          "verification": "confirmed"
+        },
+        {
+          "id": "hako-turn",
+          "label": "HAKO ONNA TURN",
+          "position": "right reference column",
+          "verification": "confirmed"
+        }
+      ],
+      "hints": [
+        "Scream",
+        "Set/Take back a Power",
+        "Activate a Power",
+        "Move"
+      ]
+    },
+    {
+      "id": "B03",
+      "officialName": "Safe board",
+      "quantity": 1,
+      "orientation": "landscape",
+      "officialDimensions": null,
+      "verification": "confirmed",
+      "layout": [
+        {
+          "id": "safe-title",
+          "label": "SAFE",
+          "position": "top"
+        },
+        {
+          "id": "combination",
+          "label": "COMBINATION",
+          "position": "center row",
+          "content": "three facedown combination tiles; order does not matter"
+        },
+        {
+          "id": "key-ring",
+          "label": "Key Ring",
+          "position": "bottom",
+          "content": "Key Ring tile placed at the bottom of the board during setup"
+        }
+      ]
+    },
+    {
+      "id": "B04",
+      "officialName": "Visitor Summary",
+      "quantity": 1,
+      "visitorVariant": "white",
+      "orientation": "landscape",
+      "officialDimensions": null,
+      "verification": "confirmed",
+      "layout": [
+        {
+          "id": "rules-reference",
+          "label": "VISITORS SUMMARY",
+          "position": "full board reference"
+        },
+        {
+          "id": "noise-and-actions",
+          "position": "left half",
+          "verification": "confirmed"
+        },
+        {
+          "id": "win-conditions",
+          "position": "right half",
+          "verification": "confirmed"
+        }
+      ]
+    },
+    {
+      "id": "B05",
+      "officialName": "Visitor Summary",
+      "quantity": 1,
+      "visitorVariant": "yellow",
+      "orientation": "landscape",
+      "officialDimensions": null,
+      "verification": "confirmed",
+      "layoutReference": "B04"
+    },
+    {
+      "id": "B06",
+      "officialName": "Visitor Summary",
+      "quantity": 1,
+      "visitorVariant": "green",
+      "orientation": "landscape",
+      "officialDimensions": null,
+      "verification": "confirmed",
+      "layoutReference": "B04"
+    },
+    {
+      "id": "B07",
+      "officialName": "Visitor Summary",
+      "quantity": 1,
+      "visitorVariant": "blue",
+      "orientation": "landscape",
+      "officialDimensions": null,
+      "verification": "confirmed",
+      "layoutReference": "B04"
+    }
+  ],
+  "cardBacks": [
+    {
+      "id": "BACK-POWER",
+      "appliesTo": "P01-P12",
+      "officialArt": null,
+      "verification": "pending"
+    },
+    {
+      "id": "BACK-TIME",
+      "appliesTo": "T01",
+      "officialArt": null,
+      "verification": "pending"
+    },
+    {
+      "id": "BACK-DIARY",
+      "appliesTo": "D01-D12",
+      "officialArt": null,
+      "verification": "pending"
+    },
+    {
+      "id": "BACK-VISITOR-ITEM",
+      "appliesTo": "V01-V13",
+      "officialArt": null,
+      "verification": "pending"
+    },
+    {
+      "id": "BACK-NOISE",
+      "appliesTo": "N01-N06",
+      "officialArt": null,
+      "verification": "pending"
+    }
+  ],
+  "cards": [
+    {
+      "id": "P01",
+      "category": "hako-power",
+      "group": "basic",
+      "officialNumber": "No.1",
+      "printedNumber": "26",
+      "officialName": "Close to You",
+      "officialText": "During this movement, you may move to ANY room on the same floor.",
+      "artStatus": "pending",
+      "cardBack": "BACK-POWER",
+      "verification": "confirmed",
+      "source": "RULEBOOK p.5"
+    },
+    {
+      "id": "P02",
+      "category": "hako-power",
+      "group": "basic",
+      "officialNumber": "No.2",
+      "printedNumber": "27",
+      "officialName": "I Will Reach You",
+      "officialText": "During this movement, you may move twice.",
+      "artStatus": "pending",
+      "cardBack": "BACK-POWER",
+      "verification": "confirmed",
+      "source": "RULEBOOK p.5"
+    },
+    {
+      "id": "P03",
+      "category": "hako-power",
+      "group": "basic",
+      "officialNumber": "No.3",
+      "printedNumber": "28",
+      "officialName": "Locked Door",
+      "officialText": "You may not activate this power two turns in a row. Put the Door Barrier on any door. It is unpassable for the Visitors. On your next turn, remove the barrier.",
+      "artStatus": "pending",
+      "cardBack": "BACK-POWER",
+      "verification": "confirmed",
+      "source": "RULEBOOK p.5"
+    },
+    {
+      "id": "P04",
+      "category": "hako-power",
+      "group": "basic",
+      "officialNumber": "No.4",
+      "printedNumber": "29",
+      "officialName": "Moving Things",
+      "officialText": "This may not be your starting card. Look at all the tiles in a room. You may move them to different Shadows in the same room. You may flip any faceup tiles in that room facedown.",
+      "artStatus": "pending",
+      "cardBack": "BACK-POWER",
+      "verification": "confirmed",
+      "source": "RULEBOOK p.5"
+    },
+    {
+      "id": "P05",
+      "category": "hako-power",
+      "group": "basic",
+      "officialNumber": "No.5",
+      "printedNumber": "30",
+      "officialName": "I'm Behind You",
+      "officialText": "Activates the moment Noise is made, as an interrupt. All Visitors in the same room as you die. If there are 8 unlocked powers, all Visitors in the same room as a Hakobito also die. (Reveal the tile(s) to the Visitors then return them facedown.)",
+      "artStatus": "pending",
+      "cardBack": "BACK-POWER",
+      "verification": "confirmed",
+      "source": "RULEBOOK p.5"
+    },
+    {
+      "id": "P06",
+      "category": "hako-power",
+      "group": "basic",
+      "officialNumber": "No.6",
+      "printedNumber": "31",
+      "officialName": "Open This",
+      "officialText": "Use as an interrupt. The interrupted Visitor must, as their action, Peek at one of the Shadows in their room (faceup tiles can be Peeked).",
+      "artStatus": "pending",
+      "cardBack": "BACK-POWER",
+      "verification": "confirmed",
+      "source": "RULEBOOK p.5"
+    },
+    {
+      "id": "P07",
+      "category": "hako-power",
+      "group": "basic",
+      "officialNumber": "No.7",
+      "printedNumber": "32",
+      "officialName": "I Want Her",
+      "officialText": "Use as an interrupt. Steal either a Visitor's item or a random tile from the interrupted Visitor (may look at it after). Place the stolen item above your board. If something is already there, give that to the interrupted Visitor.",
+      "artStatus": "pending",
+      "cardBack": "BACK-POWER",
+      "verification": "confirmed",
+      "source": "RULEBOOK p.5"
+    },
+    {
+      "id": "P08",
+      "category": "hako-power",
+      "group": "basic",
+      "officialNumber": "No.8",
+      "printedNumber": "33",
+      "officialName": "My Dear Mary",
+      "officialText": "Use as an interrupt. Give this to the Visitor who has Mary. That Visitor must avoid Making Noise twice per turn, and cannot discard or give Mary away. If no one has Mary, nothing happens.",
+      "artStatus": "pending",
+      "cardBack": "BACK-POWER",
+      "verification": "confirmed",
+      "source": "RULEBOOK p.5"
+    },
+    {
+      "id": "P09",
+      "category": "hako-power",
+      "group": "basic",
+      "officialNumber": "No.9",
+      "printedNumber": "34",
+      "officialName": "False Answers",
+      "officialText": "Passive effect: You may lie when giving answers from Visitor item effects (Dowsing Rod, Ouija Board). You do not need to reveal that this power is set when answering.",
+      "artStatus": "pending",
+      "cardBack": "BACK-POWER",
+      "verification": "confirmed",
+      "source": "RULEBOOK p.5"
+    },
+    {
+      "id": "P10",
+      "category": "hako-power",
+      "group": "basic",
+      "officialNumber": "No.10",
+      "printedNumber": "35",
+      "officialName": "The Phone Rings",
+      "officialText": "This power can only be used once per game. Use as an interrupt. Force all Visitors to only use the Move action on their turn to move towards the Living Room until someone reaches it. Other interrupts may still be used.",
+      "artStatus": "pending",
+      "cardBack": "BACK-POWER",
+      "verification": "confirmed",
+      "source": "RULEBOOK p.5"
+    },
+    {
+      "id": "P11",
+      "category": "hako-power",
+      "group": "advanced",
+      "officialNumber": "Advanced",
+      "printedNumber": "37",
+      "officialName": "Impossible Upside Down",
+      "officialText": "The Hako Onna can keep this power if drawn, and it does not count as an unlocked power. The Hako Onna activates this power just as a Visitor is required to place the red noise token. The Visitor must place the red noise token with the blip facing downwards. Once used, this card is discarded out of the game.",
+      "artStatus": "pending",
+      "cardBack": "BACK-POWER",
+      "verification": "conflict",
+      "source": "RULEBOOK p.3 and p.24",
+      "notes": "The two official layouts phrase the keep/activation text differently. Do not typeset until the intended print wording is selected from an actual physical card."
+    },
+    {
+      "id": "P12",
+      "category": "hako-power",
+      "group": "advanced",
+      "officialNumber": "Advanced",
+      "printedNumber": "38",
+      "officialName": "A Fake Scream",
+      "officialText": "The Hako Onna can keep this power if drawn, and it does not count as an unlocked power. During a Scream action, the Hako Onna can point at a room in which she is not present. Once used, the Hako Onna must retake this card to her hand when the Visitors have their eyes closed, and may never set this power again.",
+      "artStatus": "pending",
+      "cardBack": "BACK-POWER",
+      "verification": "confirmed",
+      "source": "RULEBOOK p.24"
+    },
+    {
+      "id": "T01",
+      "category": "time-of-despair",
+      "group": "basic",
+      "officialNumber": "Special",
+      "printedNumber": "36",
+      "officialName": "Time of Despair",
+      "officialText": "Put this card at the bottom of the deck, and then draw 2 more cards to your hand. Keep them even if the corresponding Diary tiles are not out yet.",
+      "artStatus": "pending",
+      "cardBack": "BACK-TIME",
+      "verification": "confirmed",
+      "source": "RULEBOOK p.3"
+    },
+    {
+      "id": "D01",
+      "category": "diary",
+      "group": "basic",
+      "officialNumber": "No.1",
+      "officialName": null,
+      "officialText": null,
+      "artStatus": "pending",
+      "cardBack": "BACK-DIARY",
+      "verification": "pending",
+      "source": "RULEBOOK p.2-3"
+    },
+    {
+      "id": "D02",
+      "category": "diary",
+      "group": "basic",
+      "officialNumber": "No.2",
+      "officialName": null,
+      "officialText": null,
+      "artStatus": "pending",
+      "cardBack": "BACK-DIARY",
+      "verification": "pending",
+      "source": "RULEBOOK p.2-3"
+    },
+    {
+      "id": "D03",
+      "category": "diary",
+      "group": "basic",
+      "officialNumber": "No.3",
+      "officialName": null,
+      "officialText": null,
+      "artStatus": "pending",
+      "cardBack": "BACK-DIARY",
+      "verification": "pending",
+      "source": "RULEBOOK p.2-3"
+    },
+    {
+      "id": "D04",
+      "category": "diary",
+      "group": "basic",
+      "officialNumber": "No.4",
+      "officialName": null,
+      "officialText": null,
+      "artStatus": "pending",
+      "cardBack": "BACK-DIARY",
+      "verification": "pending",
+      "source": "RULEBOOK p.2-3"
+    },
+    {
+      "id": "D05",
+      "category": "diary",
+      "group": "basic",
+      "officialNumber": "No.5",
+      "officialName": null,
+      "officialText": null,
+      "artStatus": "pending",
+      "cardBack": "BACK-DIARY",
+      "verification": "pending",
+      "source": "RULEBOOK p.2-3"
+    },
+    {
+      "id": "D06",
+      "category": "diary",
+      "group": "basic",
+      "officialNumber": "No.6",
+      "officialName": null,
+      "officialText": null,
+      "artStatus": "pending",
+      "cardBack": "BACK-DIARY",
+      "verification": "pending",
+      "source": "RULEBOOK p.2-3"
+    },
+    {
+      "id": "D07",
+      "category": "diary",
+      "group": "basic",
+      "officialNumber": "No.7",
+      "officialName": null,
+      "officialText": null,
+      "artStatus": "pending",
+      "cardBack": "BACK-DIARY",
+      "verification": "pending",
+      "source": "RULEBOOK p.2-3"
+    },
+    {
+      "id": "D08",
+      "category": "diary",
+      "group": "basic",
+      "officialNumber": "No.8",
+      "officialName": null,
+      "officialText": null,
+      "artStatus": "pending",
+      "cardBack": "BACK-DIARY",
+      "verification": "pending",
+      "source": "RULEBOOK p.2-3"
+    },
+    {
+      "id": "D09",
+      "category": "diary",
+      "group": "basic",
+      "officialNumber": "No.9",
+      "officialName": null,
+      "officialText": null,
+      "artStatus": "pending",
+      "cardBack": "BACK-DIARY",
+      "verification": "pending",
+      "source": "RULEBOOK p.2-3"
+    },
+    {
+      "id": "D10",
+      "category": "diary",
+      "group": "basic",
+      "officialNumber": "No.10",
+      "officialName": null,
+      "officialText": null,
+      "artStatus": "pending",
+      "cardBack": "BACK-DIARY",
+      "verification": "pending",
+      "source": "RULEBOOK p.2-3"
+    },
+    {
+      "id": "D11",
+      "category": "diary",
+      "group": "advanced",
+      "officialNumber": "No.24",
+      "officialName": null,
+      "officialText": null,
+      "artStatus": "pending",
+      "cardBack": "BACK-DIARY",
+      "verification": "pending",
+      "source": "RULEBOOK p.24"
+    },
+    {
+      "id": "D12",
+      "category": "diary",
+      "group": "advanced",
+      "officialNumber": "No.25",
+      "officialName": null,
+      "officialText": null,
+      "artStatus": "pending",
+      "cardBack": "BACK-DIARY",
+      "verification": "pending",
+      "source": "RULEBOOK p.24"
+    },
+    {
+      "id": "V01",
+      "category": "visitor-item",
+      "group": "basic",
+      "officialNumber": "1",
+      "officialName": "Smartphone",
+      "officialText": "You may look at either one of the set Hako Onna powers, or any one power in her hand.",
+      "warning": "IF THE HAKO ONNA IS IN YOUR ROOM, YOU DIE. the item does not resolve.",
+      "artStatus": "official-reference-visible",
+      "cardBack": "BACK-VISITOR-ITEM",
+      "verification": "confirmed",
+      "source": "RULEBOOK p.14"
+    },
+    {
+      "id": "V02",
+      "category": "visitor-item",
+      "group": "basic",
+      "officialNumber": "2",
+      "officialName": "Dowsing Rod",
+      "officialText": "Ask, \"On which floor are you located?\" The Hako Onna answers by pointing with both her index fingers to each floor of Room boards (Basement, 1st, & 2nd). Her fingers remain parallel when pointing to a floor she is not on. Her fingers will move outward when she points to a floor she is on.",
+      "warning": "IF THE HAKO ONNA IS IN YOUR ROOM, YOU DIE. the item does not resolve.",
+      "artStatus": "official-reference-visible",
+      "cardBack": "BACK-VISITOR-ITEM",
+      "verification": "confirmed",
+      "source": "RULEBOOK p.3"
+    },
+    {
+      "id": "V03",
+      "category": "visitor-item",
+      "group": "basic",
+      "officialNumber": "3",
+      "officialName": "Ouija Board",
+      "officialText": "Can only be used if another Visitor is in the same room. Ask, \"Are you in the ____ room?\". The Hako Onna replies by shaking her head (no) or nodding (yes).",
+      "warning": "IF THE HAKO ONNA IS IN YOUR ROOM, YOU DIE. the item does not resolve.",
+      "artStatus": "official-reference-visible",
+      "cardBack": "BACK-VISITOR-ITEM",
+      "verification": "confirmed",
+      "source": "GALLERY hakoonna19-911941-G6gWF4yD.jpg; RULEBOOK p.5 references the official name"
+    },
+    {
+      "id": "V04",
+      "category": "visitor-item",
+      "group": "basic",
+      "officialNumber": null,
+      "officialName": null,
+      "officialText": null,
+      "artStatus": "pending",
+      "cardBack": "BACK-VISITOR-ITEM",
+      "verification": "pending"
+    },
+    {
+      "id": "V05",
+      "category": "visitor-item",
+      "group": "basic",
+      "officialNumber": null,
+      "officialName": null,
+      "officialText": null,
+      "artStatus": "pending",
+      "cardBack": "BACK-VISITOR-ITEM",
+      "verification": "pending"
+    },
+    {
+      "id": "V06",
+      "category": "visitor-item",
+      "group": "basic",
+      "officialNumber": null,
+      "officialName": null,
+      "officialText": null,
+      "artStatus": "pending",
+      "cardBack": "BACK-VISITOR-ITEM",
+      "verification": "pending"
+    },
+    {
+      "id": "V07",
+      "category": "visitor-item",
+      "group": "advanced",
+      "officialNumber": "7",
+      "officialName": "Letter from the Black Dream",
+      "officialText": "Take out the \"Time of Despair\" from the Hako Onna's deck, and put it on the bottom of the deck.",
+      "warning": "IF THE HAKO ONNA IS IN YOUR ROOM, YOU DIE. the item does not resolve.",
+      "artStatus": "pending",
+      "cardBack": "BACK-VISITOR-ITEM",
+      "verification": "confirmed",
+      "source": "RULEBOOK p.24"
+    },
+    {
+      "id": "V08",
+      "category": "visitor-item",
+      "group": "advanced",
+      "officialNumber": "8",
+      "officialName": "Walkie Talkie",
+      "officialText": "'Check In' Free Action: You may check in with another Visitor who has a Walkie Talkie. Show each other items and share info without speaking aloud.",
+      "warning": "IF THE HAKO ONNA IS IN EITHER ROOM, THAT VISITOR DIES. the item does not resolve.",
+      "artStatus": "pending",
+      "cardBack": "BACK-VISITOR-ITEM",
+      "verification": "confirmed",
+      "source": "RULEBOOK p.24"
+    },
+    {
+      "id": "V09",
+      "category": "visitor-item",
+      "group": "advanced",
+      "officialNumber": null,
+      "officialName": null,
+      "officialText": null,
+      "artStatus": "pending",
+      "cardBack": "BACK-VISITOR-ITEM",
+      "verification": "pending",
+      "source": "RULEBOOK p.24 shows seven advanced Visitor Item cards; one title is obscured"
+    },
+    {
+      "id": "V10",
+      "category": "visitor-item",
+      "group": "advanced",
+      "officialNumber": "10",
+      "officialName": "Ventriloquist Doll",
+      "officialText": "Pick a room. The Hako Onna looks at all tiles in that room. If she finds the Doll Mary, she says \"I am Mary!\". If she finds a Diary tile, she reveals it, and places it on the corresponding Diary card.",
+      "warning": "IF THE HAKO ONNA IS IN YOUR ROOM, YOU DIE. the item does not resolve.",
+      "artStatus": "pending",
+      "cardBack": "BACK-VISITOR-ITEM",
+      "verification": "confirmed",
+      "source": "RULEBOOK p.24"
+    },
+    {
+      "id": "V11",
+      "category": "visitor-item",
+      "group": "advanced",
+      "officialNumber": "11",
+      "officialName": "Suitcase",
+      "officialText": "Use once only. Place under the room you are in, and place an \"Empty\" tile facedown anywhere in the room. This \"Empty\" tile is now \"inside the suitcase\" and becomes an extra Shadow in that room.",
+      "warning": "IF THE HAKO ONNA IS IN YOUR ROOM, YOU DIE. the item does not resolve.",
+      "artStatus": "pending",
+      "cardBack": "BACK-VISITOR-ITEM",
+      "verification": "confirmed",
+      "source": "RULEBOOK p.24"
+    },
+    {
+      "id": "V12",
+      "category": "visitor-item",
+      "group": "advanced",
+      "officialNumber": "12",
+      "officialName": "King of Memories / Ring of Memories",
+      "officialText": "When you die, give all your tiles and items to any Visitor. You also win the game if the Visitors win before the next Hako Onna turn.",
+      "warning": null,
+      "artStatus": "pending",
+      "cardBack": "BACK-VISITOR-ITEM",
+      "verification": "conflict",
+      "source": "RULEBOOK p.3 and p.24",
+      "notes": "The overview labels the card King of Memories, while the advanced-card illustration labels the same effect Ring of Memories."
+    },
+    {
+      "id": "V13",
+      "category": "visitor-item",
+      "group": "advanced",
+      "officialNumber": "13",
+      "officialName": "Infrared Goggles",
+      "officialText": "To use this item, flip it facedown during your Peek action, before looking at a tile. If you use the item, and it's a Diary tile, you may take an unused Visitor item.",
+      "warning": "IF IT'S A DIARY TILE, AND THE HAKO ONNA IS IN YOUR ROOM, YOU DIE. the item does not resolve.",
+      "artStatus": "pending",
+      "cardBack": "BACK-VISITOR-ITEM",
+      "verification": "confirmed",
+      "source": "RULEBOOK p.24"
+    },
+    {
+      "id": "N01",
+      "category": "noise",
+      "group": "basic",
+      "officialNumber": "0",
+      "value": 0,
+      "officialName": "Noise 0",
+      "officialText": null,
+      "artStatus": "digital-face-complete",
+      "cardBack": "BACK-NOISE",
+      "verification": "confirmed-value"
+    },
+    {
+      "id": "N02",
+      "category": "noise",
+      "group": "basic",
+      "officialNumber": "1",
+      "value": 1,
+      "officialName": "Noise 1",
+      "officialText": null,
+      "artStatus": "digital-face-complete",
+      "cardBack": "BACK-NOISE",
+      "verification": "confirmed-value"
+    },
+    {
+      "id": "N03",
+      "category": "noise",
+      "group": "basic",
+      "officialNumber": "2",
+      "value": 2,
+      "officialName": "Noise 2",
+      "officialText": null,
+      "artStatus": "digital-face-complete",
+      "cardBack": "BACK-NOISE",
+      "verification": "confirmed-value"
+    },
+    {
+      "id": "N04",
+      "category": "noise",
+      "group": "basic",
+      "officialNumber": "3",
+      "value": 3,
+      "officialName": "Noise 3",
+      "officialText": null,
+      "artStatus": "digital-face-complete",
+      "cardBack": "BACK-NOISE",
+      "verification": "confirmed-value"
+    },
+    {
+      "id": "N05",
+      "category": "noise",
+      "group": "basic",
+      "officialNumber": "4",
+      "value": 4,
+      "officialName": "Noise 4",
+      "officialText": null,
+      "artStatus": "digital-face-complete",
+      "cardBack": "BACK-NOISE",
+      "verification": "confirmed-value"
+    },
+    {
+      "id": "N06",
+      "category": "noise",
+      "group": "basic",
+      "officialNumber": "5",
+      "value": 5,
+      "officialName": "Noise 5",
+      "officialText": null,
+      "artStatus": "digital-face-complete",
+      "cardBack": "BACK-NOISE",
+      "verification": "confirmed-value"
+    }
+  ],
+  "storyTileEffects": {
+    "diary": "When peeked, reveal it, and place it faceup onto the corresponding Diary card.",
+    "hakoOnnaAndHakobito": "When peeked, reveal it, and that Visitor dies. Then flip the tile back facedown.",
+    "secretExit": "Cannot be picked up. When a Visitor peeks at the Exit and has the Key Ring, reveal tile, and the Visitors win. If the Visitor does not have the Key Ring, keep tile facedown.",
+    "combination": "When peeked, you may pick it up, placing it facedown in front of you, or leave it where it is, facedown. Collect these to deduce which other numbers will open the Safe.",
+    "safe": "Cannot be picked up. When a Visitor peeks at the Safe tile they may attempt to guess the three number combination (order does not matter). If correct, reveal the tile and obtain the Key Ring. If wrong, keep tile facedown.",
+    "dollMary": "May be picked up but cannot be used.",
+    "bones": "Cannot be picked up. When a Visitor peeks at the Bones tile and has the Doll Mary, reveal tile, and the Visitors win. If the Visitor does not have the Doll Mary, keep tile facedown.",
+    "dangerItems": "May be picked up. May be used by specifying a Shadow in the room you are in. When used on the Hako Onna, and the item is her weakness, she dies and the Visitors win. When used on the Hako Onna, and the item was not her weakness, this item is put out of play and you die. When used on anything other than the Hako Onna, this item and that tile are put out of play (and is not replaced by an Empty).",
+    "weakness": "May be picked up but cannot be used. Collect these to determine which item is the Hako Onna's actual weakness.",
+    "strangeCharm": "May be picked up. May be used by placing it on one of Hako Onna's set powers. This item and that power are put out of play. Any effect of that power remains.",
+    "fireExtinguisher": "May be picked up. May be used when any player Makes Noise to cancel the Hako Onna's turn. The noise system is reset. When used, this item is put out of play. Using this will stop the \"I'm Behind You\" power from being activated: the card remains facedown in its set position. Hako Onna cannot interrupt use of these items."
+  },
+  "storyTiles": [
+    {
+      "id": "ST-HAKO-01",
+      "category": "hako-onna",
+      "officialNumber": null,
+      "displayName": "Hako Onna",
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-DIARY-01",
+      "category": "diary",
+      "officialNumber": 1,
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-DIARY-02",
+      "category": "diary",
+      "officialNumber": 2,
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-DIARY-03",
+      "category": "diary",
+      "officialNumber": 3,
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-DIARY-04",
+      "category": "diary",
+      "officialNumber": 4,
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-DIARY-05",
+      "category": "diary",
+      "officialNumber": 5,
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-DIARY-06",
+      "category": "diary",
+      "officialNumber": 6,
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-DIARY-07",
+      "category": "diary",
+      "officialNumber": 7,
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-DIARY-08",
+      "category": "diary",
+      "officialNumber": 8,
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-DIARY-09",
+      "category": "diary",
+      "officialNumber": 9,
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-DIARY-10",
+      "category": "diary",
+      "officialNumber": 10,
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-COMBINATION-01",
+      "category": "combination",
+      "officialNumber": 1,
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-COMBINATION-02",
+      "category": "combination",
+      "officialNumber": 2,
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-COMBINATION-03",
+      "category": "combination",
+      "officialNumber": 3,
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-COMBINATION-04",
+      "category": "combination",
+      "officialNumber": 4,
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-COMBINATION-05",
+      "category": "combination",
+      "officialNumber": 5,
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-COMBINATION-06",
+      "category": "combination",
+      "officialNumber": 6,
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-HAKOBITO-01",
+      "category": "hakobito",
+      "officialNumber": null,
+      "color": null,
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-HAKOBITO-02",
+      "category": "hakobito",
+      "officialNumber": null,
+      "color": null,
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-HAKOBITO-03",
+      "category": "hakobito",
+      "officialNumber": null,
+      "color": null,
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-HAKOBITO-04",
+      "category": "hakobito",
+      "officialNumber": null,
+      "color": null,
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-ITEM-01",
+      "category": "item",
+      "officialNumber": null,
+      "displayName": "Bones",
+      "effectKey": "bones",
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-ITEM-02",
+      "category": "item",
+      "officialNumber": null,
+      "displayName": "Secret Exit",
+      "effectKey": "secretExit",
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-ITEM-03",
+      "category": "item",
+      "officialNumber": null,
+      "displayName": "Safe",
+      "effectKey": "safe",
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-ITEM-04",
+      "category": "item",
+      "officialNumber": null,
+      "displayName": "Key Ring",
+      "effectKey": null,
+      "effectStatus": "pending",
+      "artStatus": "pending",
+      "notes": "Used with the Secret Exit; no independent standalone effect text has been extracted."
+    },
+    {
+      "id": "ST-ITEM-05",
+      "category": "item",
+      "officialNumber": null,
+      "displayName": "Doll Mary",
+      "effectKey": "dollMary",
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-ITEM-06",
+      "category": "item",
+      "officialNumber": null,
+      "displayName": "Fire Extinguisher",
+      "effectKey": "fireExtinguisher",
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-ITEM-07",
+      "category": "item",
+      "officialNumber": null,
+      "displayName": "Strange Charm",
+      "effectKey": "strangeCharm",
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-ITEM-08",
+      "category": "item",
+      "officialNumber": null,
+      "displayName": "Wooden Stake",
+      "effectKey": "dangerItems",
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-ITEM-09",
+      "category": "item",
+      "officialNumber": null,
+      "displayName": "Rusty Chain",
+      "effectKey": "dangerItems",
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-ITEM-10",
+      "category": "item",
+      "officialNumber": null,
+      "displayName": "Gasoline",
+      "effectKey": "dangerItems",
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-WEAKNESS-01",
+      "category": "weakness",
+      "officialNumber": null,
+      "displayName": "Wooden Stake",
+      "effectKey": "weakness",
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-WEAKNESS-02",
+      "category": "weakness",
+      "officialNumber": null,
+      "displayName": "Rusty Chain",
+      "effectKey": "weakness",
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-WEAKNESS-03",
+      "category": "weakness",
+      "officialNumber": null,
+      "displayName": "Gasoline",
+      "effectKey": "weakness",
+      "effectStatus": "confirmed",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-EMPTY-01",
+      "category": "empty",
+      "officialNumber": null,
+      "effectStatus": "pending",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-EMPTY-02",
+      "category": "empty",
+      "officialNumber": null,
+      "effectStatus": "pending",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-EMPTY-03",
+      "category": "empty",
+      "officialNumber": null,
+      "effectStatus": "pending",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-EMPTY-04",
+      "category": "empty",
+      "officialNumber": null,
+      "effectStatus": "pending",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-EMPTY-05",
+      "category": "empty",
+      "officialNumber": null,
+      "effectStatus": "pending",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-EMPTY-06",
+      "category": "empty",
+      "officialNumber": null,
+      "effectStatus": "pending",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-EMPTY-07",
+      "category": "empty",
+      "officialNumber": null,
+      "effectStatus": "pending",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-EMPTY-08",
+      "category": "empty",
+      "officialNumber": null,
+      "effectStatus": "pending",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-EMPTY-09",
+      "category": "empty",
+      "officialNumber": null,
+      "effectStatus": "pending",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-EMPTY-10",
+      "category": "empty",
+      "officialNumber": null,
+      "effectStatus": "pending",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-EMPTY-11",
+      "category": "empty",
+      "officialNumber": null,
+      "effectStatus": "pending",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-EMPTY-12",
+      "category": "empty",
+      "officialNumber": null,
+      "effectStatus": "pending",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-EMPTY-13",
+      "category": "empty",
+      "officialNumber": null,
+      "effectStatus": "pending",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-EMPTY-14",
+      "category": "empty",
+      "officialNumber": null,
+      "effectStatus": "pending",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-EMPTY-15",
+      "category": "empty",
+      "officialNumber": null,
+      "effectStatus": "pending",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-EMPTY-16",
+      "category": "empty",
+      "officialNumber": null,
+      "effectStatus": "pending",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-EMPTY-17",
+      "category": "empty",
+      "officialNumber": null,
+      "effectStatus": "pending",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-EMPTY-18",
+      "category": "empty",
+      "officialNumber": null,
+      "effectStatus": "pending",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-EMPTY-19",
+      "category": "empty",
+      "officialNumber": null,
+      "effectStatus": "pending",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-EMPTY-20",
+      "category": "empty",
+      "officialNumber": null,
+      "effectStatus": "pending",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-EMPTY-21",
+      "category": "empty",
+      "officialNumber": null,
+      "effectStatus": "pending",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-EMPTY-22",
+      "category": "empty",
+      "officialNumber": null,
+      "effectStatus": "pending",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-EMPTY-23",
+      "category": "empty",
+      "officialNumber": null,
+      "effectStatus": "pending",
+      "artStatus": "pending"
+    },
+    {
+      "id": "ST-EMPTY-24",
+      "category": "empty",
+      "officialNumber": null,
+      "effectStatus": "pending",
+      "artStatus": "pending"
+    }
+  ],
+  "hakoOnnaTurn": {
+    "verification": "confirmed",
+    "source": "RULEBOOK p.16-19",
+    "orderedOptionalActions": [
+      "Scream",
+      "Set/Take back a Power",
+      "Activate a Power",
+      "Move"
+    ],
+    "move": {
+      "roomRange": "same room or a room up to one room away",
+      "pathRule": "Visitors and Hako Onna may cross only through aligned doors or the listed staircases",
+      "staircases": [
+        "Storage Room to Basement",
+        "1F Hall to 2F Hall"
+      ],
+      "steps": [
+        "Replace the Hako Onna tile on its current Shadow with the Location tile from the Hako Onna board.",
+        "Choose the same room or a connected room up to one room away.",
+        "Look at all Shadow tiles in the destination room one by one.",
+        "May flip any faceup tiles in that room facedown.",
+        "Place the Hako Onna tile in the chosen Shadow.",
+        "Place the displaced tile, if any, on the LOCATION slot of the Hako Onna board."
+      ],
+      "notes": [
+        "An empty destination does not move a tile to the LOCATION slot.",
+        "Moving from an empty tile returns no tile.",
+        "A tile on the LOCATION slot is out of reach of Visitors.",
+        "Hako Onna and Hakobito tiles may stack but may never be kept."
+      ]
+    }
+  },
+  "pendingArtWork": [
+    "38 张普通卡正面官方插画与最终逐字排版",
+    "全部普通卡和杂音卡的官方实体卡背归属",
+    "58 张故事板块的官方正面美术、文字与实体尺寸",
+    "4 张 Hakobito 的准确颜色映射",
+    "7 块长方形板块的官方尺寸、出血、四色细节和完整提示文案",
+    "V04-V06 与 V09 的官方名称和效果",
+    "P11 与 V12 的官方文本冲突复核"
+  ]
+}
