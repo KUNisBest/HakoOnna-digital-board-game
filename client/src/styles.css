@@ -606,6 +606,7 @@ input:focus {
   margin: 1.25rem auto 0;
 }
 
+/* 地图必须保留每个板块的原始比例，尤其是 2:3 的 1F Hall。 */
 .map-status {
   display: flex;
   justify-content: space-between;
@@ -666,6 +667,7 @@ input:focus {
   border: 1px solid rgba(165, 130, 77, 0.28);
   background: #0b0a09;
   box-shadow: 0 0.45rem 1rem rgba(0, 0, 0, 0.32);
+  align-self: start;
 }
 
 .map-tile img {
@@ -693,6 +695,61 @@ input:focus {
   position: absolute;
   z-index: 2;
   inset: 0;
+}
+
+.map-shadow-layer {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* 暗格热点叠在房间按钮之上；空暗格保持可见但不可点击。 */
+.map-shadow-marker {
+  position: absolute;
+  display: grid;
+  width: clamp(0.85rem, 8.5%, 1.3rem);
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px solid rgba(216, 201, 174, 0.36);
+  border-radius: 50%;
+  padding: 0;
+  color: #e9d5b0;
+  background: rgba(13, 11, 10, 0.72);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.72);
+  font-size: 0.5rem;
+  pointer-events: auto;
+  transform: translate(-50%, -50%);
+}
+
+.map-shadow-marker.empty {
+  border-style: dashed;
+  color: #8f8373;
+  background: rgba(20, 17, 15, 0.62);
+  opacity: 0.68;
+}
+
+.map-shadow-marker.selectable {
+  border-color: #d6b575;
+  background: rgba(101, 70, 36, 0.88);
+  box-shadow:
+    0 0 0 2px rgba(214, 181, 117, 0.18),
+    0 0 0.75rem rgba(214, 181, 117, 0.38);
+  animation: map-target-pulse 1.8s ease-in-out infinite;
+  cursor: pointer;
+}
+
+.map-shadow-marker.selectable:hover {
+  transform: translate(-50%, -50%) scale(1.16);
+  background: #9a7747;
+}
+
+.map-shadow-marker:disabled {
+  opacity: 0.62;
+}
+
+.map-shadow-marker.empty:disabled {
+  opacity: 0.62;
 }
 
 .map-room-zone {
@@ -835,6 +892,125 @@ input:focus {
   color: var(--muted);
   font-size: 0.65rem;
   text-align: center;
+}
+
+.peek-result {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: center;
+  width: 100%;
+  max-width: 48rem;
+  border: 1px solid rgba(165, 130, 77, 0.32);
+  margin: 0.8rem auto 0;
+  padding: 0.8rem 0.9rem;
+  background:
+    linear-gradient(135deg, rgba(62, 48, 34, 0.85), rgba(24, 20, 17, 0.94));
+  box-shadow: 0 0.8rem 2rem rgba(0, 0, 0, 0.28);
+}
+
+.peek-result.pending {
+  border-color: var(--brass);
+  box-shadow:
+    0 0 0 1px rgba(165, 130, 77, 0.16),
+    0 0.8rem 2rem rgba(0, 0, 0, 0.32);
+}
+
+.peek-copy {
+  min-width: 0;
+}
+
+.peek-copy > strong {
+  display: block;
+  color: var(--paper);
+  font-size: 0.84rem;
+}
+
+.peek-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.55rem;
+}
+
+.peek-tile {
+  min-width: 8rem;
+  border-left: 2px solid var(--brass);
+  padding: 0.35rem 0.55rem;
+  background: rgba(16, 13, 11, 0.48);
+}
+
+.peek-tile > span {
+  display: block;
+  color: var(--brass);
+  font-size: 0.52rem;
+  letter-spacing: 0.14em;
+}
+
+.peek-tile > strong {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--paper);
+  font-family: Georgia, serif;
+  font-size: 0.82rem;
+}
+
+.peek-tile p {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+  font-size: 0.65rem;
+  line-height: 1.45;
+}
+
+.peek-tile.category-diary,
+.peek-tile.category-hako-onna,
+.peek-tile.category-hakobito {
+  border-left-color: var(--blood-bright);
+}
+
+.peek-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.45rem;
+}
+
+.carried-panel {
+  border-top: 1px solid var(--line);
+  margin-top: 1rem;
+  padding-top: 0.9rem;
+}
+
+.carried-tile {
+  display: block;
+  border-left: 2px solid var(--brass);
+  margin-top: 0.35rem;
+  padding: 0.25rem 0.4rem;
+  color: var(--paper-deep);
+  background: rgba(165, 130, 77, 0.07);
+  font-size: 0.7rem;
+}
+
+.outcome-banner {
+  position: relative;
+  z-index: 2;
+  border: 1px solid rgba(190, 74, 79, 0.5);
+  margin-bottom: 1rem;
+  padding: 0.9rem;
+  text-align: center;
+  background: rgba(89, 20, 24, 0.22);
+}
+
+.outcome-banner h2 {
+  margin-bottom: 0.3rem;
+  color: var(--paper);
+}
+
+.outcome-banner p:last-child {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.76rem;
 }
 
 @keyframes map-target-pulse {
@@ -1027,6 +1203,16 @@ input:focus {
 
   .map-room-zone small {
     display: none;
+  }
+
+  .peek-result {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .peek-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
   }
 
   .selection-copy {

@@ -80,3 +80,30 @@ test("public tile snapshots preserve floors and unique room ownership", () => {
     ),
   );
 });
+
+test("1F Hall keeps its tall aspect ratio and its Shadow is upper-right", () => {
+  const board = createTestBoard();
+  const hallTile = publicBoardTiles(board.tiles).find(
+    (tile) => tile.tileId === "hall",
+  );
+  const hallShadow = board.shadowSlots.find(
+    (slot) => slot.roomId === "1f-hall",
+  );
+
+  assert.ok(hallTile);
+  assert.ok(Math.abs(hallTile.aspectRatio - 2 / 3) < 0.001);
+  assert.ok(hallShadow);
+  assert.ok(hallShadow.x > 70);
+  assert.ok(hallShadow.y > 20 && hallShadow.y < 30);
+});
+
+test("Living Room exposes all three drawn Shadow slots", () => {
+  const board = createTestBoard();
+  const shadows = board.shadowSlots.filter(
+    (slot) => slot.roomId === "living-room",
+  );
+
+  assert.equal(shadows.length, 3);
+  assert.ok(shadows.some((slot) => slot.y < 30));
+  assert.equal(shadows.filter((slot) => slot.y > 70).length, 2);
+});

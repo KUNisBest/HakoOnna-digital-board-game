@@ -26,6 +26,7 @@ interface TileDefinition {
   title: string;
   subtitle: string;
   floor: MapFloor;
+  aspectRatio: number;
   rooms: RoomDefinition[];
   doors: DoorDefinition[];
   internalLinks: Array<[string, string]>;
@@ -46,9 +47,20 @@ interface BoardLink {
 export interface BoardState {
   tiles: PlacedTile[];
   links: BoardLink[];
+  /** Shadow 坐标相对于所属地图板块，供前端直接定位热点。 */
+  shadowSlots: ShadowSlot[];
   positions: Record<string, string>;
+  /** 箱女起点属于服务端秘密状态，不会进入 PublicBoardView。 */
   hakoRoomId: string;
   mainActionUsed: boolean;
+}
+
+export interface ShadowSlot {
+  shadowId: string;
+  roomId: string;
+  tileId: string;
+  x: number;
+  y: number;
 }
 
 export interface CreateBoardOptions {
@@ -56,12 +68,17 @@ export interface CreateBoardOptions {
   selectHakoStart?: (roomIds: string[]) => string;
 }
 
+/**
+ * 房间外部门位来自已确认 SVG 的绘制注释。
+ * 双房间板块的外门绑定到实际连通的具体房间，而不是整个板块。
+ */
 const TILE_DEFINITIONS: Record<string, TileDefinition> = {
   hall: {
     tileId: "hall",
     title: "1F Hall / Entrance",
     subtitle: "1 楼大厅 / 入口",
     floor: "first",
+    aspectRatio: 1200 / 1800,
     rooms: [
       {
         roomId: "1f-hall",
@@ -82,6 +99,7 @@ const TILE_DEFINITIONS: Record<string, TileDefinition> = {
     title: "Study / Red Bedroom",
     subtitle: "书房 / 红色卧室",
     floor: "first",
+    aspectRatio: 1,
     rooms: [
       {
         roomId: "study",
@@ -107,6 +125,7 @@ const TILE_DEFINITIONS: Record<string, TileDefinition> = {
     title: "Blue Bedroom / 2F Hall",
     subtitle: "蓝色卧室 / 2 楼大厅",
     floor: "second",
+    aspectRatio: 1,
     rooms: [
       {
         roomId: "blue-bedroom",
@@ -132,6 +151,7 @@ const TILE_DEFINITIONS: Record<string, TileDefinition> = {
     title: "Toilet / Bathroom",
     subtitle: "厕所 / 浴室",
     floor: "first",
+    aspectRatio: 1,
     rooms: [
       {
         roomId: "toilet",
@@ -158,6 +178,7 @@ const TILE_DEFINITIONS: Record<string, TileDefinition> = {
     title: "Storage Room / Kitchen",
     subtitle: "储藏室 / 厨房",
     floor: "first",
+    aspectRatio: 1,
     rooms: [
       {
         roomId: "storage-room",
@@ -180,6 +201,7 @@ const TILE_DEFINITIONS: Record<string, TileDefinition> = {
     title: "Living Room",
     subtitle: "客厅",
     floor: "first",
+    aspectRatio: 1,
     rooms: [
       {
         roomId: "living-room",
@@ -201,6 +223,7 @@ const TILE_DEFINITIONS: Record<string, TileDefinition> = {
     title: "Kid's Bedroom",
     subtitle: "儿童卧室",
     floor: "first",
+    aspectRatio: 1,
     rooms: [
       {
         roomId: "kids-bedroom",
@@ -221,6 +244,7 @@ const TILE_DEFINITIONS: Record<string, TileDefinition> = {
     title: "Dining Room",
     subtitle: "餐厅",
     floor: "first",
+    aspectRatio: 1,
     rooms: [
       {
         roomId: "dining-room",
@@ -241,6 +265,7 @@ const TILE_DEFINITIONS: Record<string, TileDefinition> = {
     title: "Basement",
     subtitle: "地下室",
     floor: "basement",
+    aspectRatio: 1,
     rooms: [
       {
         roomId: "basement",
@@ -272,10 +297,43 @@ const CARDINAL_OFFSETS: Record<DoorSide, { column: number; row: number }> = {
   west: { column: -1, row: 0 },
 };
 
+/**
+ * 前 24 个槽位用于初始故事板块与特殊板块，最终保留一个空 Shadow。
+ * 坐标取各自 SVG 卡槽中心，再换算为板块内百分比。
+ */
+const SHADOW_SLOTS: ShadowSlot[] = [
+  slot("1f-hall", "hall", 1, 917, 453, 1800),
+  slot("study", "study-red", 1, 972, 295),
+  slot("red-bedroom", "study-red", 1, 240, 650),
+  slot("red-bedroom", "study-red", 2, 240, 914),
+  slot("red-bedroom", "study-red", 3, 930, 914),
+  slot("blue-bedroom", "blue-2f", 1, 930, 294),
+  slot("2f-hall", "blue-2f", 1, 830, 816),
+  slot("storage-room", "storage", 1, 946, 412),
+  slot("kitchen", "storage", 1, 248, 860),
+  slot("kitchen", "storage", 2, 946, 860),
+  slot("living-room", "living", 1, 600, 281),
+  slot("living-room", "living", 2, 272, 935),
+  slot("living-room", "living", 3, 928, 935),
+  slot("kids-bedroom", "kids", 1, 224, 288),
+  slot("kids-bedroom", "kids", 2, 878, 324),
+  slot("kids-bedroom", "kids", 3, 224, 906),
+  slot("kids-bedroom", "kids", 4, 878, 906),
+  slot("toilet", "bath", 1, 224, 294),
+  slot("toilet", "bath", 2, 934, 294),
+  slot("bathroom", "bath", 1, 224, 906),
+  slot("basement", "basement", 1, 224, 294),
+  slot("basement", "basement", 2, 976, 294),
+  slot("basement", "basement", 3, 224, 904),
+  slot("dining-room", "dining", 1, 600, 430),
+  slot("dining-room", "dining", 2, 600, 890),
+];
+
 export function createBoard(options: CreateBoardOptions = {}): BoardState {
   const shuffle = options.shuffle ?? shuffleValues;
   let firstFloor: PlacedTile[] | null = null;
 
+  // 固定门位下并非每种抽取顺序都能完成组盘，因此重新洗牌重试。
   for (let attempt = 0; attempt < 80; attempt += 1) {
     firstFloor = tryPlaceFirstFloor(shuffle);
     if (firstFloor) {
@@ -325,9 +383,28 @@ export function createBoard(options: CreateBoardOptions = {}): BoardState {
   return {
     tiles,
     links,
+    shadowSlots: SHADOW_SLOTS.map((entry) => ({ ...entry })),
     positions: {},
     hakoRoomId,
     mainActionUsed: false,
+  };
+}
+
+function slot(
+  roomId: string,
+  tileId: string,
+  index: number,
+  centerX: number,
+  centerY: number,
+  canvasHeight = 1200,
+): ShadowSlot {
+  // 大厅画布高度为 1800，其余方形板块为 1200；纵坐标不能统一尺寸。
+  return {
+    shadowId: `${roomId}-shadow-${index}`,
+    roomId,
+    tileId,
+    x: Math.round((centerX / 1200) * 10_000) / 100,
+    y: Math.round((centerY / canvasHeight) * 10_000) / 100,
   };
 }
 
@@ -407,6 +484,7 @@ export function roomName(roomId: string): string {
 export function publicBoardTiles(tiles: PlacedTile[]): MapTileSnapshot[] {
   return tiles.map((placed) => {
     const definition = requireTile(placed.tileId);
+    // 1F Hall 原图是 2:3 长方形，必须保留比例，不能由前端压成正方形。
     return {
       tileId: definition.tileId,
       title: definition.title,
@@ -414,6 +492,7 @@ export function publicBoardTiles(tiles: PlacedTile[]): MapTileSnapshot[] {
       floor: definition.floor,
       column: placed.column,
       row: placed.row,
+      aspectRatio: definition.aspectRatio,
     };
   });
 }
@@ -445,6 +524,7 @@ function findPlacements(
   placed: PlacedTile[],
   tileId: string,
 ): Array<{ column: number; row: number }> {
+  // 只考虑与已放置房间通过一对相对门相连的空格。
   const candidates = new Map<string, { column: number; row: number }>();
   for (const existing of placed) {
     for (const offset of Object.values(CARDINAL_OFFSETS)) {
@@ -510,6 +590,7 @@ function buildBoardLinks(firstFloor: PlacedTile[]): BoardLink[] {
       const oppositeDoor = requireTile(neighbor.tileId).doors.find(
         (candidate) => candidate.side === oppositeSide(door.side),
       );
+      // 只有双方在共享边上都有门，才建立可移动连接。
       if (oppositeDoor) {
         links.push({
           fromRoomId: door.roomId,
@@ -519,6 +600,7 @@ function buildBoardLinks(firstFloor: PlacedTile[]): BoardLink[] {
       }
     }
     for (const [fromRoomId, toRoomId] of tile.internalLinks) {
+      // 同一板块内的双房间通过内部房门相连。
       links.push({ fromRoomId, toRoomId, kind: "internal" });
     }
   }

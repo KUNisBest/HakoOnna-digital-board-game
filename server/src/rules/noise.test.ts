@@ -5,6 +5,7 @@ import {
   RuleError,
   canPassNoise,
   createNoiseGame,
+  eliminateVisitor,
   endHakoOnnaTurn,
   endVisitorTurn,
   flipNoiseCard,
@@ -240,4 +241,24 @@ test("the generated deck must contain exactly values 0 through 5", () => {
     (error: unknown) =>
       error instanceof RuleError && error.code === "INVALID_NOISE_DECK",
   );
+});
+
+test("eliminating the final visitor ends the game in favor of the Hako Onna", () => {
+  let state = orderedGame();
+  for (const playerId of ["v1", "v2", "v3"]) {
+    const flipped = flip(
+      state,
+      playerId,
+      state.noiseCards.find((card) => card.status === "face-down")
+        ?.position ?? 0,
+      `death-step-${playerId}`,
+    );
+    state = flipped.state;
+    state = eliminateVisitor(state, playerId);
+  }
+
+  assert.equal(state.phase, "GAME_OVER");
+  assert.equal(state.winner, "hako-onna");
+  assert.deepEqual(state.visitorOrder, []);
+  assert.equal(publicNoiseView(state).actorId, null);
 });

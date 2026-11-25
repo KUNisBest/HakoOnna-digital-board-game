@@ -6,6 +6,7 @@ import type {
   CreateRoomPayload,
   GameActionPayload,
   JoinRoomPayload,
+  PeekResultView,
   PlayerRole,
   PublicBoardView,
   ReconnectPayload,
@@ -14,6 +15,7 @@ import type {
   RoomSnapshot,
   RoomStatus,
   SessionResponse,
+  StoryTileSnapshot,
 } from "@hako/shared";
 
 import {
@@ -28,8 +30,21 @@ import {
   type BoardState,
 } from "../game/board.ts";
 import {
+  carriedTiles,
+  createStoryState,
+  lastPeekView,
+  peekShadow,
+  pendingPeekView,
+  publicShadows,
+  resetPeekState,
+  resolvePendingPeek,
+  shadowSlotsForRoom,
+  type StoryState,
+} from "../game/story.ts";
+import {
   RuleError,
   createNoiseGame,
+  eliminateVisitor,
   endHakoOnnaTurn,
   endVisitorTurn,
   flipNoiseCard,
@@ -60,6 +75,7 @@ interface RoomRecord {
   players: PlayerRecord[];
   game: NoiseGameState | null;
   board: BoardState | null;
+  story: StoryState | null;
   processedActions: Record<string, string>;
   eventLog: string[];
   createdAt: number;
@@ -80,6 +96,7 @@ export interface RoomManagerOptions {
   selectHakoOnna?: HakoSelector;
   shuffleRooms?: (tileIds: string[]) => string[];
   selectHakoStart?: (roomIds: string[]) => string;
+  shuffleStoryTiles?: <T>(values: T[]) => T[];
   now?: () => number;
 }
 
@@ -100,6 +117,7 @@ export class RoomManager {
   readonly #selectHakoOnna: HakoSelector;
   readonly #shuffleRooms: ((tileIds: string[]) => string[]) | undefined;
   readonly #selectHakoStart: ((roomIds: string[]) => string) | undefined;
+  readonly #shuffleStoryTiles: (<T>(values: T[]) => T[]) | undefined;
   readonly #now: () => number;
 
   constructor(options: RoomManagerOptions = {}) {
@@ -109,6 +127,7 @@ export class RoomManager {
       options.selectHakoOnna ?? ((playerIds) => randomItem(playerIds));
     this.#shuffleRooms = options.shuffleRooms;
     this.#selectHakoStart = options.selectHakoStart;
+    this.#shuffleStoryTiles = options.shuffleStoryTiles;
     this.#now = options.now ?? Date.now;
   }
 
@@ -231,6 +250,12 @@ export class RoomManager {
         : {}),
     });
     room.board = board;
+    room.story = createStoryState(
+      board,
+      this.#shuffleStoryTiles
+        ? { shuffle: this.#shuffleStoryTiles }
+        : {},
+    );
     room.revision = 0;
     room.processedActions = {};
     room.status = "playing";
@@ -246,10 +271,16 @@ export class RoomManager {
   ): ActionResult {
     const room = this.#requireRoom(roomCode);
     this.#requirePlayer(room, playerId);
-    if (room.status !== "playing" || !room.game || !room.board) {
+    if (
+      room.status !== "playing" ||
+      !room.game ||
+      !room.board ||
+      !room.story
+    ) {
       throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
     }
 
+    // 房间层统一检查 actionId，防止不同子系统之间复用同一标识。
     const signature = actionSignature(action, playerId);
     const processedSignature = room.processedActions[action.actionId];
     if (processedSignature) {
@@ -265,6 +296,17 @@ export class RoomManager {
       };
     }
 
+    if (
+      room.story.pendingPeek &&
+      action.type !== "shadow.take" &&
+      action.type !== "shadow.leave"
+    ) {
+      throw new RuleError(
+        "PEEK_DECISION_PENDING",
+        "请先处理当前暗格的查看结果。",
+      );
+    }
+
     if (action.type === "visitor.move") {
       if (room.game.phase !== "VISITOR_MAIN_ACTION") {
         throw new RuleError(
@@ -278,12 +320,102 @@ export class RoomManager {
           "只有当前访客可以移动。",
         );
       }
+      // 移动只改变地图位置，不复制或改写杂音状态机。
       moveVisitor(room.board, playerId, action.roomId);
       room.revision += 1;
       room.processedActions[action.actionId] = signature;
       this.#appendLog(
         room,
         `${this.#requirePlayer(room, playerId).displayName} 移动到了 ${roomName(action.roomId)}。`,
+      );
+      this.#touch(room);
+      return {
+        snapshot: this.#snapshotFor(room, playerId),
+        duplicate: false,
+      };
+    }
+
+    if (action.type === "shadow.peek") {
+      if (room.game.phase !== "VISITOR_MAIN_ACTION") {
+        throw new RuleError(
+          "INVALID_PHASE",
+          "只有访客主动作阶段可以查看暗格。",
+        );
+      }
+      if (currentVisitorId(room.game) !== playerId) {
+        throw new RuleError(
+          "NOT_CURRENT_VISITOR",
+          "只有当前访客可以查看暗格。",
+        );
+      }
+      if (room.board.mainActionUsed) {
+        throw new RuleError(
+          "MAIN_ACTION_ALREADY_USED",
+          "本回合的主动作已经使用。",
+        );
+      }
+      const currentRoomId = room.board.positions[playerId];
+      const shadow = room.board.shadowSlots.find(
+        (candidate) => candidate.shadowId === action.shadowId,
+      );
+      if (!shadow || shadow.roomId !== currentRoomId) {
+        throw new RuleError(
+          "SHADOW_NOT_IN_ROOM",
+          "只能查看自己当前房间里的暗格。",
+        );
+      }
+      // Peek 结果只保存在调查者个人状态中，公开日志不包含板块内容。
+      const result = peekShadow(
+        room.story,
+        action.shadowId,
+        playerId,
+      );
+      room.board.mainActionUsed = true;
+      room.revision += 1;
+      room.processedActions[action.actionId] = signature;
+      this.#appendLog(
+        room,
+        `${this.#requirePlayer(room, playerId).displayName} 查看了${roomName(shadow.roomId)}的一个暗格。`,
+      );
+      if (result.outcome === "hazard") {
+        this.#turnVisitorIntoHakobito(room, playerId);
+      }
+      this.#touch(room);
+      return {
+        snapshot: this.#snapshotFor(room, playerId),
+        duplicate: false,
+      };
+    }
+
+    if (
+      action.type === "shadow.take" ||
+      action.type === "shadow.leave"
+    ) {
+      if (room.game.phase !== "VISITOR_MAIN_ACTION") {
+        throw new RuleError(
+          "INVALID_PHASE",
+          "当前阶段不能处理暗格结果。",
+        );
+      }
+      if (currentVisitorId(room.game) !== playerId) {
+        throw new RuleError(
+          "NOT_CURRENT_VISITOR",
+          "只有当前访客可以处理暗格结果。",
+        );
+      }
+      // 可携带板块在玩家做出明确选择前不能结束回合。
+      resolvePendingPeek(
+        room.story,
+        playerId,
+        action.type === "shadow.take",
+      );
+      room.revision += 1;
+      room.processedActions[action.actionId] = signature;
+      this.#appendLog(
+        room,
+        action.type === "shadow.take"
+          ? `${this.#requirePlayer(room, playerId).displayName} 拿走了一个调查板块。`
+          : `${this.#requirePlayer(room, playerId).displayName} 将一个调查板块留在原处。`,
       );
       this.#touch(room);
       return {
@@ -341,6 +473,7 @@ export class RoomManager {
     if (!result.duplicate) {
       if (result.state.phase !== "VISITOR_MAIN_ACTION") {
         room.board.mainActionUsed = false;
+        resetPeekState(room.story);
       } else if (previousPhase !== "VISITOR_MAIN_ACTION") {
         room.board.mainActionUsed = false;
       }
@@ -397,6 +530,25 @@ export class RoomManager {
     );
   }
 
+  #turnVisitorIntoHakobito(room: RoomRecord, playerId: string): void {
+    if (!room.game || !room.board) {
+      throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
+    }
+    const player = this.#requirePlayer(room, playerId);
+    // 死亡角色退出访客顺序；最后一名访客死亡时核心状态转为箱女胜利。
+    room.game = eliminateVisitor(room.game, playerId);
+    player.role = "hakobito";
+    delete room.board.positions[playerId];
+    room.board.mainActionUsed = false;
+    this.#appendLog(
+      room,
+      `${player.displayName} 发现了箱女并死亡，成为 Hakobito。`,
+    );
+    if (room.game.phase === "GAME_OVER") {
+      this.#appendLog(room, "所有访客均已死亡，箱女获胜。");
+    }
+  }
+
   #createUniqueRoom(): RoomRecord {
     for (let attempt = 0; attempt < 32; attempt += 1) {
       const code = this.#roomCodeFactory().trim().toUpperCase();
@@ -416,6 +568,7 @@ export class RoomManager {
           players: [],
           game: null,
           board: null,
+          story: null,
           processedActions: {},
           eventLog: [],
           createdAt: timestamp,
@@ -462,15 +615,43 @@ export class RoomManager {
     const game = room.game ? publicNoiseView(room.game) : null;
     const canAct = game?.actorId === viewerId;
     let board: PublicBoardView | null = null;
-    if (room.board && room.game) {
+    let pendingPeek: PeekResultView | null = null;
+    let lastPeek: PeekResultView | null = null;
+    let yourTiles: StoryTileSnapshot[] = [];
+    // 同一份房间状态按查看者重新裁剪，隐藏内容和动作权限不共享。
+    if (room.board && room.game && room.story) {
+      const pending = room.story.pendingPeek !== null;
       const moves =
         canAct &&
         room.game.phase === "VISITOR_MAIN_ACTION" &&
+        !pending &&
         !room.board.mainActionUsed
           ? availableMoves(room.board, viewerId)
           : [];
-      if (game && canAct && moves.length > 0) {
-        game.allowedActions.push("visitor.move");
+      const canPeek =
+        canAct &&
+        room.game.phase === "VISITOR_MAIN_ACTION" &&
+        !pending &&
+        !room.board.mainActionUsed;
+      if (game && canAct && room.game.phase === "VISITOR_MAIN_ACTION") {
+        if (pending) {
+          game.allowedActions = ["shadow.take", "shadow.leave"];
+        } else if (!room.board.mainActionUsed) {
+          game.allowedActions = [
+            ...(moves.length > 0 ? ["visitor.move"] : []),
+            ...(shadowSlotsForRoom(
+              room.board,
+              room.board.positions[viewerId] ?? "",
+            ).some(
+              (slot) =>
+                (room.story?.slots[slot.shadowId]?.length ?? 0) > 0,
+            )
+              ? ["shadow.peek"]
+              : []),
+          ];
+        } else {
+          game.allowedActions = ["turn.endVisitor"];
+        }
       }
       board = {
         tiles: publicBoardTiles(room.board.tiles),
@@ -493,9 +674,18 @@ export class RoomManager {
           },
         ),
         availableMoves: moves,
+        shadows: publicShadows(
+          room.board,
+          room.story,
+          viewerId,
+          canPeek,
+        ),
         currentRoomId: room.board.positions[viewerId] ?? null,
         mainActionUsed: room.board.mainActionUsed,
       };
+      pendingPeek = pendingPeekView(room.story, viewerId);
+      lastPeek = lastPeekView(room.story, viewerId);
+      yourTiles = carriedTiles(room.story, viewerId);
     }
     if (game && !canAct) {
       game.allowedActions = [];
@@ -527,6 +717,9 @@ export class RoomManager {
         room.players.every((player) => player.connected),
       game,
       board,
+      pendingPeek,
+      lastPeek,
+      yourTiles,
       log: [...room.eventLog],
     };
   }
@@ -622,6 +815,10 @@ function actionSignature(
       return `${action.type}:${playerId}:${action.cardPosition}`;
     case "visitor.move":
       return `${action.type}:${playerId}:${action.roomId}`;
+    case "shadow.peek":
+      return `${action.type}:${playerId}:${action.shadowId}`;
+    case "shadow.take":
+    case "shadow.leave":
     case "turn.endVisitor":
     case "turn.endHakoOnna":
       return `${action.type}:${playerId}`;

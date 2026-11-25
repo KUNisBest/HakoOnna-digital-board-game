@@ -40,8 +40,15 @@ const roomIdSchema = z
   .min(1)
   .max(64)
   .regex(/^[a-z0-9-]+$/, "目标房间无效。");
+const shadowIdSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .regex(/^[a-z0-9-]+$/, "目标暗格无效。");
 
 export const gameActionPayloadSchema = z.discriminatedUnion("type", [
+  // 杂音阶段动作。
   z.object({
     type: z.literal("noise.flip"),
     cardPosition: cardPositionSchema,
@@ -60,9 +67,23 @@ export const gameActionPayloadSchema = z.discriminatedUnion("type", [
     type: z.literal("turn.endHakoOnna"),
     actionId: actionIdSchema,
   }),
+  // 访客主动作与暗格调查动作。
   z.object({
     type: z.literal("visitor.move"),
     roomId: roomIdSchema,
+    actionId: actionIdSchema,
+  }),
+  z.object({
+    type: z.literal("shadow.peek"),
+    shadowId: shadowIdSchema,
+    actionId: actionIdSchema,
+  }),
+  z.object({
+    type: z.literal("shadow.take"),
+    actionId: actionIdSchema,
+  }),
+  z.object({
+    type: z.literal("shadow.leave"),
     actionId: actionIdSchema,
   }),
 ]);

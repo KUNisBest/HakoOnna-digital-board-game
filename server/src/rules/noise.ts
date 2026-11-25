@@ -30,6 +30,7 @@ export interface NoiseGameState {
   noiseCards: NoiseCard[];
   revealedTotal: number;
   pendingTrigger: PendingTrigger;
+  winner: "visitors" | "hako-onna" | null;
   round: number;
   processedActions: Record<
     string,
@@ -111,6 +112,7 @@ export function createNoiseGame(options: CreateNoiseGameOptions): NoiseGameState
     noiseCards: createNoiseCards(shuffled),
     revealedTotal: 0,
     pendingTrigger: "none",
+    winner: null,
     round: 1,
     processedActions: {},
   };
@@ -150,6 +152,7 @@ export function flipNoiseCard(
     },
   ];
 
+  // “发出声音”和 Time Overdue 是两个独立条件，前者必须达到 11。
   if (state.revealedTotal >= 11) {
     state.pendingTrigger = "made-noise";
     state.phase = "HAKO_TURN";
@@ -158,6 +161,7 @@ export function flipNoiseCard(
       { type: "turn.started", actorId: state.hakoOnnaId, phase: state.phase },
     );
   } else if (countFaceDown(state.noiseCards) === 1) {
+    // 只剩一张面朝下的卡时，访客仍先完成主要行动，之后才进入箱女回合。
     state.pendingTrigger = "time-overdue";
     state.phase = "VISITOR_MAIN_ACTION";
     events.push(
@@ -313,6 +317,7 @@ export function endHakoOnnaTurn(
 export function publicNoiseView(state: NoiseGameState): PublicNoiseView {
   const phaseAllowsNoise = state.phase === "VISITOR_NOISE_STEP";
   const canPass = phaseAllowsNoise && canPassNoise(state);
+  const activeVisitorId = currentVisitorIdOrNull(state);
   const allowedActions: string[] = [];
   if (phaseAllowsNoise) {
     allowedActions.push("noise.flip");
@@ -321,7 +326,7 @@ export function publicNoiseView(state: NoiseGameState): PublicNoiseView {
     }
   } else if (state.phase === "VISITOR_MAIN_ACTION") {
     allowedActions.push("turn.endVisitor");
-  } else {
+  } else if (state.phase === "HAKO_TURN") {
     allowedActions.push("turn.endHakoOnna");
   }
 
@@ -329,11 +334,12 @@ export function publicNoiseView(state: NoiseGameState): PublicNoiseView {
     revision: state.revision,
     phase: state.phase,
     actorId:
-      state.phase === "HAKO_TURN" ? state.hakoOnnaId : currentVisitorId(state),
-    currentVisitorId: currentVisitorId(state),
+      state.phase === "HAKO_TURN" ? state.hakoOnnaId : activeVisitorId,
+    currentVisitorId: activeVisitorId,
     visitorOrder: [...state.visitorOrder],
     hakoOnnaId: state.hakoOnnaId,
     pendingTrigger: state.pendingTrigger,
+    winner: state.winner,
     noise: {
       cards: state.noiseCards.map((card) => ({
         position: card.position,
@@ -349,6 +355,36 @@ export function publicNoiseView(state: NoiseGameState): PublicNoiseView {
     },
     allowedActions,
   };
+}
+
+export function eliminateVisitor(
+  current: NoiseGameState,
+  playerId: string,
+): NoiseGameState {
+  if (current.phase === "GAME_OVER") {
+    throw new RuleError("GAME_OVER", "游戏已经结束。");
+  }
+  if (currentVisitorId(current) !== playerId) {
+    throw new RuleError(
+      "NOT_CURRENT_VISITOR",
+      "只有当前访客可能在本回合死亡。",
+    );
+  }
+  // 访客死亡会从当前轮转顺序中永久移除；由下一位存活访客继续。
+  const state = copyState(current);
+  const index = state.visitorOrder.indexOf(playerId);
+  state.visitorOrder.splice(index, 1);
+  state.pendingTrigger = "none";
+
+  if (state.visitorOrder.length === 0) {
+    state.phase = "GAME_OVER";
+    state.winner = "hako-onna";
+    return state;
+  }
+
+  state.currentVisitorIndex = index % state.visitorOrder.length;
+  state.phase = "VISITOR_NOISE_STEP";
+  return state;
 }
 
 export function canPassNoise(state: NoiseGameState): boolean {
@@ -472,11 +508,15 @@ function validateCardPosition(position: number): void {
 }
 
 function currentVisitorId(state: NoiseGameState): string {
-  const visitorId = state.visitorOrder[state.currentVisitorIndex];
+  const visitorId = currentVisitorIdOrNull(state);
   if (!visitorId) {
     throw new RuleError("INVALID_VISITOR_ORDER", "无法确定当前访客。");
   }
   return visitorId;
+}
+
+function currentVisitorIdOrNull(state: NoiseGameState): string | null {
+  return state.visitorOrder[state.currentVisitorIndex] ?? null;
 }
 
 function advanceVisitor(state: NoiseGameState): void {

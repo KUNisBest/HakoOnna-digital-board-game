@@ -11,6 +11,7 @@ function createManager() {
     roomCodeFactory: () => "TEST24",
     shuffleCards: (values) => [...values],
     shuffleRooms: (tileIds) => [...tileIds],
+    shuffleStoryTiles: <T>(values: T[]) => [...values],
     selectHakoOnna: (playerIds) => playerIds[2] ?? playerIds[0] ?? "",
     selectHakoStart: () => "red-bedroom",
     now: () => 1_800_000_000_000,
@@ -199,6 +200,52 @@ test("a player cannot move before their successful noise step", () => {
     (error: unknown) =>
       error instanceof RuleError && error.code === "INVALID_PHASE",
   );
+});
+
+test("Peek reveals a story tile only to the current visitor", () => {
+  const { rooms, host, second } = createThreePlayerRoom();
+  rooms.startGame("TEST24", host.session.playerId);
+  rooms.performAction("TEST24", host.session.playerId, {
+    type: "noise.flip",
+    cardPosition: 0,
+    actionId: "peek-noise-001",
+  });
+  const before = rooms.getSnapshot("TEST24", host.session.playerId);
+  const shadow = before.board?.shadows.find(
+    (candidate) =>
+      candidate.roomId === before.board?.currentRoomId &&
+      candidate.occupied,
+  );
+  assert.ok(shadow);
+
+  const peeked = rooms.performAction("TEST24", host.session.playerId, {
+    type: "shadow.peek",
+    shadowId: shadow.shadowId,
+    actionId: "peek-action-001",
+  });
+  assert.equal(peeked.duplicate, false);
+  assert.equal(peeked.snapshot.board?.mainActionUsed, true);
+  assert.equal(peeked.snapshot.pendingPeek, null);
+  assert.equal(peeked.snapshot.lastPeek?.outcome, "diary");
+  assert.equal(
+    peeked.snapshot.lastPeek?.tiles[0]?.displayName,
+    "Diary Page 1",
+  );
+
+  const otherView = rooms.getSnapshot("TEST24", second.session.playerId);
+  assert.equal(otherView.lastPeek, null);
+  assert.equal(otherView.pendingPeek, null);
+  assert.ok(
+    otherView.board?.shadows.every((candidate) => !candidate.selectable),
+  );
+
+  const duplicate = rooms.performAction("TEST24", host.session.playerId, {
+    type: "shadow.peek",
+    shadowId: shadow.shadowId,
+    actionId: "peek-action-001",
+  });
+  assert.equal(duplicate.duplicate, true);
+  assert.equal(duplicate.snapshot.revision, peeked.snapshot.revision);
 });
 
 test("reconnect restores the same seat and replaces the old socket", () => {

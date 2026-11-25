@@ -10,6 +10,7 @@ export interface MapTileSnapshot {
   floor: MapFloor;
   column: number;
   row: number;
+  aspectRatio: number;
 }
 
 export interface MapRoomSnapshot {
@@ -32,11 +33,25 @@ export interface MapOccupantSnapshot {
   roomId: string;
 }
 
+export interface MapShadowSnapshot {
+  shadowId: string;
+  roomId: string;
+  tileId: string;
+  x: number;
+  y: number;
+  occupied: boolean;
+  faceUp: boolean;
+  selectable: boolean;
+}
+
 export interface PublicBoardView {
   tiles: MapTileSnapshot[];
   rooms: MapRoomSnapshot[];
   links: MapLinkSnapshot[];
   occupants: MapOccupantSnapshot[];
+  /** Shadow 只公开“是否有板块”，具体板块内容仅进入 Peek 私有结果。 */
+  shadows: MapShadowSnapshot[];
+  /** 这些目标由服务端按当前行动者计算，非当前玩家会收到空数组。 */
   availableMoves: string[];
   currentRoomId: string | null;
   mainActionUsed: boolean;

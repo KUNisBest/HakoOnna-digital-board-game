@@ -53,6 +53,19 @@ test("all supported game actions require a usable actionId", () => {
       roomId: "living-room",
       actionId: "action-005",
     },
+    {
+      type: "shadow.peek",
+      shadowId: "living-room-shadow-1",
+      actionId: "action-006",
+    },
+    {
+      type: "shadow.take",
+      actionId: "action-007",
+    },
+    {
+      type: "shadow.leave",
+      actionId: "action-008",
+    },
   ];
 
   for (const action of actions) {
@@ -62,7 +75,7 @@ test("all supported game actions require a usable actionId", () => {
     gameActionPayloadSchema.parse({
       type: "noise.flip",
       cardPosition: 6,
-      actionId: "action-006",
+      actionId: "action-009",
     }),
   );
   assert.throws(() =>

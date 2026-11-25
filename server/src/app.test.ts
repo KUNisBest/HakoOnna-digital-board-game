@@ -80,6 +80,7 @@ test("Socket.IO room flow assigns roles, hides values, and resumes a seat", asyn
     roomCodeFactory: () => "TEST24",
     shuffleCards: (values) => [...values],
     shuffleRooms: (tileIds) => [...tileIds],
+    shuffleStoryTiles: <T>(values: T[]) => [...values],
     selectHakoOnna: (playerIds) => playerIds[2] ?? playerIds[0] ?? "",
     selectHakoStart: () => "red-bedroom",
     serveClient: false,

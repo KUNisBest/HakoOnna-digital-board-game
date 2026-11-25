@@ -19,7 +19,9 @@ import type {
   ClientSession,
   GameActionPayload,
   MapRoomSnapshot,
+  MapShadowSnapshot,
   MapTileSnapshot,
+  PeekResultView,
   PublicBoardView,
   RoomSnapshot,
 } from "@hako/shared";
@@ -355,9 +357,30 @@ export function App() {
               <span>总和</span>
               <strong>{game.noise.revealedTotal}</strong>
             </div>
+            {snapshot.yourTiles.length > 0 ? (
+              <div className="carried-panel">
+                <p className="rail-title">你的板块</p>
+                {snapshot.yourTiles.map((tile) => (
+                  <span className="carried-tile" key={tile.id}>
+                    {tile.displayName}
+                  </span>
+                ))}
+              </div>
+            ) : null}
           </aside>
 
           <section className="table-stage">
+            {game.phase === "GAME_OVER" ? (
+              <div className="outcome-banner">
+                <p className="eyebrow">GAME OVER</p>
+                <h2>
+                  {game.winner === "hako-onna"
+                    ? "箱女获胜"
+                    : "访客获胜"}
+                </h2>
+                <p>所有访客已不再幸存。</p>
+              </div>
+            ) : null}
             <div className="turn-heading">
               <p className="eyebrow">{phaseLabel(game.phase)}</p>
               <h2>
@@ -369,10 +392,16 @@ export function App() {
                 {game.phase === "VISITOR_NOISE_STEP"
                   ? "选择一张面朝下的牌。公开总和达到 11 时，你会发出声音。"
                   : game.phase === "VISITOR_MAIN_ACTION"
-                    ? game.pendingTrigger === "time-overdue"
+                    ? snapshot.pendingPeek
+                      ? "暗格中的板块已只向你揭示。请决定是否拿走。"
+                      : game.pendingTrigger === "time-overdue"
                       ? "Time Overdue 已待处理。完成本回合后进入箱女回合。"
-                      : "你避开了声音。请选择一个通过门或楼梯连接的相邻房间。"
-                    : "箱女行动。结束回合后，六张杂音牌会重新洗混。"}
+                      : "你避开了声音。移动到高亮房间，或点击当前房间的暗格。"
+                    : game.phase === "GAME_OVER"
+                      ? game.winner === "hako-onna"
+                        ? "所有访客都已死亡，箱女获胜。"
+                        : "访客完成了逃脱条件。"
+                      : "箱女行动。结束回合后，六张杂音牌会重新洗混。"}
               </p>
             </div>
 
@@ -446,6 +475,41 @@ export function App() {
                     actionId: newActionId(),
                   });
                 }}
+                onPeek={(shadowId) => {
+                  void handleAction({
+                    type: "shadow.peek",
+                    shadowId,
+                    actionId: newActionId(),
+                  });
+                }}
+              />
+            ) : null}
+
+            {snapshot.pendingPeek ? (
+              <PeekResultPanel
+                result={snapshot.pendingPeek}
+                pending
+                busy={busy}
+                onTake={() =>
+                  void handleAction({
+                    type: "shadow.take",
+                    actionId: newActionId(),
+                  })
+                }
+                onLeave={() =>
+                  void handleAction({
+                    type: "shadow.leave",
+                    actionId: newActionId(),
+                  })
+                }
+              />
+            ) : snapshot.lastPeek ? (
+              <PeekResultPanel
+                result={snapshot.lastPeek}
+                pending={false}
+                busy={busy}
+                onTake={() => undefined}
+                onLeave={() => undefined}
               />
             ) : null}
 
@@ -458,9 +522,11 @@ export function App() {
                       ? "尚未选择卡牌"
                       : `第 ${selectedCard + 1} 张`
                     : game.phase === "VISITOR_MAIN_ACTION"
-                      ? snapshot.board?.mainActionUsed
-                        ? "移动已完成"
-                        : "请选择相邻房间"
+                      ? snapshot.pendingPeek
+                        ? "处理暗格结果"
+                        : snapshot.board?.mainActionUsed
+                          ? "主动作已完成"
+                          : "选择移动或查看暗格"
                       : "箱女行动"}
                 </strong>
               </div>
@@ -505,7 +571,9 @@ export function App() {
                 </>
               ) : snapshot.you.canAct &&
                 game.phase === "VISITOR_MAIN_ACTION" ? (
-                snapshot.board?.mainActionUsed ? (
+                snapshot.pendingPeek ? (
+                  <span className="waiting-chip">请处理暗格结果</span>
+                ) : snapshot.board?.mainActionUsed ? (
                   <button
                     className="primary-button compact"
                     disabled={busy}
@@ -519,7 +587,7 @@ export function App() {
                     结束访客回合
                   </button>
                 ) : (
-                  <span className="waiting-chip">选择高亮房间</span>
+                  <span className="waiting-chip">地图上选择房间或暗格</span>
                 )
               ) : snapshot.you.canAct && game.phase === "HAKO_TURN" ? (
                 <button
@@ -570,12 +638,15 @@ function MapBoard({
   canMove,
   busy,
   onMove,
+  onPeek,
 }: {
   board: PublicBoardView;
   canMove: boolean;
   busy: boolean;
   onMove: (roomId: string) => void;
+  onPeek: (shadowId: string) => void;
 }) {
+  // 服务端已经给出地图位置和比例；前端只负责按实际板块尺寸渲染。
   const firstFloor = board.tiles.filter((tile) => tile.floor === "first");
   const detached = board.tiles.filter((tile) => tile.floor !== "first");
   const columns = firstFloor.map((tile) => tile.column);
@@ -617,6 +688,7 @@ function MapBoard({
               canMove={canMove}
               busy={busy}
               onMove={onMove}
+              onPeek={onPeek}
               style={{
                 gridColumn: tile.column - minColumn + 1,
                 gridRow: tile.row - minRow + 1,
@@ -635,6 +707,7 @@ function MapBoard({
             canMove={canMove}
             busy={busy}
             onMove={onMove}
+            onPeek={onPeek}
           />
         ))}
       </div>
@@ -648,6 +721,7 @@ function MapTileCard({
   canMove,
   busy,
   onMove,
+  onPeek,
   style,
 }: {
   tile: MapTileSnapshot;
@@ -655,6 +729,7 @@ function MapTileCard({
   canMove: boolean;
   busy: boolean;
   onMove: (roomId: string) => void;
+  onPeek: (shadowId: string) => void;
   style?: CSSProperties;
 }) {
   const rooms = board.rooms.filter((room) => room.tileId === tile.tileId);
@@ -667,7 +742,10 @@ function MapTileCard({
         : null;
 
   return (
-    <article className="map-tile" style={style}>
+    <article
+      className="map-tile"
+      style={{ ...style, aspectRatio: tile.aspectRatio }}
+    >
       {asset ? (
         <img src={asset} alt="" draggable={false} />
       ) : (
@@ -686,7 +764,65 @@ function MapTileCard({
           />
         ))}
       </div>
+      <div className="map-shadow-layer">
+        {board.shadows
+          .filter((shadow) => shadow.tileId === tile.tileId)
+          .map((shadow) => {
+            const room = rooms.find(
+              (candidate) => candidate.roomId === shadow.roomId,
+            );
+            return (
+              <MapShadowMarker
+                key={shadow.shadowId}
+                shadow={shadow}
+                roomName={room?.name ?? shadow.roomId}
+                busy={busy}
+                onPeek={onPeek}
+              />
+            );
+          })}
+      </div>
     </article>
+  );
+}
+
+function MapShadowMarker({
+  shadow,
+  roomName,
+  busy,
+  onPeek,
+}: {
+  shadow: MapShadowSnapshot;
+  roomName: string;
+  busy: boolean;
+  onPeek: (shadowId: string) => void;
+}) {
+  const index = shadow.shadowId.split("-shadow-")[1] ?? "";
+  // 空 Shadow 也显示，方便辨认槽位；规则禁止对空位执行 Peek。
+  return (
+    <button
+      type="button"
+      className={[
+        "map-shadow-marker",
+        shadow.occupied ? "occupied" : "empty",
+        shadow.selectable ? "selectable" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      style={{
+        left: `${shadow.x}%`,
+        top: `${shadow.y}%`,
+      }}
+      disabled={!shadow.selectable || busy}
+      onClick={() => {
+        if (shadow.selectable) {
+          onPeek(shadow.shadowId);
+        }
+      }}
+      aria-label={`${roomName} ${index} 号暗格${shadow.occupied ? "，有板块" : "，空"}`}
+    >
+      <span aria-hidden="true">{shadow.occupied ? "◉" : "○"}</span>
+    </button>
   );
 }
 
@@ -741,6 +877,64 @@ function MapRoomZone({
         </span>
       ) : null}
     </button>
+  );
+}
+
+function PeekResultPanel({
+  result,
+  pending,
+  busy,
+  onTake,
+  onLeave,
+}: {
+  result: PeekResultView;
+  pending: boolean;
+  busy: boolean;
+  onTake: () => void;
+  onLeave: () => void;
+}) {
+  // 该面板只会收到当前查看者自己的 pendingPeek/lastPeek，不展示他人结果。
+  return (
+    <section
+      className={`peek-result${pending ? " pending" : ""}`}
+      aria-live="polite"
+    >
+      <div className="peek-copy">
+        <p className="eyebrow">
+          {pending ? "暗格结果 · 仅你可见" : "最近一次暗格"}
+        </p>
+        <strong>{result.message}</strong>
+        <div className="peek-tiles">
+          {result.tiles.map((tile) => (
+            <div className={`peek-tile category-${tile.category}`} key={tile.id}>
+              <span>{tileCategoryLabel(tile.category)}</span>
+              <strong>{tile.displayName}</strong>
+              {tile.effectText ? <p>{tile.effectText}</p> : null}
+            </div>
+          ))}
+        </div>
+      </div>
+      {pending ? (
+        <div className="peek-actions">
+          <button
+            className="primary-button compact"
+            type="button"
+            disabled={busy}
+            onClick={onTake}
+          >
+            拿走板块
+          </button>
+          <button
+            className="secondary-button compact"
+            type="button"
+            disabled={busy}
+            onClick={onLeave}
+          >
+            留在原处
+          </button>
+        </div>
+      ) : null}
+    </section>
   );
 }
 
@@ -842,12 +1036,16 @@ function clearSavedSession(): void {
   localStorage.removeItem(SESSION_KEY);
 }
 
-function roleLabel(role: "unassigned" | "hako-onna" | "visitor"): string {
+function roleLabel(
+  role: "unassigned" | "hako-onna" | "visitor" | "hakobito",
+): string {
   switch (role) {
     case "hako-onna":
       return "箱女";
     case "visitor":
       return "访客";
+    case "hakobito":
+      return "Hakobito";
     default:
       return "未分配";
   }
@@ -861,8 +1059,28 @@ function phaseLabel(phase: string): string {
       return "访客 · 主动作";
     case "HAKO_TURN":
       return "箱女回合";
+    case "GAME_OVER":
+      return "游戏结束";
     default:
       return phase;
+  }
+}
+
+function tileCategoryLabel(category: string): string {
+  switch (category) {
+    case "diary":
+      return "DIARY";
+    case "combination":
+      return "NUMBER";
+    case "item":
+      return "ITEM";
+    case "weakness":
+      return "WEAKNESS";
+    case "hako-onna":
+    case "hakobito":
+      return "DANGER";
+    default:
+      return "TILE";
   }
 }
 

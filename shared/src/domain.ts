@@ -1,11 +1,16 @@
 import type { PublicBoardView } from "./board.ts";
 
 export type RoomStatus = "lobby" | "playing";
-export type PlayerRole = "unassigned" | "hako-onna" | "visitor";
+export type PlayerRole =
+  | "unassigned"
+  | "hako-onna"
+  | "visitor"
+  | "hakobito";
 export type GamePhase =
   | "VISITOR_NOISE_STEP"
   | "VISITOR_MAIN_ACTION"
-  | "HAKO_TURN";
+  | "HAKO_TURN"
+  | "GAME_OVER";
 export type PendingTrigger = "none" | "made-noise" | "time-overdue";
 export type NoiseCardStatus = "face-down" | "revealed" | "taken";
 
@@ -33,11 +38,12 @@ export interface PublicNoiseCard {
 export interface PublicNoiseView {
   revision: number;
   phase: GamePhase;
-  actorId: string;
-  currentVisitorId: string;
+  actorId: string | null;
+  currentVisitorId: string | null;
   visitorOrder: string[];
   hakoOnnaId: string;
   pendingTrigger: PendingTrigger;
+  winner: "visitors" | "hako-onna" | null;
   noise: {
     cards: PublicNoiseCard[];
     revealedTotal: number;
@@ -46,7 +52,40 @@ export interface PublicNoiseView {
     passBlockedByZero: boolean;
     round: number;
   };
+  /** 服务端过滤后的动作列表，非当前行动者会收到空数组。 */
   allowedActions: string[];
+}
+
+/** 故事板块只包含可从已核实资料得到的字段，未知内容保持 null。 */
+export type StoryTileCategory =
+  | "empty"
+  | "diary"
+  | "combination"
+  | "hakobito"
+  | "item"
+  | "weakness"
+  | "hako-onna";
+
+export interface StoryTileSnapshot {
+  id: string;
+  category: StoryTileCategory;
+  displayName: string;
+  effectText: string | null;
+  portable: boolean;
+}
+
+export interface PeekResultView {
+  shadowId: string;
+  tiles: StoryTileSnapshot[];
+  outcome:
+    | "empty"
+    | "portable"
+    | "diary"
+    | "hazard"
+    | "conditional";
+  canTake: boolean;
+  canLeave: boolean;
+  message: string;
 }
 
 export interface RoomSnapshot {
@@ -64,6 +103,12 @@ export interface RoomSnapshot {
   canStart: boolean;
   game: PublicNoiseView | null;
   board: PublicBoardView | null;
+  /** 仅带有待处理拿走/留下选择时出现，并且只发送给调查者。 */
+  pendingPeek: PeekResultView | null;
+  /** 保留调查者最近一次私有查看结果，重连后仍可查看。 */
+  lastPeek: PeekResultView | null;
+  /** 只包含当前查看者自己携带的板块，不向其他玩家公开。 */
+  yourTiles: StoryTileSnapshot[];
   log: string[];
 }
 
