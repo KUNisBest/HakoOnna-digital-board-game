@@ -1,0 +1,284 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" role="img" aria-labelledby="title desc">
+  <title id="title">Hako map tile 05 - Living Room</title>
+  <desc id="desc">Dark Living Room map tile with centred doors on all four sides and three empty square card slots.</desc>
+  <defs>
+    <linearGradient id="boardBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#17191d"/>
+      <stop offset=".38" stop-color="#0b0d10"/>
+      <stop offset=".74" stop-color="#141218"/>
+      <stop offset="1" stop-color="#07080a"/>
+    </linearGradient>
+    <linearGradient id="livingFloor" x1=".1" y1="0" x2=".85" y2="1">
+      <stop offset="0" stop-color="#292b31"/>
+      <stop offset=".35" stop-color="#202128"/>
+      <stop offset=".7" stop-color="#17181e"/>
+      <stop offset="1" stop-color="#0e0f13"/>
+    </linearGradient>
+    <linearGradient id="floorSheen" x1=".5" y1="0" x2=".5" y2="1">
+      <stop offset="0" stop-color="#e1d4ba" stop-opacity=".12"/>
+      <stop offset=".32" stop-color="#9f9480" stop-opacity=".035"/>
+      <stop offset=".75" stop-color="#000000" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#292a31"/>
+      <stop offset=".48" stop-color="#191a20"/>
+      <stop offset="1" stop-color="#0a0b0e"/>
+    </linearGradient>
+    <linearGradient id="sideWall" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#0b0c0f"/>
+      <stop offset=".5" stop-color="#24252b"/>
+      <stop offset="1" stop-color="#111216"/>
+    </linearGradient>
+    <linearGradient id="rug" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#292429"/>
+      <stop offset=".36" stop-color="#17171b"/>
+      <stop offset=".7" stop-color="#211b20"/>
+      <stop offset="1" stop-color="#0d0e12"/>
+    </linearGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#59483b"/>
+      <stop offset=".18" stop-color="#9b846a"/>
+      <stop offset=".5" stop-color="#d2c2a7"/>
+      <stop offset=".79" stop-color="#715b49"/>
+      <stop offset="1" stop-color="#aa9274"/>
+    </linearGradient>
+    <linearGradient id="doorWood" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#563629"/>
+      <stop offset=".45" stop-color="#4a2e21"/>
+      <stop offset="1" stop-color="#2e1b15"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3a454d" stop-opacity=".36"/>
+      <stop offset=".4" stop-color="#151b20" stop-opacity=".7"/>
+      <stop offset="1" stop-color="#06080b"/>
+    </linearGradient>
+    <radialGradient id="roomGlow" cx=".5" cy=".15" r=".8">
+      <stop offset="0" stop-color="#ded1b4" stop-opacity=".17"/>
+      <stop offset=".28" stop-color="#9d907b" stop-opacity=".07"/>
+      <stop offset=".7" stop-color="#211e24" stop-opacity=".012"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vignette" cx=".5" cy=".47" r=".72">
+      <stop offset=".4" stop-color="#000000" stop-opacity="0"/>
+      <stop offset=".77" stop-color="#000000" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#000000" stop-opacity=".7"/>
+    </radialGradient>
+    <pattern id="woodGrain" width="230" height="54" patternUnits="userSpaceOnUse">
+      <rect width="230" height="54" fill="none"/>
+      <path d="M0 12 C36 7 70 16 104 11 S170 7 230 13" fill="none" stroke="#9d8b77" stroke-width="1" opacity=".12"/>
+      <path d="M0 32 C42 27 72 38 113 31 S174 26 230 34" fill="none" stroke="#8e7c6c" stroke-width="1" opacity=".09"/>
+      <path d="M0 50 C38 46 80 53 122 48 S181 46 230 52" fill="none" stroke="#030407" stroke-width="1.2" opacity=".36"/>
+    </pattern>
+    <pattern id="rugPattern" width="42" height="42" patternUnits="userSpaceOnUse">
+      <rect width="42" height="42" fill="none"/>
+      <path d="M21 4 L38 21 L21 38 L4 21Z" fill="none" stroke="#b5a58f" stroke-width=".7" opacity=".09"/>
+      <circle cx="21" cy="21" r="2.2" fill="#918272" opacity=".11"/>
+      <path d="M0 21 H42 M21 0 V42" stroke="#7c7069" stroke-width=".6" opacity=".06"/>
+    </pattern>
+    <pattern id="wallTexture" width="84" height="84" patternUnits="userSpaceOnUse">
+      <rect width="84" height="84" fill="none"/>
+      <path d="M0 42 H84 M42 0 V84" stroke="#b9ab96" stroke-width=".7" opacity=".035"/>
+      <path d="M42 17 L67 42 L42 67 L17 42Z" fill="none" stroke="#a49582" stroke-width=".7" opacity=".045"/>
+    </pattern>
+    <filter id="grain" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".73" numOctaves="3" seed="31" result="noise"/>
+      <feColorMatrix in="noise" type="saturate" values="0" result="mono"/>
+      <feComponentTransfer in="mono" result="fineNoise">
+        <feFuncA type="table" tableValues="0 .14"/>
+      </feComponentTransfer>
+      <feBlend in="SourceGraphic" in2="fineNoise" mode="soft-light"/>
+    </filter>
+    <filter id="shadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="14" stdDeviation="17" flood-color="#000000" flood-opacity=".82"/>
+    </filter>
+    <filter id="softShadow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+    <filter id="titleGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <style>
+      .display { font-family: Georgia, "Times New Roman", serif; fill: #ded5c1; }
+      .cn { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; fill: #c6bdab; }
+      .hairline { fill: none; stroke: #c4b9a5; stroke-width: 1; opacity: .3; }
+    </style>
+  </defs>
+
+  <!-- Board body and archival frame -->
+  <g>
+    <rect width="1200" height="1200" fill="#040506"/>
+    <g filter="url(#shadow)">
+      <rect x="10" y="10" width="1180" height="1180" rx="9" fill="#040506"/>
+      <rect x="27" y="27" width="1146" height="1146" rx="5" fill="url(#boardBg)" filter="url(#grain)"/>
+      <rect x="27" y="27" width="1146" height="1146" rx="5" fill="none" stroke="#a79d8b" stroke-opacity=".3" stroke-width="2"/>
+      <rect x="42" y="42" width="1116" height="1116" rx="2" fill="none" stroke="#040507" stroke-width="8"/>
+      <rect x="50" y="50" width="1100" height="1100" fill="none" stroke="#c3b8a4" stroke-width="1" opacity=".5"/>
+    </g>
+  </g>
+
+  <!-- Main architectural shell -->
+  <g>
+    <path d="M78 96 H1122 V1104 H78Z" fill="#07080a" stroke="#726a5f" stroke-width="2" opacity=".94"/>
+    <rect x="94" y="112" width="1012" height="976" fill="url(#livingFloor)"/>
+    <rect x="94" y="112" width="1012" height="976" fill="url(#woodGrain)" opacity=".3"/>
+    <rect x="94" y="112" width="1012" height="976" fill="url(#floorSheen)"/>
+    <rect x="94" y="112" width="1012" height="976" fill="url(#roomGlow)"/>
+
+    <!-- Long floorboards and restrained cross-joints -->
+    <g stroke="#a2917c" stroke-width="1" opacity=".052">
+      <path d="M112 163 H1088 M112 221 H1088 M112 279 H1088 M112 337 H1088 M112 395 H1088 M112 453 H1088 M112 511 H1088 M112 569 H1088 M112 627 H1088 M112 685 H1088 M112 743 H1088 M112 801 H1088 M112 859 H1088 M112 917 H1088 M112 975 H1088 M112 1033 H1088"/>
+      <path d="M196 112 V137 M332 137 V163 M477 112 V137 M643 137 V163 M789 112 V137 M924 137 V163 M1048 112 V137"/>
+      <path d="M235 163 V221 M409 221 V279 M558 279 V337 M760 337 V395 M974 395 V453 M179 453 V511 M390 511 V569 M620 569 V627 M855 627 V685 M1055 685 V743 M270 743 V801 M497 801 V859 M701 859 V917 M915 917 V975 M150 975 V1033 M349 1033 V1088"/>
+    </g>
+    <g stroke="#030407" stroke-width="1.3" opacity=".27">
+      <path d="M94 108 M1106 108 M94 1092 M1106 1092"/>
+      <path d="M217 115 V1085 M429 115 V1085 M641 115 V1085 M853 115 V1085 M1065 115 V1085" opacity=".3"/>
+    </g>
+  </g>
+
+  <!-- Perimeter walls with four centred openings -->
+  <g>
+    <path d="M94 112 H450 V164 H94Z" fill="url(#wall)"/>
+    <path d="M750 112 H1106 V164 H750Z" fill="url(#wall)"/>
+    <path d="M94 1036 H450 V1088 H94Z" fill="url(#wall)"/>
+    <path d="M750 1036 H1106 V1088 H750Z" fill="url(#wall)"/>
+    <path d="M94 164 H136 V1036 H94Z" fill="url(#sideWall)" opacity=".88"/>
+    <path d="M1064 164 H1106 V1036 H1064Z" fill="url(#sideWall)" opacity=".88"/>
+
+    <path d="M94 112 H450 V164 H94Z M750 112 H1106 V164 H750Z M94 1036 H450 V1088 H94Z M750 1036 H1106 V1088 H750Z" fill="url(#wallTexture)" opacity=".8"/>
+    <path d="M94 164 H136 V1036 H94Z M1064 164 H1106 V1036 H1064Z" fill="url(#wallTexture)" opacity=".75"/>
+
+    <!-- Wall highlights, seams and inner shadows -->
+    <path d="M94 112 H450 M750 112 H1106 M94 164 H450 M750 164 H1106" stroke="#c8baa4" stroke-width="2" opacity=".16"/>
+    <path d="M94 1036 H450 M750 1036 H1106" stroke="#c6b8a2" stroke-width="1.4" opacity=".12"/>
+    <path d="M94 164 H136 M1064 164 H1106" stroke="#c8baa4" stroke-width="2" opacity=".13"/>
+    <path d="M94 167 H450 M750 167 H1106 M94 1085 H450 M750 1085 H1106" stroke="#010203" stroke-width="7" opacity=".64"/>
+    <path d="M137 164 V1036 M1063 164 V1036" stroke="#010203" stroke-width="8" opacity=".57"/>
+
+    <!-- Short passages from each edge opening into the room -->
+    <path d="M450 112 H750 V174 H450Z" fill="#08090c"/>
+    <path d="M450 1030 H750 V1088 H450Z" fill="#08090c"/>
+    <path d="M94 450 H152 V750 H94Z" fill="#08090c"/>
+    <path d="M1048 450 H1106 V750 H1048Z" fill="#08090c"/>
+    <path d="M466 112 H734 V151 H466Z" fill="#111218" opacity=".92"/>
+    <path d="M466 1049 H734 V1088 H466Z" fill="#111218" opacity=".92"/>
+    <path d="M94 466 H133 V734 H94Z" fill="#111218" opacity=".92"/>
+    <path d="M1067 466 H1106 V734 H1067Z" fill="#111218" opacity=".92"/>
+
+    <!-- Fine brass wall ornament, deliberately abstract and non-coded -->
+    <g fill="none" stroke="#b9aa92" opacity=".2">
+      <path d="M178 137 H337 M863 137 H1022" stroke-width="1"/>
+      <path d="M204 133 V142 M859 133 V142" stroke-width="2"/>
+      <path d="M137 205 V335 M1063 865 V995" stroke-width="1"/>
+    </g>
+  </g>
+
+  <!-- Central woven carpet under the room title -->
+  <g>
+    <path d="M285 476 H915 L965 740 H235Z" fill="#0b0c10" opacity=".85"/>
+    <path d="M300 490 H900 L944 726 H256Z" fill="url(#rug)"/>
+    <path d="M300 490 H900 L944 726 H256Z" fill="url(#rugPattern)"/>
+    <path d="M316 505 H884 L922 711 H278Z" fill="none" stroke="#b9ad9a" stroke-width="1.5" opacity=".17"/>
+    <path d="M328 518 H872 L903 698 H297Z" fill="none" stroke="#050608" stroke-width="8" opacity=".34"/>
+    <path d="M342 531 H858 L885 685 H315Z" fill="none" stroke="#bfb19d" stroke-width="1" opacity=".11"/>
+    <ellipse cx="600" cy="610" rx="235" ry="80" fill="#4e2328" opacity=".055" filter="url(#softShadow)"/>
+  </g>
+
+  <!-- Restrained room light and architectural shadow -->
+  <g pointer-events="none">
+    <ellipse cx="600" cy="182" rx="250" ry="55" fill="#e1d3b5" opacity=".045" filter="url(#softShadow)"/>
+    <path d="M180 1092 H450 M750 1092 H1020" stroke="#000000" stroke-width="18" opacity=".3" filter="url(#softShadow)"/>
+  </g>
+
+  <!-- Three 260 x 260 empty card slots -->
+  <g>
+    <!-- Top-centre slot -->
+    <rect x="470" y="151" width="260" height="260" fill="#07090c" stroke="#b7afa0" stroke-width="2"/>
+    <rect x="486" y="167" width="228" height="228" fill="url(#glass)" stroke="#8f897f" stroke-width="2"/>
+    <rect x="498" y="179" width="204" height="204" fill="none" stroke="#d0c6b5" stroke-width="1" opacity=".2"/>
+    <path d="M494 173 H690 M494 389 H690" stroke="#f0e4cc" stroke-width="2" opacity=".16"/>
+    <path d="M508 186 L593 382" stroke="#e1d5c0" stroke-width="1.5" opacity=".055"/>
+
+    <!-- Lower-left slot -->
+    <rect x="142" y="805" width="260" height="260" fill="#07090c" stroke="#b7afa0" stroke-width="2"/>
+    <rect x="158" y="821" width="228" height="228" fill="url(#glass)" stroke="#8f897f" stroke-width="2"/>
+    <rect x="170" y="833" width="204" height="204" fill="none" stroke="#d0c6b5" stroke-width="1" opacity=".2"/>
+    <path d="M166 827 H362 M166 1043 H362" stroke="#f0e4cc" stroke-width="2" opacity=".16"/>
+    <path d="M350 827 L168 1041" stroke="#dbcbb5" stroke-width="1.4" opacity=".045"/>
+
+    <!-- Lower-right slot -->
+    <rect x="798" y="805" width="260" height="260" fill="#07090c" stroke="#b7afa0" stroke-width="2"/>
+    <rect x="814" y="821" width="228" height="228" fill="url(#glass)" stroke="#8f897f" stroke-width="2"/>
+    <rect x="826" y="833" width="204" height="204" fill="none" stroke="#d0c6b5" stroke-width="1" opacity=".2"/>
+    <path d="M822 827 H1018 M822 1043 H1018" stroke="#f0e4cc" stroke-width="2" opacity=".16"/>
+    <path d="M838 833 L1020 1041" stroke="#dbcbb5" stroke-width="1.4" opacity=".045"/>
+  </g>
+
+  <!-- Room title visible in the reference -->
+  <g text-anchor="middle">
+    <text class="display" x="600" y="608" font-size="74" letter-spacing=".5" filter="url(#titleGlow)" opacity=".97">Living Room</text>
+    <text class="cn" x="600" y="652" font-size="25" letter-spacing="9" opacity=".76">客 厅</text>
+    <path d="M404 675 H796" class="hairline"/>
+    <path d="M448 683 H752" class="hairline" opacity=".12"/>
+  </g>
+
+  <!-- Four standard doors: each exactly 300 x 28 and centred on one edge -->
+  <g>
+    <!-- North -->
+    <rect x="450" y="31" width="300" height="28" rx="2" fill="url(#doorWood)" stroke="#a17a55" stroke-width="2"/>
+    <path d="M462 39 H738 M462 51 H738" stroke="#d2b182" stroke-width="1" opacity=".33"/>
+    <path d="M459 59 H741" stroke="#160e0b" stroke-width="4" opacity=".54"/>
+
+    <!-- East -->
+    <g transform="translate(1140 600) rotate(90)">
+      <rect x="-150" y="-14" width="300" height="28" rx="2" fill="url(#doorWood)" stroke="#a17a55" stroke-width="2"/>
+      <path d="M-138 -6 H138 M-138 6 H138" stroke="#d2b182" stroke-width="1" opacity=".33"/>
+      <path d="M-141 14 H141" stroke="#160e0b" stroke-width="4" opacity=".54"/>
+    </g>
+
+    <!-- South -->
+    <rect x="450" y="1141" width="300" height="28" rx="2" fill="url(#doorWood)" stroke="#a17a55" stroke-width="2"/>
+    <path d="M462 1149 H738 M462 1161 H738" stroke="#d2b182" stroke-width="1" opacity=".33"/>
+    <path d="M459 1169 H741" stroke="#160e0b" stroke-width="4" opacity=".54"/>
+
+    <!-- West -->
+    <g transform="translate(32 600) rotate(90)">
+      <rect x="-150" y="-14" width="300" height="28" rx="2" fill="url(#doorWood)" stroke="#a17a55" stroke-width="2"/>
+      <path d="M-138 -6 H138 M-138 6 H138" stroke="#d2b182" stroke-width="1" opacity=".33"/>
+      <path d="M-141 14 H141" stroke="#160e0b" stroke-width="4" opacity=".54"/>
+    </g>
+  </g>
+
+  <!-- Aged edges, dust and board vignette -->
+  <g pointer-events="none">
+    <path d="M50 1089 C161 1067 232 1099 326 1081 S503 1114 624 1093 S832 1071 957 1098 S1094 1080 1149 1095"
+          fill="none" stroke="#765b45" stroke-width="8" opacity=".18"/>
+    <path d="M70 62 C214 47 276 67 407 58 S660 46 814 66 S1053 50 1131 64"
+          fill="none" stroke="#d1c6b2" stroke-width="2" opacity=".13"/>
+    <ellipse cx="1037" cy="244" rx="80" ry="40" fill="#5c181d" opacity=".04"/>
+    <ellipse cx="168" cy="984" rx="89" ry="41" fill="#5c181d" opacity=".035"/>
+    <rect x="27" y="27" width="1146" height="1146" rx="5" fill="url(#vignette)"/>
+    <rect x="27" y="27" width="1146" height="1146" rx="5" fill="none" stroke="#040507" stroke-width="13"/>
+    <rect x="36" y="36" width="1128" height="1128" fill="none" stroke="#d4cab8" stroke-width="1" opacity=".22"/>
+  </g>
+
+  <g fill="#d8c9b0" opacity=".1">
+    <circle cx="124" cy="194" r="1.1"/>
+    <circle cx="215" cy="353" r="1.3"/>
+    <circle cx="370" cy="224" r=".9"/>
+    <circle cx="615" cy="190" r="1.2"/>
+    <circle cx="742" cy="258" r=".8"/>
+    <circle cx="806" cy="442" r="1.2"/>
+    <circle cx="1050" cy="515" r="1"/>
+    <circle cx="1022" cy="651" r="1.3"/>
+    <circle cx="574" cy="770" r=".9"/>
+    <circle cx="446" cy="891" r="1.1"/>
+    <circle cx="287" cy="997" r=".8"/>
+    <circle cx="699" cy="965" r="1"/>
+  </g>
+</svg>

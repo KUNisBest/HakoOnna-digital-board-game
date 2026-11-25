@@ -1,0 +1,77 @@
+import { z } from "zod";
+
+export const displayNameSchema = z
+  .string()
+  .trim()
+  .min(1, "玩家名称不能为空。")
+  .max(20, "玩家名称最多 20 个字符。");
+
+export const roomCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z2-9]{6}$/, "房间码必须是 6 位大写字母或数字。");
+
+export const createRoomPayloadSchema = z.object({
+  displayName: displayNameSchema,
+});
+
+export const joinRoomPayloadSchema = z.object({
+  roomCode: roomCodeSchema,
+  displayName: displayNameSchema,
+});
+
+export const reconnectPayloadSchema = z.object({
+  roomCode: roomCodeSchema,
+  playerId: z.string().uuid("玩家凭据无效。"),
+  reconnectToken: z.string().min(32, "重连凭据无效。").max(128),
+});
+
+const actionIdSchema = z
+  .string()
+  .trim()
+  .min(8, "actionId 至少需要 8 个字符。")
+  .max(100, "actionId 过长。");
+
+const cardPositionSchema = z.number().int().min(0).max(5);
+
+export const gameActionPayloadSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("noise.flip"),
+    cardPosition: cardPositionSchema,
+    actionId: actionIdSchema,
+  }),
+  z.object({
+    type: z.literal("noise.pass"),
+    cardPosition: cardPositionSchema,
+    actionId: actionIdSchema,
+  }),
+  z.object({
+    type: z.literal("turn.endVisitor"),
+    actionId: actionIdSchema,
+  }),
+  z.object({
+    type: z.literal("turn.endHakoOnna"),
+    actionId: actionIdSchema,
+  }),
+]);
+
+export type CreateRoomPayload = z.infer<typeof createRoomPayloadSchema>;
+export type JoinRoomPayload = z.infer<typeof joinRoomPayloadSchema>;
+export type ReconnectPayload = z.infer<typeof reconnectPayloadSchema>;
+export type GameActionPayload = z.infer<typeof gameActionPayloadSchema>;
+
+export interface SocketError {
+  code: string;
+  message: string;
+}
+
+export type SocketAck<T> =
+  | {
+      ok: true;
+      data: T;
+    }
+  | {
+      ok: false;
+      error: SocketError;
+    };

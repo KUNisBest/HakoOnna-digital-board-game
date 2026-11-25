@@ -1,0 +1,86 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  createRoomPayloadSchema,
+  gameActionPayloadSchema,
+  joinRoomPayloadSchema,
+  reconnectPayloadSchema,
+  roomCodeSchema,
+} from "./protocol.ts";
+
+test("room codes are normalized and restricted to six safe characters", () => {
+  assert.equal(roomCodeSchema.parse(" ab2c3d "), "AB2C3D");
+  assert.throws(() => roomCodeSchema.parse("ABC10O"));
+  assert.throws(() => roomCodeSchema.parse("ABCDE"));
+});
+
+test("display names are trimmed and payloads reject unknown room state", () => {
+  assert.deepEqual(
+    createRoomPayloadSchema.parse({ displayName: "  小夜  " }),
+    { displayName: "小夜" },
+  );
+  assert.throws(() =>
+    joinRoomPayloadSchema.parse({
+      roomCode: "ABC234",
+      displayName: "",
+    }),
+  );
+});
+
+test("all supported game actions require a usable actionId", () => {
+  const actions = [
+    {
+      type: "noise.flip",
+      cardPosition: 0,
+      actionId: "action-001",
+    },
+    {
+      type: "noise.pass",
+      cardPosition: 5,
+      actionId: "action-002",
+    },
+    {
+      type: "turn.endVisitor",
+      actionId: "action-003",
+    },
+    {
+      type: "turn.endHakoOnna",
+      actionId: "action-004",
+    },
+  ];
+
+  for (const action of actions) {
+    assert.equal(gameActionPayloadSchema.parse(action).type, action.type);
+  }
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "noise.flip",
+      cardPosition: 6,
+      actionId: "action-005",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "turn.endVisitor",
+      actionId: "short",
+    }),
+  );
+});
+
+test("reconnect credentials reject truncated player and token values", () => {
+  assert.throws(() =>
+    reconnectPayloadSchema.parse({
+      roomCode: "ABC234",
+      playerId: "not-a-uuid",
+      reconnectToken: "x".repeat(64),
+    }),
+  );
+  assert.throws(() =>
+    reconnectPayloadSchema.parse({
+      roomCode: "ABC234",
+      playerId: "30ee3ef4-229a-4c86-9538-08e05b7208bc",
+      reconnectToken: "short",
+    }),
+  );
+});

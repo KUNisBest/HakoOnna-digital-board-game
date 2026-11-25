@@ -1,0 +1,514 @@
+const NOISE_VALUES = [0, 1, 2, 3, 4, 5] as const;
+
+export type NoiseValue = (typeof NOISE_VALUES)[number];
+export type GamePhase =
+  | "VISITOR_NOISE_STEP"
+  | "VISITOR_MAIN_ACTION"
+  | "HAKO_TURN";
+export type PendingTrigger = "none" | "made-noise" | "time-overdue";
+export type NoiseCardStatus = "face-down" | "revealed" | "taken";
+
+export interface NoiseCard {
+  position: number;
+  value: NoiseValue;
+  status: NoiseCardStatus;
+  takenBy?: string;
+}
+
+export interface GameEvent {
+  type: string;
+  [key: string]: string | number | boolean | null;
+}
+
+export interface NoiseGameState {
+  revision: number;
+  phase: GamePhase;
+  hakoOnnaId: string;
+  visitorOrder: string[];
+  currentVisitorIndex: number;
+  noiseCards: NoiseCard[];
+  revealedTotal: number;
+  pendingTrigger: PendingTrigger;
+  round: number;
+  processedActions: Record<
+    string,
+    {
+      signature: string;
+      events: GameEvent[];
+    }
+  >;
+}
+
+export interface NoiseActionCommand {
+  playerId: string;
+  cardPosition: number;
+  actionId: string;
+}
+
+export interface EndTurnCommand {
+  playerId: string;
+  actionId: string;
+}
+
+export interface EngineResult {
+  state: NoiseGameState;
+  events: GameEvent[];
+  duplicate: boolean;
+}
+
+export interface PublicNoiseCard {
+  position: number;
+  status: NoiseCardStatus;
+  value: NoiseValue | null;
+  selectable: boolean;
+}
+
+export interface PublicNoiseView {
+  revision: number;
+  phase: GamePhase;
+  actorId: string;
+  currentVisitorId: string;
+  visitorOrder: string[];
+  hakoOnnaId: string;
+  pendingTrigger: PendingTrigger;
+  noise: {
+    cards: PublicNoiseCard[];
+    revealedTotal: number;
+    remainingFaceDown: number;
+    canPass: boolean;
+    passBlockedByZero: boolean;
+    round: number;
+  };
+  allowedActions: string[];
+}
+
+export type ShuffleCards = (values: NoiseValue[]) => NoiseValue[];
+
+export interface CreateNoiseGameOptions {
+  hakoOnnaId: string;
+  visitorOrder: string[];
+  shuffleCards?: ShuffleCards;
+}
+
+export interface EndHakoTurnOptions {
+  shuffleCards?: ShuffleCards;
+}
+
+export class RuleError extends Error {
+  readonly code: string;
+
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = "RuleError";
+    this.code = code;
+  }
+}
+
+export function createNoiseGame(options: CreateNoiseGameOptions): NoiseGameState {
+  assertIdentifier(options.hakoOnnaId, "hakoOnnaId");
+  if (options.visitorOrder.length < 2 || options.visitorOrder.length > 4) {
+    throw new RuleError(
+      "INVALID_VISITOR_COUNT",
+      "第 4 版需要 2 至 4 名访客。",
+    );
+  }
+
+  for (const visitorId of options.visitorOrder) {
+    assertIdentifier(visitorId, "visitorId");
+    if (visitorId === options.hakoOnnaId) {
+      throw new RuleError(
+        "DUPLICATE_PLAYER",
+        "箱女不能同时出现在访客顺序中。",
+      );
+    }
+  }
+  if (new Set(options.visitorOrder).size !== options.visitorOrder.length) {
+    throw new RuleError("DUPLICATE_PLAYER", "访客 ID 必须唯一。");
+  }
+
+  const shuffled = shuffleAndValidate(options.shuffleCards ?? shuffleNoiseValues);
+  return {
+    revision: 0,
+    phase: "VISITOR_NOISE_STEP",
+    hakoOnnaId: options.hakoOnnaId,
+    visitorOrder: [...options.visitorOrder],
+    currentVisitorIndex: 0,
+    noiseCards: createNoiseCards(shuffled),
+    revealedTotal: 0,
+    pendingTrigger: "none",
+    round: 1,
+    processedActions: {},
+  };
+}
+
+export function flipNoiseCard(
+  current: NoiseGameState,
+  command: NoiseActionCommand,
+): EngineResult {
+  const signature = actionSignature("noise.flip", command);
+  const duplicate = findDuplicate(current, command.actionId, signature);
+  if (duplicate) {
+    return { state: current, events: duplicate, duplicate: true };
+  }
+
+  assertPhase(current, "VISITOR_NOISE_STEP");
+  assertCurrentVisitor(current, command.playerId);
+  validateCardPosition(command.cardPosition);
+
+  const state = copyState(current);
+  const card = state.noiseCards[command.cardPosition];
+  if (!card || card.status !== "face-down") {
+    throw new RuleError(
+      "CARD_NOT_FACE_DOWN",
+      "只能翻开仍在场上的面朝下杂音卡。",
+    );
+  }
+
+  card.status = "revealed";
+  state.revealedTotal += card.value;
+  const events: GameEvent[] = [
+    {
+      type: "noise.card.revealed",
+      position: card.position,
+      value: card.value,
+      revealedTotal: state.revealedTotal,
+    },
+  ];
+
+  if (state.revealedTotal >= 11) {
+    state.pendingTrigger = "made-noise";
+    state.phase = "HAKO_TURN";
+    events.push(
+      { type: "noise.made" },
+      { type: "turn.started", actorId: state.hakoOnnaId, phase: state.phase },
+    );
+  } else if (countFaceDown(state.noiseCards) === 1) {
+    state.pendingTrigger = "time-overdue";
+    state.phase = "VISITOR_MAIN_ACTION";
+    events.push(
+      { type: "noise.time-overdue-pending" },
+      {
+        type: "turn.started",
+        actorId: currentVisitorId(state),
+        phase: state.phase,
+      },
+    );
+  } else {
+    state.phase = "VISITOR_MAIN_ACTION";
+    events.push({
+      type: "turn.started",
+      actorId: currentVisitorId(state),
+      phase: state.phase,
+    });
+  }
+
+  return commit(state, command.actionId, signature, events);
+}
+
+export function passWithNoiseCard(
+  current: NoiseGameState,
+  command: NoiseActionCommand,
+): EngineResult {
+  const signature = actionSignature("noise.pass", command);
+  const duplicate = findDuplicate(current, command.actionId, signature);
+  if (duplicate) {
+    return { state: current, events: duplicate, duplicate: true };
+  }
+
+  assertPhase(current, "VISITOR_NOISE_STEP");
+  assertCurrentVisitor(current, command.playerId);
+  validateCardPosition(command.cardPosition);
+  if (!canPassNoise(current)) {
+    throw new RuleError(
+      "PASS_FORBIDDEN_BY_ZERO",
+      "已有数值为 0 的杂音卡公开时不能跳过回合。",
+    );
+  }
+
+  const state = copyState(current);
+  const card = state.noiseCards[command.cardPosition];
+  if (!card || card.status !== "face-down") {
+    throw new RuleError(
+      "CARD_NOT_FACE_DOWN",
+      "只能取走仍在场上的面朝下杂音卡。",
+    );
+  }
+
+  card.status = "taken";
+  card.takenBy = command.playerId;
+  const events: GameEvent[] = [
+    { type: "noise.card.taken", position: card.position },
+  ];
+
+  if (countFaceDown(state.noiseCards) === 1) {
+    state.pendingTrigger = "time-overdue";
+    state.phase = "HAKO_TURN";
+    events.push(
+      { type: "noise.time-overdue" },
+      { type: "turn.started", actorId: state.hakoOnnaId, phase: state.phase },
+    );
+  } else {
+    advanceVisitor(state);
+    state.phase = "VISITOR_NOISE_STEP";
+    events.push(
+      { type: "turn.started", actorId: currentVisitorId(state), phase: state.phase },
+    );
+  }
+
+  return commit(state, command.actionId, signature, events);
+}
+
+export function endVisitorTurn(
+  current: NoiseGameState,
+  command: EndTurnCommand,
+): EngineResult {
+  const signature = actionSignature("turn.endVisitor", command);
+  const duplicate = findDuplicate(current, command.actionId, signature);
+  if (duplicate) {
+    return { state: current, events: duplicate, duplicate: true };
+  }
+
+  assertPhase(current, "VISITOR_MAIN_ACTION");
+  assertCurrentVisitor(current, command.playerId);
+
+  const state = copyState(current);
+  const events: GameEvent[] = [];
+  if (state.pendingTrigger === "time-overdue") {
+    state.phase = "HAKO_TURN";
+    events.push(
+      { type: "noise.time-overdue" },
+      { type: "turn.started", actorId: state.hakoOnnaId, phase: state.phase },
+    );
+  } else {
+    advanceVisitor(state);
+    state.phase = "VISITOR_NOISE_STEP";
+    events.push(
+      { type: "turn.started", actorId: currentVisitorId(state), phase: state.phase },
+    );
+  }
+
+  return commit(state, command.actionId, signature, events);
+}
+
+export function endHakoOnnaTurn(
+  current: NoiseGameState,
+  command: EndTurnCommand,
+  options: EndHakoTurnOptions = {},
+): EngineResult {
+  const signature = actionSignature("turn.endHakoOnna", command);
+  const duplicate = findDuplicate(current, command.actionId, signature);
+  if (duplicate) {
+    return { state: current, events: duplicate, duplicate: true };
+  }
+
+  assertPhase(current, "HAKO_TURN");
+  if (command.playerId !== current.hakoOnnaId) {
+    throw new RuleError("NOT_HAKO_ONNA", "只有箱女能结束箱女回合。");
+  }
+
+  const previousTrigger = current.pendingTrigger;
+  if (previousTrigger === "none") {
+    throw new RuleError(
+      "NO_PENDING_TRIGGER",
+      "杂音状态机中的箱女回合必须有待处理触发。",
+    );
+  }
+
+  const state = copyState(current);
+  const shuffled = shuffleAndValidate(
+    options.shuffleCards ?? shuffleNoiseValues,
+  );
+  state.noiseCards = createNoiseCards(shuffled);
+  state.revealedTotal = 0;
+  state.pendingTrigger = "none";
+  state.round += 1;
+
+  const events: GameEvent[] = [{ type: "noise.reset", round: state.round }];
+  if (previousTrigger === "time-overdue") {
+    advanceVisitor(state);
+  }
+  state.phase = "VISITOR_NOISE_STEP";
+  events.push(
+    { type: "turn.started", actorId: currentVisitorId(state), phase: state.phase },
+  );
+
+  return commit(state, command.actionId, signature, events);
+}
+
+export function publicNoiseView(state: NoiseGameState): PublicNoiseView {
+  const phaseAllowsNoise = state.phase === "VISITOR_NOISE_STEP";
+  const canPass = phaseAllowsNoise && canPassNoise(state);
+  const allowedActions: string[] = [];
+  if (phaseAllowsNoise) {
+    allowedActions.push("noise.flip");
+    if (canPass) {
+      allowedActions.push("noise.pass");
+    }
+  } else if (state.phase === "VISITOR_MAIN_ACTION") {
+    allowedActions.push("turn.endVisitor");
+  } else {
+    allowedActions.push("turn.endHakoOnna");
+  }
+
+  return {
+    revision: state.revision,
+    phase: state.phase,
+    actorId:
+      state.phase === "HAKO_TURN" ? state.hakoOnnaId : currentVisitorId(state),
+    currentVisitorId: currentVisitorId(state),
+    visitorOrder: [...state.visitorOrder],
+    hakoOnnaId: state.hakoOnnaId,
+    pendingTrigger: state.pendingTrigger,
+    noise: {
+      cards: state.noiseCards.map((card) => ({
+        position: card.position,
+        status: card.status,
+        value: card.status === "revealed" ? card.value : null,
+        selectable: phaseAllowsNoise && card.status === "face-down",
+      })),
+      revealedTotal: state.revealedTotal,
+      remainingFaceDown: countFaceDown(state.noiseCards),
+      canPass,
+      passBlockedByZero: !canPassNoise(state),
+      round: state.round,
+    },
+    allowedActions,
+  };
+}
+
+export function canPassNoise(state: NoiseGameState): boolean {
+  return !state.noiseCards.some(
+    (card) => card.status === "revealed" && card.value === 0,
+  );
+}
+
+function shuffleAndValidate(shuffleCards: ShuffleCards): NoiseValue[] {
+  const shuffled = shuffleCards([...NOISE_VALUES]);
+  const expected = [...NOISE_VALUES].sort((a, b) => a - b);
+  const actual = [...shuffled].sort((a, b) => a - b);
+  if (
+    shuffled.length !== NOISE_VALUES.length ||
+    actual.some((value, index) => value !== expected[index])
+  ) {
+    throw new RuleError(
+      "INVALID_NOISE_DECK",
+      "杂音牌必须且只能包含 0、1、2、3、4、5 各一张。",
+    );
+  }
+  return shuffled;
+}
+
+function shuffleNoiseValues(values: NoiseValue[]): NoiseValue[] {
+  for (let index = values.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    const value = values[index];
+    const swapValue = values[swapIndex];
+    if (value === undefined || swapValue === undefined) {
+      continue;
+    }
+    values[index] = swapValue;
+    values[swapIndex] = value;
+  }
+  return values;
+}
+
+function createNoiseCards(values: NoiseValue[]): NoiseCard[] {
+  return values.map((value, position) => ({
+    position,
+    value,
+    status: "face-down",
+  }));
+}
+
+function copyState(state: NoiseGameState): NoiseGameState {
+  return {
+    ...state,
+    visitorOrder: [...state.visitorOrder],
+    noiseCards: state.noiseCards.map((card) => ({ ...card })),
+    processedActions: { ...state.processedActions },
+  };
+}
+
+function commit(
+  state: NoiseGameState,
+  actionId: string,
+  signature: string,
+  events: GameEvent[],
+): EngineResult {
+  assertIdentifier(actionId, "actionId");
+  state.revision += 1;
+  state.processedActions[actionId] = { signature, events };
+  return { state, events, duplicate: false };
+}
+
+function findDuplicate(
+  state: NoiseGameState,
+  actionId: string,
+  signature: string,
+): GameEvent[] | null {
+  assertIdentifier(actionId, "actionId");
+  const processed = state.processedActions[actionId];
+  if (!processed) {
+    return null;
+  }
+  if (processed.signature !== signature) {
+    throw new RuleError(
+      "ACTION_ID_CONFLICT",
+      "同一个 actionId 不能用于不同动作。",
+    );
+  }
+  return processed.events;
+}
+
+function actionSignature(
+  action: string,
+  command: NoiseActionCommand | EndTurnCommand,
+): string {
+  const position =
+    "cardPosition" in command ? String(command.cardPosition) : "-";
+  return `${action}:${command.playerId}:${position}`;
+}
+
+function assertIdentifier(value: string, field: string): void {
+  if (typeof value !== "string" || value.trim().length === 0) {
+    throw new RuleError("INVALID_IDENTIFIER", `${field} 不能为空。`);
+  }
+}
+
+function assertPhase(state: NoiseGameState, phase: GamePhase): void {
+  if (state.phase !== phase) {
+    throw new RuleError(
+      "INVALID_PHASE",
+      `当前阶段为 ${state.phase}，不能执行要求 ${phase} 的动作。`,
+    );
+  }
+}
+
+function assertCurrentVisitor(state: NoiseGameState, playerId: string): void {
+  if (currentVisitorId(state) !== playerId) {
+    throw new RuleError("NOT_CURRENT_VISITOR", "只有当前访客能执行该动作。");
+  }
+}
+
+function validateCardPosition(position: number): void {
+  if (!Number.isInteger(position) || position < 0 || position > 5) {
+    throw new RuleError("INVALID_CARD_POSITION", "杂音卡位置必须是 0 至 5。");
+  }
+}
+
+function currentVisitorId(state: NoiseGameState): string {
+  const visitorId = state.visitorOrder[state.currentVisitorIndex];
+  if (!visitorId) {
+    throw new RuleError("INVALID_VISITOR_ORDER", "无法确定当前访客。");
+  }
+  return visitorId;
+}
+
+function advanceVisitor(state: NoiseGameState): void {
+  state.currentVisitorIndex =
+    (state.currentVisitorIndex + 1) % state.visitorOrder.length;
+}
+
+function countFaceDown(cards: NoiseCard[]): number {
+  return cards.filter((card) => card.status === "face-down").length;
+}

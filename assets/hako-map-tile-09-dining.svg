@@ -1,0 +1,316 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" role="img" aria-labelledby="title desc">
+  <title id="title">Hako map tile 09 - Dining Room</title>
+  <desc id="desc">Dark Dining Room map tile with standard doors centred on the top, left and right edges and two empty 260 by 260 square card slots.</desc>
+  <defs>
+    <linearGradient id="boardBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#18191d"/>
+      <stop offset=".38" stop-color="#0b0d10"/>
+      <stop offset=".73" stop-color="#151217"/>
+      <stop offset="1" stop-color="#07080a"/>
+    </linearGradient>
+    <linearGradient id="floor" x1=".06" y1="0" x2=".94" y2="1">
+      <stop offset="0" stop-color="#2b2a2b"/>
+      <stop offset=".34" stop-color="#201f22"/>
+      <stop offset=".7" stop-color="#17171b"/>
+      <stop offset="1" stop-color="#0b0c0f"/>
+    </linearGradient>
+    <linearGradient id="floorSheen" x1=".5" y1="0" x2=".5" y2="1">
+      <stop offset="0" stop-color="#ded5c1" stop-opacity=".1"/>
+      <stop offset=".28" stop-color="#a79d8b" stop-opacity=".025"/>
+      <stop offset=".8" stop-color="#000000" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="wallTop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#28272b"/>
+      <stop offset=".55" stop-color="#17171b"/>
+      <stop offset="1" stop-color="#0b0c0f"/>
+    </linearGradient>
+    <linearGradient id="wallSide" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#08090c"/>
+      <stop offset=".65" stop-color="#19191e"/>
+      <stop offset="1" stop-color="#242329"/>
+    </linearGradient>
+    <linearGradient id="doorWood" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#563629"/>
+      <stop offset=".48" stop-color="#4a2e21"/>
+      <stop offset="1" stop-color="#2d1b15"/>
+    </linearGradient>
+    <linearGradient id="slotGlass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#46525a" stop-opacity=".42"/>
+      <stop offset=".4" stop-color="#172027" stop-opacity=".76"/>
+      <stop offset="1" stop-color="#06090d"/>
+    </linearGradient>
+    <linearGradient id="rug" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#30262a"/>
+      <stop offset=".32" stop-color="#17161a"/>
+      <stop offset=".7" stop-color="#22191d"/>
+      <stop offset="1" stop-color="#0c0d10"/>
+    </linearGradient>
+    <radialGradient id="roomLight" cx=".5" cy=".31" r=".72">
+      <stop offset="0" stop-color="#ded1b7" stop-opacity=".14"/>
+      <stop offset=".34" stop-color="#9d8f79" stop-opacity=".05"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vignette" cx=".5" cy=".47" r=".72">
+      <stop offset=".4" stop-color="#000000" stop-opacity="0"/>
+      <stop offset=".77" stop-color="#000000" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#000000" stop-opacity=".7"/>
+    </radialGradient>
+    <pattern id="planks" width="260" height="72" patternUnits="userSpaceOnUse">
+      <rect width="260" height="72" fill="none"/>
+      <path d="M0 18 C43 12 84 22 132 16 S208 13 260 18"
+            fill="none" stroke="#b5a48e" stroke-width="1" opacity=".06"/>
+      <path d="M0 44 C52 38 92 49 142 42 S218 39 260 45"
+            fill="none" stroke="#08090c" stroke-width="1.4" opacity=".3"/>
+      <path d="M130 0 V72" stroke="#07080a" stroke-width="2" opacity=".22"/>
+      <path d="M14 8 C53 4 78 13 112 8" fill="none" stroke="#d2c4ad" stroke-width=".8" opacity=".035"/>
+      <path d="M166 57 C196 51 224 60 252 54" fill="none" stroke="#d2c4ad" stroke-width=".8" opacity=".03"/>
+    </pattern>
+    <pattern id="rugPattern" width="56" height="56" patternUnits="userSpaceOnUse">
+      <rect width="56" height="56" fill="none"/>
+      <path d="M28 6 C35 11 36 18 28 23 C20 18 21 11 28 6Z
+               M28 33 C35 38 36 45 28 50 C20 45 21 38 28 33Z
+               M6 28 C11 21 18 20 23 28 C18 36 11 35 6 28Z
+               M33 28 C38 20 45 21 50 28 C45 36 38 35 33 28Z"
+            fill="none" stroke="#b5a58f" stroke-width=".75" opacity=".08"/>
+      <path d="M23 23 C18 17 15 12 8 13 M33 23 C38 17 41 12 48 13
+               M23 33 C18 39 15 44 8 43 M33 33 C38 39 41 44 48 43"
+            fill="none" stroke="#8d8071" stroke-width=".65" opacity=".07"/>
+      <circle cx="28" cy="28" r="3.1" fill="none" stroke="#bdad96" stroke-width=".7" opacity=".085"/>
+      <circle cx="28" cy="28" r="1" fill="#9c8b77" opacity=".1"/>
+      <path d="M0 28 H16 M40 28 H56 M28 0 V16 M28 40 V56"
+            fill="none" stroke="#7e7269" stroke-width=".55" opacity=".04"/>
+    </pattern>
+    <filter id="grain" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".76" numOctaves="3" seed="109" result="noise"/>
+      <feColorMatrix in="noise" type="saturate" values="0" result="mono"/>
+      <feComponentTransfer in="mono" result="fineNoise">
+        <feFuncA type="table" tableValues="0 .14"/>
+      </feComponentTransfer>
+      <feBlend in="SourceGraphic" in2="fineNoise" mode="soft-light"/>
+    </filter>
+    <filter id="shadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="14" stdDeviation="17" flood-color="#000000" flood-opacity=".82"/>
+    </filter>
+    <filter id="softShadow" x="-45%" y="-45%" width="190%" height="190%">
+      <feGaussianBlur stdDeviation="13"/>
+    </filter>
+    <filter id="titleGlow" x="-20%" y="-40%" width="140%" height="180%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="3" result="blur"/>
+      <feFlood flood-color="#b7aa94" flood-opacity=".2" result="color"/>
+      <feComposite in="color" in2="blur" operator="in" result="glow"/>
+      <feMerge>
+        <feMergeNode in="glow"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <style>
+      .display { font-family: Georgia, "Times New Roman", serif; fill: #ded5c1; }
+      .cn { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; fill: #c6bdab; }
+      .hairline { fill: none; stroke: #c4b9a5; stroke-width: 1; opacity: .26; }
+    </style>
+  </defs>
+
+  <!-- Board body -->
+  <g filter="url(#shadow)">
+    <rect x="10" y="10" width="1180" height="1180" rx="9" fill="#040506"/>
+    <rect x="27" y="27" width="1146" height="1146" rx="5" fill="url(#boardBg)" filter="url(#grain)"/>
+    <rect x="27" y="27" width="1146" height="1146" rx="5" fill="none" stroke="#a79d8b" stroke-opacity=".3" stroke-width="2"/>
+    <rect x="42" y="42" width="1116" height="1116" rx="2" fill="none" stroke="#040507" stroke-width="8"/>
+    <rect x="50" y="50" width="1100" height="1100" fill="none" stroke="#c3b8a4" stroke-width="1" opacity=".5"/>
+  </g>
+
+  <!-- Main plan shell -->
+  <g>
+    <path d="M78 125 H1122 V1082 H78Z" fill="#07080a" stroke="#726a5f" stroke-width="2" opacity=".93"/>
+    <rect x="94" y="141" width="1012" height="924" fill="#15151a"/>
+    <rect x="94" y="141" width="1012" height="924" fill="none" stroke="#b9ae9b" stroke-width="2" opacity=".2"/>
+    <path d="M94 141 H1106 V164 H94Z" fill="url(#wallTop)"/>
+    <path d="M94 164 H116 V1034 H94Z" fill="url(#wallSide)" opacity=".92"/>
+    <path d="M1084 164 H1106 V1034 H1084Z" fill="url(#wallSide)" opacity=".68"/>
+    <path d="M94 1034 H1106 V1065 H94Z" fill="#0b0c10"/>
+    <path d="M110 153 H1090" stroke="#b7aa96" stroke-width="1" opacity=".12"/>
+    <path d="M102 174 V1016 M1098 174 V1016" stroke="#b7aa96" stroke-width="4" opacity=".045"/>
+  </g>
+
+  <!-- Dining-room floor and restrained carpet field -->
+  <g>
+    <path d="M94 164 H1106 V1034 H94Z" fill="url(#floor)"/>
+    <path d="M94 164 H1106 V1034 H94Z" fill="url(#planks)"/>
+    <path d="M94 164 H1106 V1034 H94Z" fill="url(#floorSheen)"/>
+    <path d="M94 164 H1106 V1034 H94Z" fill="url(#roomLight)"/>
+
+    <g opacity=".64">
+      <path d="M250 207 H950 V1009 H250Z" fill="url(#rug)" stroke="#a99d89" stroke-width="2" stroke-opacity=".22"/>
+      <path d="M250 207 H950 V1009 H250Z" fill="url(#rugPattern)"/>
+      <path d="M274 230 H926 V986 H274Z" fill="none" stroke="#b4a790" stroke-width="2" opacity=".09"/>
+      <path d="M286 242 H914 V974 H286Z" fill="none" stroke="#0a0b0e" stroke-width="4" opacity=".45"/>
+      <path d="M310 265 H890 M310 951 H890" fill="none" stroke="#a99d89" stroke-width="1" opacity=".1"/>
+      <path d="M250 207 L274 230 M950 207 L926 230 M250 1009 L274 986 M950 1009 L926 986"
+            fill="none" stroke="#c4b8a4" stroke-width="1" opacity=".09"/>
+    </g>
+
+    <!-- Soft wear beneath the central information zone -->
+    <ellipse cx="600" cy="654" rx="281" ry="92" fill="#050608" opacity=".15" filter="url(#softShadow)"/>
+    <path d="M125 872 C181 857 223 866 279 851 M925 345 C973 330 1027 339 1074 324"
+          fill="none" stroke="#a99d89" stroke-width="1.2" opacity=".06"/>
+    <path d="M132 214 C173 205 217 217 251 209 M957 914 C1001 904 1044 920 1081 909"
+          fill="none" stroke="#050608" stroke-width="2" opacity=".24"/>
+  </g>
+
+  <!-- Long dining table and loosely scattered chairs, clear of slots, text and doors -->
+  <g id="dining-furniture" pointer-events="none">
+    <!-- Angled table in the open upper-right floor area -->
+    <g transform="rotate(-22 902 388)" filter="url(#shadow)">
+      <rect x="760" y="335" width="292" height="106" rx="8" fill="#3a281f" stroke="#94775b" stroke-width="2.4"/>
+      <rect x="770" y="344" width="272" height="88" rx="4" fill="#2a1c17" stroke="#b09272" stroke-width="1" opacity=".78"/>
+      <path d="M774 363 H1038 M774 389 H1038 M774 415 H1038"
+            fill="none" stroke="#9a7f63" stroke-width="1.1" opacity=".2"/>
+      <path d="M817 350 C876 345 932 354 998 348 M798 425 C865 419 935 428 1015 422"
+            fill="none" stroke="#d0b48f" stroke-width=".9" opacity=".09"/>
+      <path d="M781 341 V435 M1031 341 V435" stroke="#c1a078" stroke-width="2" opacity=".18"/>
+      <path d="M848 349 H958 V427 H848Z" fill="#a99b86" opacity=".045"/>
+      <path d="M860 356 H946 M860 419 H946" stroke="#ded0b8" stroke-width="1" opacity=".1"/>
+    </g>
+
+    <!-- Chairs clustered unevenly around the table -->
+    <g transform="translate(760 316) rotate(-32)">
+      <rect x="-23" y="-18" width="46" height="36" rx="5" fill="#35241d" stroke="#9a7b5e" stroke-width="1.7"/>
+      <rect x="-16" y="-11" width="32" height="22" rx="3" fill="#17120f" stroke="#75604d" stroke-width="1"/>
+      <path d="M-24 -19 H24" stroke="#b89670" stroke-width="4" opacity=".45"/>
+      <path d="M-11 20 L-15 26 M11 20 L15 26" stroke="#130e0c" stroke-width="3" opacity=".7"/>
+    </g>
+
+    <g transform="translate(873 272) rotate(-13)">
+      <rect x="-24" y="-19" width="48" height="38" rx="5" fill="#37251e" stroke="#9d7d60" stroke-width="1.7"/>
+      <rect x="-17" y="-12" width="34" height="24" rx="3" fill="#17110f" stroke="#75604d" stroke-width="1"/>
+      <path d="M-25 -20 H25" stroke="#bb9871" stroke-width="4" opacity=".43"/>
+      <path d="M-12 21 L-16 27 M12 21 L16 27" stroke="#130e0c" stroke-width="3" opacity=".7"/>
+    </g>
+
+    <g transform="translate(1008 290) rotate(9)">
+      <rect x="-23" y="-18" width="46" height="36" rx="5" fill="#34231c" stroke="#97775b" stroke-width="1.7"/>
+      <rect x="-16" y="-11" width="32" height="22" rx="3" fill="#160f0d" stroke="#735d4a" stroke-width="1"/>
+      <path d="M-24 -19 H24" stroke="#b4926d" stroke-width="4" opacity=".42"/>
+      <path d="M-11 20 L-15 26 M11 20 L15 26" stroke="#120d0b" stroke-width="3" opacity=".7"/>
+    </g>
+
+    <g transform="translate(1074 428) rotate(24)">
+      <rect x="-22" y="-18" width="44" height="36" rx="5" fill="#32221b" stroke="#927356" stroke-width="1.6"/>
+      <rect x="-15" y="-11" width="30" height="22" rx="3" fill="#150f0d" stroke="#705a47" stroke-width="1"/>
+      <path d="M-23 -19 H23" stroke="#b08e6a" stroke-width="4" opacity=".4"/>
+      <path d="M-10 20 L-14 25 M10 20 L14 25" stroke="#120d0b" stroke-width="3" opacity=".72"/>
+    </g>
+
+    <g transform="translate(784 512) rotate(-7)">
+      <rect x="-23" y="-18" width="46" height="36" rx="5" fill="#34231c" stroke="#97775b" stroke-width="1.7"/>
+      <rect x="-16" y="-11" width="32" height="22" rx="3" fill="#160f0d" stroke="#735d4a" stroke-width="1"/>
+      <path d="M-24 -19 H24" stroke="#b4926d" stroke-width="4" opacity=".42"/>
+      <path d="M-11 20 L-15 26 M11 20 L15 26" stroke="#120d0b" stroke-width="3" opacity=".7"/>
+    </g>
+
+    <!-- Two chairs left out of line in the lower aisles -->
+    <g transform="translate(782 708) rotate(16)">
+      <rect x="-20" y="-16" width="40" height="32" rx="5" fill="#30211a" stroke="#8e7155" stroke-width="1.5"/>
+      <rect x="-14" y="-10" width="28" height="20" rx="3" fill="#140f0d" stroke="#6c5745" stroke-width="1"/>
+      <path d="M-21 -17 H21" stroke="#aa8966" stroke-width="4" opacity=".37"/>
+      <path d="M-9 18 L-13 23 M9 18 L13 23" stroke="#110c0a" stroke-width="3" opacity=".68"/>
+    </g>
+
+    <g transform="translate(1004 678) rotate(-11)">
+      <rect x="-20" y="-16" width="40" height="32" rx="5" fill="#30211a" stroke="#8e7155" stroke-width="1.5"/>
+      <rect x="-14" y="-10" width="28" height="20" rx="3" fill="#140f0d" stroke="#6c5745" stroke-width="1"/>
+      <path d="M-21 -17 H21" stroke="#aa8966" stroke-width="4" opacity=".37"/>
+      <path d="M-9 18 L-13 23 M9 18 L13 23" stroke="#110c0a" stroke-width="3" opacity=".68"/>
+    </g>
+  </g>
+
+  <!-- Two empty 260 x 260 square recesses -->
+  <g>
+    <!-- Upper centre recess -->
+    <rect x="470" y="300" width="260" height="260" fill="#080a0d" stroke="#b7afa0" stroke-width="2"/>
+    <rect x="486" y="316" width="228" height="228" fill="url(#slotGlass)" stroke="#8f897f" stroke-width="2"/>
+    <rect x="498" y="328" width="204" height="204" fill="none" stroke="#d0c6b5" stroke-width="1" opacity=".2"/>
+    <path d="M494 322 H706 M494 540 H706" stroke="#f0e4cc" stroke-width="2" opacity=".15"/>
+    <path d="M509 334 L692 517" stroke="#e1d5c0" stroke-width="1.4" opacity=".05"/>
+
+    <!-- Lower centre recess -->
+    <rect x="470" y="760" width="260" height="260" fill="#080a0d" stroke="#b7afa0" stroke-width="2"/>
+    <rect x="486" y="776" width="228" height="228" fill="url(#slotGlass)" stroke="#8f897f" stroke-width="2"/>
+    <rect x="498" y="788" width="204" height="204" fill="none" stroke="#d0c6b5" stroke-width="1" opacity=".2"/>
+    <path d="M494 782 H706 M494 1000 H706" stroke="#f0e4cc" stroke-width="2" opacity=".15"/>
+    <path d="M509 794 L692 977" stroke="#e1d5c0" stroke-width="1.4" opacity=".05"/>
+  </g>
+
+  <!-- Room title and Chinese subtitle -->
+  <g text-anchor="middle">
+    <text x="600" y="629" class="display" font-size="74" letter-spacing=".5" filter="url(#titleGlow)" opacity=".97">Dining Room</text>
+    <text x="600" y="676" class="cn" font-size="24" letter-spacing="7" opacity=".76">餐 厅</text>
+    <path d="M386 699 H814" class="hairline"/>
+    <path d="M447 709 H753" class="hairline" opacity=".1"/>
+  </g>
+
+  <!-- Small photographed marker above the upper recess; illegible text is intentionally omitted -->
+  <g transform="translate(600 279)" pointer-events="none">
+    <path d="M-31 -10 L-19 2 L-31 14 L-43 2Z" fill="#050608" stroke="#c4b9a5" stroke-width="1.3" opacity=".68"/>
+    <path d="M-9 -6 H2 M-9 2 H15 M-9 10 H5" fill="none" stroke="#c4b9a5" stroke-width="3" stroke-linecap="round" opacity=".2"/>
+  </g>
+
+  <!-- Lower-left photographed plaque; only the legible right-pointing arrow is retained -->
+  <g filter="url(#shadow)">
+    <path d="M112 922 H350 V1008 H112Z" fill="#090a0d" stroke="#b9ae9b" stroke-width="2" opacity=".94"/>
+    <path d="M124 934 H338 V996 H124Z" fill="none" stroke="#756d62" stroke-width="1" opacity=".75"/>
+    <path d="M144 952 H207 M144 961 H186 M144 978 H210"
+          fill="none" stroke="#c4b9a5" stroke-width="3" stroke-linecap="round" opacity=".17"/>
+    <path d="M263 967 L299 984 L263 1001 M273 984 H315"
+          fill="none" stroke="#d8cfbd" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" opacity=".7"/>
+  </g>
+
+  <!-- Three standard doors, each exactly 300 x 28 and centred on its edge -->
+  <g>
+    <!-- North -->
+    <rect x="450" y="31" width="300" height="28" rx="2" fill="url(#doorWood)" stroke="#a17a55" stroke-width="2"/>
+    <path d="M462 39 H738 M462 51 H738" stroke="#d2b182" stroke-width="1" opacity=".33"/>
+    <path d="M459 59 H741" stroke="#160e0b" stroke-width="4" opacity=".54"/>
+
+    <!-- East -->
+    <g transform="translate(1140 600) rotate(90)">
+      <rect x="-150" y="-14" width="300" height="28" rx="2" fill="url(#doorWood)" stroke="#a17a55" stroke-width="2"/>
+      <path d="M-138 -6 H138 M-138 6 H138" stroke="#d2b182" stroke-width="1" opacity=".33"/>
+      <path d="M-141 14 H141" stroke="#160e0b" stroke-width="4" opacity=".54"/>
+    </g>
+
+    <!-- West -->
+    <g transform="translate(32 600) rotate(90)">
+      <rect x="-150" y="-14" width="300" height="28" rx="2" fill="url(#doorWood)" stroke="#a17a55" stroke-width="2"/>
+      <path d="M-138 -6 H138 M-138 6 H138" stroke="#d2b182" stroke-width="1" opacity=".33"/>
+      <path d="M-141 14 H141" stroke="#160e0b" stroke-width="4" opacity=".54"/>
+    </g>
+  </g>
+
+  <!-- Aged edges, dust and board vignette -->
+  <g pointer-events="none">
+    <path d="M51 1075 C150 1050 229 1083 321 1066 S494 1103 619 1080 S827 1058 953 1086 S1091 1066 1150 1082"
+          fill="none" stroke="#735a46" stroke-width="8" opacity=".18"/>
+    <path d="M71 60 C217 45 276 66 408 56 S661 46 815 66 S1056 50 1134 64"
+          fill="none" stroke="#d1c6b2" stroke-width="2" opacity=".13"/>
+    <ellipse cx="1040" cy="235" rx="67" ry="34" fill="#5c181d" opacity=".03"/>
+    <ellipse cx="160" cy="968" rx="79" ry="37" fill="#735a46" opacity=".03"/>
+    <rect x="27" y="27" width="1146" height="1146" rx="5" fill="url(#vignette)"/>
+    <rect x="27" y="27" width="1146" height="1146" rx="5" fill="none" stroke="#040507" stroke-width="13"/>
+    <rect x="36" y="36" width="1128" height="1128" fill="none" stroke="#d4cab8" stroke-width="1" opacity=".22"/>
+  </g>
+
+  <g fill="#d8c9b0" opacity=".09">
+    <circle cx="155" cy="218" r="1.1"/>
+    <circle cx="246" cy="318" r=".9"/>
+    <circle cx="395" cy="218" r="1.2"/>
+    <circle cx="594" cy="184" r=".8"/>
+    <circle cx="792" cy="249" r="1.1"/>
+    <circle cx="1046" cy="472" r="1"/>
+    <circle cx="679" cy="716" r="1.2"/>
+    <circle cx="590" cy="813" r=".9"/>
+    <circle cx="336" cy="902" r="1.1"/>
+    <circle cx="756" cy="1005" r=".8"/>
+  </g>
+</svg>

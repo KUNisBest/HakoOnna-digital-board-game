@@ -1,0 +1,672 @@
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+
+import {
+  createRoom,
+  joinRoom,
+  performAction,
+  reconnectRoom,
+  socket,
+  startGame,
+} from "./socket.ts";
+import type {
+  ClientSession,
+  GameActionPayload,
+  RoomSnapshot,
+} from "./types.ts";
+
+const SESSION_KEY = "hako-onna-session-v1";
+
+type ScreenState = "restoring" | "entry" | "room";
+
+export function App() {
+  const [screen, setScreen] = useState<ScreenState>("restoring");
+  const [session, setSession] = useState<ClientSession | null>(null);
+  const [snapshot, setSnapshot] = useState<RoomSnapshot | null>(null);
+  const [displayName, setDisplayName] = useState("");
+  const [roomCode, setRoomCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [connectionNotice, setConnectionNotice] = useState("");
+  const [selectedCard, setSelectedCard] = useState<number | null>(null);
+  const sessionRef = useRef<ClientSession | null>(null);
+  const boundSessionRef = useRef(false);
+
+  useEffect(() => {
+    const onSnapshot = (next: RoomSnapshot) => {
+      setSnapshot(next);
+      setScreen("room");
+    };
+    const onReplaced = () => {
+      clearSavedSession();
+      sessionRef.current = null;
+      boundSessionRef.current = false;
+      setSession(null);
+      setSnapshot(null);
+      setError("此席位已在另一个窗口重新连接。");
+      setScreen("entry");
+    };
+    const onDisconnect = () => {
+      setConnectionNotice("连接中断，正在尝试恢复……");
+    };
+    const onConnect = () => {
+      setConnectionNotice("");
+      const activeSession = sessionRef.current;
+      if (!boundSessionRef.current || !activeSession) {
+        return;
+      }
+      void reconnectRoom(activeSession)
+        .then((result) => {
+          saveSession(result.session);
+          sessionRef.current = result.session;
+          setSession(result.session);
+          setSnapshot(result.snapshot);
+          setScreen("room");
+        })
+        .catch(() => {
+          clearSavedSession();
+          sessionRef.current = null;
+          boundSessionRef.current = false;
+          setSession(null);
+          setSnapshot(null);
+          setError("断线后无法恢复席位，请重新创建或加入房间。");
+          setScreen("entry");
+        });
+    };
+
+    socket.on("room.snapshot", onSnapshot);
+    socket.on("session.replaced", onReplaced);
+    socket.on("disconnect", onDisconnect);
+    socket.on("connect", onConnect);
+
+    const saved = readSavedSession();
+    if (!saved) {
+      setScreen("entry");
+    } else {
+      sessionRef.current = saved;
+      reconnectRoom(saved)
+        .then((result) => {
+          saveSession(result.session);
+          sessionRef.current = result.session;
+          boundSessionRef.current = true;
+          setSession(result.session);
+          setSnapshot(result.snapshot);
+          setScreen("room");
+        })
+        .catch(() => {
+          clearSavedSession();
+          sessionRef.current = null;
+          boundSessionRef.current = false;
+          setError("上次的房间席位已失效，请重新创建或加入房间。");
+          setScreen("entry");
+        });
+    }
+
+    return () => {
+      socket.off("room.snapshot", onSnapshot);
+      socket.off("session.replaced", onReplaced);
+      socket.off("disconnect", onDisconnect);
+      socket.off("connect", onConnect);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (snapshot?.game?.phase !== "VISITOR_NOISE_STEP") {
+      setSelectedCard(null);
+    }
+  }, [snapshot?.game?.phase, snapshot?.revision]);
+
+  const actorName = useMemo(() => {
+    const actorId = snapshot?.game?.actorId;
+    return snapshot?.players.find((player) => player.playerId === actorId)
+      ?.displayName;
+  }, [snapshot]);
+
+  async function handleCreate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await withBusy(async () => {
+      const result = await createRoom(displayName);
+      adoptSession(result.session, result.snapshot);
+    });
+  }
+
+  async function handleJoin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await withBusy(async () => {
+      const result = await joinRoom(roomCode, displayName);
+      adoptSession(result.session, result.snapshot);
+    });
+  }
+
+  async function handleStart() {
+    await withBusy(async () => {
+      const next = await startGame();
+      setSnapshot(next);
+    });
+  }
+
+  async function handleAction(action: GameActionPayload) {
+    await withBusy(async () => {
+      const result = await performAction(action);
+      setSnapshot(result.snapshot);
+      if (!result.duplicate) {
+        setSelectedCard(null);
+      }
+    });
+  }
+
+  function handleLeave() {
+    clearSavedSession();
+    sessionRef.current = null;
+    boundSessionRef.current = false;
+    socket.disconnect();
+    setSession(null);
+    setSnapshot(null);
+    setSelection(0);
+    setError("");
+    setConnectionNotice("");
+    setScreen("entry");
+  }
+
+  async function withBusy(work: () => Promise<void>) {
+    if (busy) {
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      await work();
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : "操作失败，请重试。",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function adoptSession(
+    nextSession: ClientSession,
+    nextSnapshot: RoomSnapshot,
+  ) {
+    saveSession(nextSession);
+    sessionRef.current = nextSession;
+    boundSessionRef.current = true;
+    setSession(nextSession);
+    setSnapshot(nextSnapshot);
+    setScreen("room");
+  }
+
+  function setSelection(position: number) {
+    setSelectedCard((current) =>
+      current === position ? null : position,
+    );
+  }
+
+  if (screen === "restoring") {
+    return (
+      <main className="boot-screen">
+        <div className="moon-mark" aria-hidden="true" />
+        <p className="eyebrow">HAKO ONNA</p>
+        <h1>正在寻找旧房间</h1>
+        <p className="muted">如果服务器刚重启，旧房间不会保留。</p>
+      </main>
+    );
+  }
+
+  if (screen === "entry" || !session || !snapshot) {
+    return (
+      <main className="entry-shell">
+        <section className="brand-panel">
+          <div className="moon-mark" aria-hidden="true" />
+          <p className="eyebrow">PRIVATE TABLE · 第 4 版</p>
+          <h1>箱女</h1>
+          <p className="subtitle">杂音卡联机原型</p>
+          <p className="lore">
+            六张牌面朝下。数字越接近十一，房子越清楚谁醒着。
+          </p>
+        </section>
+
+        <section className="entry-card">
+          <label htmlFor="display-name">你的称呼</label>
+          <input
+            id="display-name"
+            value={displayName}
+            onChange={(event) => setDisplayName(event.target.value)}
+            maxLength={20}
+            autoComplete="nickname"
+            placeholder="例如：小夜"
+          />
+
+          {error ? <p className="error-banner">{error}</p> : null}
+
+          <form onSubmit={handleCreate}>
+            <button
+              className="primary-button"
+              type="submit"
+              disabled={busy || !displayName.trim()}
+            >
+              创建私人房间
+            </button>
+          </form>
+
+          <div className="divider">
+            <span>或者加入</span>
+          </div>
+
+          <form onSubmit={handleJoin} className="join-form">
+            <input
+              value={roomCode}
+              onChange={(event) =>
+                setRoomCode(
+                  event.target.value
+                    .toUpperCase()
+                    .replace(/[^A-Z2-9]/g, "")
+                    .slice(0, 6),
+                )
+              }
+              maxLength={6}
+              inputMode="text"
+              aria-label="六位房间码"
+              placeholder="六位房间码"
+            />
+            <button
+              className="secondary-button"
+              type="submit"
+              disabled={
+                busy || !displayName.trim() || roomCode.length !== 6
+              }
+            >
+              加入
+            </button>
+          </form>
+          <p className="fine-print">
+            仅供私人联机。角色在开局时由服务器随机分配。
+          </p>
+        </section>
+      </main>
+    );
+  }
+
+  const game = snapshot.game;
+  const currentActor = snapshot.players.find(
+    (player) => player.playerId === game?.actorId,
+  );
+
+  return (
+    <main className="game-shell">
+      <header className="game-header">
+        <div>
+          <p className="eyebrow">ROOM {snapshot.roomCode}</p>
+          <h1>{snapshot.status === "lobby" ? "等待者" : "杂音之间"}</h1>
+        </div>
+        <div className="header-actions">
+          {connectionNotice ? (
+            <span className="connection-notice">{connectionNotice}</span>
+          ) : null}
+          <button className="text-button" onClick={handleLeave}>
+            离开
+          </button>
+        </div>
+      </header>
+
+      {error ? <p className="error-banner floating">{error}</p> : null}
+
+      {snapshot.status === "lobby" ? (
+        <Lobby
+          snapshot={snapshot}
+          onStart={handleStart}
+          busy={busy}
+        />
+      ) : game ? (
+        <section className="game-layout">
+          <aside className="players-rail">
+            <p className="rail-title">在场者</p>
+            {snapshot.players.map((player) => (
+              <div
+                className={`player-row${player.playerId === game.actorId ? " active" : ""}`}
+                key={player.playerId}
+              >
+                <span className="presence-dot" data-online={player.connected} />
+                <div>
+                  <strong>{player.displayName}</strong>
+                  <small>
+                    {roleLabel(player.role)}
+                    {player.playerId === snapshot.you.playerId
+                      ? " · 你"
+                      : ""}
+                  </small>
+                </div>
+              </div>
+            ))}
+            <div className="rail-note">
+              <span>第 {game.noise.round} 轮</span>
+              <span>总和</span>
+              <strong>{game.noise.revealedTotal}</strong>
+            </div>
+          </aside>
+
+          <section className="table-stage">
+            <div className="turn-heading">
+              <p className="eyebrow">{phaseLabel(game.phase)}</p>
+              <h2>
+                {snapshot.you.canAct
+                  ? "轮到你"
+                  : `等待 ${actorName ?? "下一位玩家"}`}
+              </h2>
+              <p>
+                {game.phase === "VISITOR_NOISE_STEP"
+                  ? "选择一张面朝下的牌。公开总和达到 11 时，你会发出声音。"
+                  : game.phase === "VISITOR_MAIN_ACTION"
+                    ? game.pendingTrigger === "time-overdue"
+                      ? "Time Overdue 已待处理。完成本回合后进入箱女回合。"
+                      : "你避开了声音。本原型的主动作以结束回合代表。"
+                    : "箱女行动。结束回合后，六张杂音牌会重新洗混。"}
+              </p>
+            </div>
+
+            <div className="noise-board" aria-label="三列两行杂音卡">
+              {game.noise.cards.map((card) => {
+                const selectable =
+                  snapshot.you.canAct &&
+                  game.phase === "VISITOR_NOISE_STEP" &&
+                  card.selectable;
+                return (
+                  <button
+                    key={card.position}
+                    className={[
+                      "noise-card",
+                      card.status,
+                      card.value !== null ? `value-${card.value}` : "",
+                      selectedCard === card.position ? "selected" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                    onClick={() => {
+                      if (selectable) {
+                        setSelection(card.position);
+                      }
+                    }}
+                    disabled={!selectable}
+                    aria-pressed={selectedCard === card.position}
+                    aria-label={cardLabel(card.status, card.position, card.value)}
+                  >
+                    <span className="card-index">
+                      {String(card.position + 1).padStart(2, "0")}
+                    </span>
+                    {card.status === "face-down" ? (
+                      <>
+                        <span className="card-eye" aria-hidden="true">
+                          ◉
+                        </span>
+                        <span className="card-caption">NOISE</span>
+                      </>
+                    ) : card.status === "revealed" ? (
+                      <>
+                        <strong className="card-value">{card.value}</strong>
+                        <span className="card-caption">公开</span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="empty-mark" aria-hidden="true">
+                          ×
+                        </span>
+                        <span className="card-caption">已取走</span>
+                      </>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="action-deck">
+              <div className="selection-copy">
+                <span>当前行动</span>
+                <strong>
+                  {selectedCard === null
+                    ? "尚未选择卡牌"
+                    : `第 ${selectedCard + 1} 张`}
+                </strong>
+              </div>
+              {snapshot.you.canAct &&
+              game.phase === "VISITOR_NOISE_STEP" ? (
+                <>
+                  <button
+                    className="primary-button compact"
+                    disabled={busy || selectedCard === null}
+                    onClick={() =>
+                      selectedCard !== null &&
+                      void handleAction({
+                        type: "noise.flip",
+                        cardPosition: selectedCard,
+                        actionId: newActionId(),
+                      })
+                    }
+                  >
+                    翻开
+                  </button>
+                  <button
+                    className="secondary-button compact"
+                    disabled={
+                      busy || selectedCard === null || !game.noise.canPass
+                    }
+                    title={
+                      game.noise.canPass
+                        ? "取走牌并直接跳过回合"
+                        : "已有 0 点杂音牌公开，不能跳过"
+                    }
+                    onClick={() =>
+                      selectedCard !== null &&
+                      void handleAction({
+                        type: "noise.pass",
+                        cardPosition: selectedCard,
+                        actionId: newActionId(),
+                      })
+                    }
+                  >
+                    取走并跳过
+                  </button>
+                </>
+              ) : snapshot.you.canAct &&
+                game.phase === "VISITOR_MAIN_ACTION" ? (
+                <button
+                  className="primary-button compact"
+                  disabled={busy}
+                  onClick={() =>
+                    void handleAction({
+                      type: "turn.endVisitor",
+                      actionId: newActionId(),
+                    })
+                  }
+                >
+                  结束访客回合
+                </button>
+              ) : snapshot.you.canAct && game.phase === "HAKO_TURN" ? (
+                <button
+                  className="danger-button compact"
+                  disabled={busy}
+                  onClick={() =>
+                    void handleAction({
+                      type: "turn.endHakoOnna",
+                      actionId: newActionId(),
+                    })
+                  }
+                >
+                  结束箱女回合
+                </button>
+              ) : (
+                <span className="waiting-chip">
+                  等待 {currentActor?.displayName ?? "当前玩家"}
+                </span>
+              )}
+            </div>
+
+            {game.noise.passBlockedByZero ? (
+              <p className="rule-note">
+                数值 0 已经公开：本局不能再用取走杂音牌的方式跳过回合。
+              </p>
+            ) : null}
+          </section>
+
+          <aside className="log-panel">
+            <p className="rail-title">房内记录</p>
+            <ol>
+              {[...snapshot.log].reverse().map((entry, index) => (
+                <li key={`${snapshot.log.length - index}-${entry}`}>
+                  {entry}
+                </li>
+              ))}
+            </ol>
+          </aside>
+        </section>
+      ) : null}
+    </main>
+  );
+}
+
+function Lobby({
+  snapshot,
+  onStart,
+  busy,
+}: {
+  snapshot: RoomSnapshot;
+  onStart: () => Promise<void>;
+  busy: boolean;
+}) {
+  const missing = Math.max(0, 3 - snapshot.players.length);
+  return (
+    <section className="lobby-layout">
+      <div className="room-code-panel">
+        <p className="eyebrow">邀请同伴</p>
+        <button
+          className="room-code"
+          title="复制房间码"
+          onClick={() => void navigator.clipboard.writeText(snapshot.roomCode)}
+        >
+          {snapshot.roomCode}
+        </button>
+        <p>把六位房间码发给伙伴。第 4 版需要 3 至 5 人。</p>
+      </div>
+
+      <div className="lobby-list">
+        <p className="rail-title">已入席</p>
+        {snapshot.players.map((player) => (
+          <div className="lobby-player" key={player.playerId}>
+            <span className="presence-dot" data-online={player.connected} />
+            <strong>{player.displayName}</strong>
+            <span>{player.isHost ? "房主" : "等待分配"}</span>
+          </div>
+        ))}
+        {Array.from({ length: Math.max(0, 3 - snapshot.players.length) }).map(
+          (_, index) => (
+            <div className="lobby-player vacant" key={`vacant-${index}`}>
+              <span className="presence-dot" data-online={false} />
+              <strong>空席</strong>
+              <span>等待加入</span>
+            </div>
+          ),
+        )}
+      </div>
+
+      <div className="lobby-action">
+        <p>
+          {missing > 0
+            ? `至少还需要 ${missing} 名玩家。`
+            : "人数已满足。开始后，服务器将随机分配箱女与访客。"}
+        </p>
+        {snapshot.you.isHost ? (
+          <button
+            className="primary-button"
+            disabled={busy || !snapshot.canStart}
+            onClick={() => void onStart()}
+          >
+            开始游戏
+          </button>
+        ) : (
+          <p className="waiting-chip">等待房主开始</p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function readSavedSession(): ClientSession | null {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) {
+      return null;
+    }
+    const parsed = JSON.parse(raw) as Partial<ClientSession>;
+    if (
+      typeof parsed.roomCode === "string" &&
+      typeof parsed.playerId === "string" &&
+      typeof parsed.reconnectToken === "string"
+    ) {
+      return {
+        roomCode: parsed.roomCode,
+        playerId: parsed.playerId,
+        reconnectToken: parsed.reconnectToken,
+      };
+    }
+  } catch {
+    clearSavedSession();
+  }
+  return null;
+}
+
+function saveSession(session: ClientSession): void {
+  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+}
+
+function clearSavedSession(): void {
+  localStorage.removeItem(SESSION_KEY);
+}
+
+function roleLabel(role: "unassigned" | "hako-onna" | "visitor"): string {
+  switch (role) {
+    case "hako-onna":
+      return "箱女";
+    case "visitor":
+      return "访客";
+    default:
+      return "未分配";
+  }
+}
+
+function phaseLabel(phase: string): string {
+  switch (phase) {
+    case "VISITOR_NOISE_STEP":
+      return "访客 · 杂音";
+    case "VISITOR_MAIN_ACTION":
+      return "访客 · 主动作";
+    case "HAKO_TURN":
+      return "箱女回合";
+    default:
+      return phase;
+  }
+}
+
+function cardLabel(
+  status: string,
+  position: number,
+  value: number | null,
+): string {
+  if (status === "face-down") {
+    return `第 ${position + 1} 张面朝下的杂音卡`;
+  }
+  if (status === "revealed") {
+    return `第 ${position + 1} 张公开杂音卡，数值 ${value ?? "未知"}`;
+  }
+  return `第 ${position + 1} 张杂音卡已取走`;
+}
+
+function newActionId(): string {
+  return typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}

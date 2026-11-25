@@ -1,0 +1,302 @@
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+import fastifyStatic from "@fastify/static";
+import Fastify, { type FastifyInstance } from "fastify";
+import { Server as SocketIOServer } from "socket.io";
+import { ZodError } from "zod";
+
+import {
+  createRoomPayloadSchema,
+  gameActionPayloadSchema,
+  joinRoomPayloadSchema,
+  reconnectPayloadSchema,
+  type SocketAck,
+} from "./protocol.ts";
+import {
+  RoomError,
+  RoomManager,
+  type ActionResult,
+  type ReconnectResponse,
+  type RoomDescription,
+  type RoomSnapshot,
+  type RoomManagerOptions,
+  type SessionResponse,
+} from "./rooms/room-manager.ts";
+import { RuleError } from "./rules/noise.ts";
+
+interface ClientToServerEvents {
+  "room.create": (
+    payload: unknown,
+    respond: (ack: SocketAck<SessionResponse>) => void,
+  ) => void;
+  "room.join": (
+    payload: unknown,
+    respond: (ack: SocketAck<SessionResponse>) => void,
+  ) => void;
+  "room.reconnect": (
+    payload: unknown,
+    respond: (ack: SocketAck<ReconnectResponse>) => void,
+  ) => void;
+  "game.start": (
+    payload: unknown,
+    respond: (ack: SocketAck<RoomSnapshot>) => void,
+  ) => void;
+  "game.action": (
+    payload: unknown,
+    respond: (ack: SocketAck<ActionResult>) => void,
+  ) => void;
+  "room.snapshot": (
+    payload: unknown,
+    respond: (ack: SocketAck<RoomSnapshot>) => void,
+  ) => void;
+}
+
+interface ServerToClientEvents {
+  "room.snapshot": (snapshot: RoomSnapshot) => void;
+  "session.replaced": () => void;
+}
+
+interface InterServerEvents {}
+
+interface SocketData {
+  roomCode?: string;
+  playerId?: string;
+}
+
+export interface GameServer {
+  app: FastifyInstance;
+  io: SocketIOServer<
+    ClientToServerEvents,
+    ServerToClientEvents,
+    InterServerEvents,
+    SocketData
+  >;
+  rooms: RoomManager;
+}
+
+export interface GameServerOptions extends RoomManagerOptions {
+  logger?: boolean;
+  serveClient?: boolean;
+}
+
+export function createGameServer(
+  options: GameServerOptions = {},
+): GameServer {
+  const logger = options.logger ?? false;
+  const app = Fastify({ logger });
+  const rooms = new RoomManager(options);
+  const io = new SocketIOServer<
+    ClientToServerEvents,
+    ServerToClientEvents,
+    InterServerEvents,
+    SocketData
+  >(app.server, {
+    cors: {
+      origin: true,
+      credentials: true,
+    },
+  });
+
+  app.get("/health", async () => ({
+    ok: true,
+    service: "hako-onna-room-server",
+  }));
+  app.get<{ Params: { roomCode: string } }>(
+    "/api/rooms/:roomCode",
+    async (request, reply): Promise<RoomDescription | void> => {
+      try {
+        return rooms.describeRoom(request.params.roomCode);
+      } catch (error) {
+        const normalized = normalizeError(error);
+        return reply.code(404).send(normalized);
+      }
+    },
+  );
+
+  const clientDist = fileURLToPath(
+    new URL("../../client/dist", import.meta.url),
+  );
+  const serveClient =
+    (options.serveClient ?? true) && existsSync(clientDist);
+  if (serveClient) {
+    void app.register(fastifyStatic, {
+      root: clientDist,
+      prefix: "/",
+    });
+    app.setNotFoundHandler(async (request, reply) => {
+      if (request.method === "GET" && !request.url.startsWith("/api/")) {
+        return reply.sendFile("index.html");
+      }
+      return reply.code(404).send({
+        code: "NOT_FOUND",
+        message: "请求的资源不存在。",
+      });
+    });
+  }
+
+  io.on("connection", (socket) => {
+    socket.on("room.create", (payload, respond) => {
+      reply(respond, () => {
+        assertSocketUnbound(socket);
+        const input = createRoomPayloadSchema.parse(payload);
+        const result = rooms.createRoom(input, socket.id);
+        bindSocket(socket, result.session.roomCode, result.session.playerId);
+        return result;
+      });
+    });
+
+    socket.on("room.join", (payload, respond) => {
+      reply(respond, () => {
+        assertSocketUnbound(socket);
+        const input = joinRoomPayloadSchema.parse(payload);
+        const result = rooms.joinRoom(input, socket.id);
+        bindSocket(socket, result.session.roomCode, result.session.playerId);
+        broadcast(io, rooms, result.session.roomCode);
+        return result;
+      });
+    });
+
+    socket.on("room.reconnect", (payload, respond) => {
+      reply(respond, () => {
+        const input = reconnectPayloadSchema.parse(payload);
+        const result = rooms.reconnect(input, socket.id);
+        if (
+          result.replacedSocketId &&
+          result.replacedSocketId !== socket.id
+        ) {
+          const previousSocket = io.sockets.sockets.get(
+            result.replacedSocketId,
+          );
+          previousSocket?.emit("session.replaced");
+          previousSocket?.disconnect(true);
+        }
+        bindSocket(socket, result.session.roomCode, result.session.playerId);
+        broadcast(io, rooms, result.session.roomCode);
+        return result;
+      });
+    });
+
+    socket.on("game.start", (_payload, respond) => {
+      reply(respond, () => {
+        const identity = requireSocketIdentity(socket);
+        const snapshot = rooms.startGame(
+          identity.roomCode,
+          identity.playerId,
+        );
+        broadcast(io, rooms, identity.roomCode);
+        return snapshot;
+      });
+    });
+
+    socket.on("game.action", (payload, respond) => {
+      reply(respond, () => {
+        const identity = requireSocketIdentity(socket);
+        const action = gameActionPayloadSchema.parse(payload);
+        const result = rooms.performAction(
+          identity.roomCode,
+          identity.playerId,
+          action,
+        );
+        broadcast(io, rooms, identity.roomCode);
+        return result;
+      });
+    });
+
+    socket.on("room.snapshot", (_payload, respond) => {
+      reply(respond, () => {
+        const identity = requireSocketIdentity(socket);
+        return rooms.getSnapshot(identity.roomCode, identity.playerId);
+      });
+    });
+
+    socket.on("disconnect", () => {
+      const roomCode = rooms.markDisconnected(socket.id);
+      if (roomCode) {
+        broadcast(io, rooms, roomCode);
+      }
+    });
+  });
+
+  return { app, io, rooms };
+}
+
+function bindSocket(
+  socket: {
+    data: SocketData;
+    join: (room: string) => Promise<void> | void;
+  },
+  roomCode: string,
+  playerId: string,
+): void {
+  socket.data.roomCode = roomCode;
+  socket.data.playerId = playerId;
+  void socket.join(roomCode);
+}
+
+function requireSocketIdentity(socket: {
+  data: SocketData;
+}): { roomCode: string; playerId: string } {
+  const { roomCode, playerId } = socket.data;
+  if (!roomCode || !playerId) {
+    throw new RoomError(
+      "NOT_IN_ROOM",
+      "请先创建、加入或重新连接房间。",
+    );
+  }
+  return { roomCode, playerId };
+}
+
+function assertSocketUnbound(socket: { data: SocketData }): void {
+  if (socket.data.roomCode || socket.data.playerId) {
+    throw new RoomError(
+      "SOCKET_ALREADY_IN_ROOM",
+      "当前连接已经绑定了一个玩家席位。",
+    );
+  }
+}
+
+function broadcast(
+  io: SocketIOServer<
+    ClientToServerEvents,
+    ServerToClientEvents,
+    InterServerEvents,
+    SocketData
+  >,
+  rooms: RoomManager,
+  roomCode: string,
+): void {
+  for (const player of rooms.getConnectedPlayers(roomCode)) {
+    io.to(player.socketId).emit(
+      "room.snapshot",
+      rooms.getSnapshot(roomCode, player.playerId),
+    );
+  }
+}
+
+function reply<ResponseBody>(
+  respond: (ack: SocketAck<ResponseBody>) => void,
+  work: () => ResponseBody,
+): void {
+  try {
+    respond({ ok: true, data: work() });
+  } catch (error) {
+    respond({ ok: false, error: normalizeError(error) });
+  }
+}
+
+function normalizeError(error: unknown): { code: string; message: string } {
+  if (error instanceof RoomError || error instanceof RuleError) {
+    return { code: error.code, message: error.message };
+  }
+  if (error instanceof ZodError) {
+    return {
+      code: "INVALID_REQUEST",
+      message: error.issues[0]?.message ?? "请求格式不正确。",
+    };
+  }
+  return {
+    code: "INTERNAL_ERROR",
+    message: "服务器处理请求时发生错误。",
+  };
+}

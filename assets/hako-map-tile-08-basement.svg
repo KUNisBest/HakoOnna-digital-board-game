@@ -1,0 +1,253 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200">
+  <defs>
+    <linearGradient id="boardBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#17191d"/>
+      <stop offset=".38" stop-color="#0b0d10"/>
+      <stop offset=".72" stop-color="#141217"/>
+      <stop offset="1" stop-color="#07080a"/>
+    </linearGradient>
+    <linearGradient id="basementFloor" x1="0" y1="0" x2=".92" y2="1">
+      <stop offset="0" stop-color="#292b31"/>
+      <stop offset=".42" stop-color="#1b1d23"/>
+      <stop offset=".78" stop-color="#13151a"/>
+      <stop offset="1" stop-color="#0a0b0e"/>
+    </linearGradient>
+    <linearGradient id="stoneEdge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#33343a"/>
+      <stop offset=".56" stop-color="#202127"/>
+      <stop offset="1" stop-color="#111216"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#40505a" stop-opacity=".4"/>
+      <stop offset=".42" stop-color="#18222a" stop-opacity=".78"/>
+      <stop offset="1" stop-color="#070a0e"/>
+    </linearGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#58483c"/>
+      <stop offset=".2" stop-color="#97816a"/>
+      <stop offset=".5" stop-color="#d0c1a7"/>
+      <stop offset=".8" stop-color="#705b49"/>
+      <stop offset="1" stop-color="#a38c72"/>
+    </linearGradient>
+    <radialGradient id="roomGlow" cx=".48" cy=".46" r=".72">
+      <stop offset="0" stop-color="#b6ad9e" stop-opacity=".12"/>
+      <stop offset=".38" stop-color="#77736a" stop-opacity=".045"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vignette" cx=".5" cy=".45" r=".71">
+      <stop offset=".46" stop-color="#000000" stop-opacity="0"/>
+      <stop offset=".78" stop-color="#000000" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#000000" stop-opacity=".71"/>
+    </radialGradient>
+    <pattern id="stoneSlabs" width="172" height="128" patternUnits="userSpaceOnUse">
+      <rect width="172" height="128" fill="none"/>
+      <path d="M0 64 H172 M86 0 V64 M0 64 V128 M129 64 V128"
+            fill="none" stroke="#aaa08f" stroke-width="1" opacity=".055"/>
+      <path d="M0 63 H172 M128 64 V128"
+            fill="none" stroke="#050608" stroke-width="2" opacity=".18"/>
+      <path d="M20 24 C49 17 66 31 99 22 S142 20 165 27"
+            fill="none" stroke="#b5aa98" stroke-width=".8" opacity=".035"/>
+      <path d="M16 103 C42 97 67 109 102 99 S145 96 164 106"
+            fill="none" stroke="#050608" stroke-width="1.2" opacity=".12"/>
+    </pattern>
+    <pattern id="dampMottle" width="96" height="96" patternUnits="userSpaceOnUse">
+      <rect width="96" height="96" fill="none"/>
+      <ellipse cx="22" cy="29" rx="18" ry="7" fill="#c9c1b2" opacity=".025"/>
+      <ellipse cx="73" cy="67" rx="24" ry="10" fill="#050608" opacity=".08"/>
+      <circle cx="56" cy="18" r="2" fill="#c8bead" opacity=".055"/>
+      <circle cx="17" cy="78" r="1.4" fill="#c8bead" opacity=".045"/>
+    </pattern>
+    <filter id="grain" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".76" numOctaves="3" seed="67" result="noise"/>
+      <feColorMatrix in="noise" type="saturate" values="0" result="mono"/>
+      <feComponentTransfer in="mono" result="fineNoise">
+        <feFuncA type="table" tableValues="0 .145"/>
+      </feComponentTransfer>
+      <feBlend in="SourceGraphic" in2="fineNoise" mode="soft-light"/>
+    </filter>
+    <filter id="shadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="14" stdDeviation="17" flood-color="#000000" flood-opacity=".82"/>
+    </filter>
+    <filter id="softShadow" x="-45%" y="-45%" width="190%" height="190%">
+      <feGaussianBlur stdDeviation="13"/>
+    </filter>
+    <clipPath id="basementFloorClip">
+      <path d="M94 164 H1106 V1034 H94Z"/>
+    </clipPath>
+    <style>
+      .display { font-family: Georgia, "Times New Roman", serif; fill: #ded5c1; }
+      .cn { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; fill: #c6bdab; }
+      .hairline { fill: none; stroke: #c4b9a5; stroke-width: 1; opacity: .28; }
+    </style>
+  </defs>
+
+  <!-- Board body -->
+  <g filter="url(#shadow)">
+    <rect x="10" y="10" width="1180" height="1180" rx="9" fill="#040506"/>
+    <rect x="27" y="27" width="1146" height="1146" rx="5" fill="url(#boardBg)" filter="url(#grain)"/>
+    <rect x="27" y="27" width="1146" height="1146" rx="5" fill="none" stroke="#a79d8b" stroke-opacity=".3" stroke-width="2"/>
+    <rect x="42" y="42" width="1116" height="1116" rx="2" fill="none" stroke="#040507" stroke-width="8"/>
+    <rect x="50" y="50" width="1100" height="1100" fill="none" stroke="#c3b8a4" stroke-width="1" opacity=".5"/>
+  </g>
+
+  <!-- Main plan shell -->
+  <g>
+    <path d="M78 125 H1122 V1082 H78Z" fill="#07080a" stroke="#726a5f" stroke-width="2" opacity=".93"/>
+    <rect x="94" y="141" width="1012" height="924" fill="url(#stoneEdge)"/>
+    <rect x="94" y="141" width="1012" height="924" fill="none" stroke="#b9ae9b" stroke-width="2" opacity=".2"/>
+    <path d="M94 141 H1106 V164 H94Z" fill="#0d0e12"/>
+    <path d="M94 1034 H1106 V1065 H94Z" fill="#0b0c10"/>
+    <path d="M94 164 V1034 M1106 141 V1034" stroke="#b7aa96" stroke-width="5" opacity=".08"/>
+  </g>
+
+  <!-- Basement floor -->
+  <g>
+    <path d="M94 164 H1106 V1034 H94Z" fill="url(#basementFloor)"/>
+    <path d="M94 164 H1106 V1034 H94Z" fill="url(#stoneSlabs)"/>
+    <path d="M94 164 H1106 V1034 H94Z" fill="url(#dampMottle)"/>
+    <path d="M94 164 H1106 V1034 H94Z" fill="url(#roomGlow)"/>
+
+    <!-- Sparse cracks and damp seams -->
+    <g fill="none" stroke-linecap="round">
+      <path d="M414 166 L430 219 L417 259 L446 302" stroke="#d0c5b3" stroke-width="1" opacity=".055"/>
+      <path d="M754 164 L746 211 L767 250" stroke="#d0c5b3" stroke-width="1" opacity=".045"/>
+      <path d="M386 891 L426 921 L413 959 L463 992" stroke="#050608" stroke-width="2" opacity=".32"/>
+      <path d="M789 942 L812 917 L845 927" stroke="#050608" stroke-width="2" opacity=".3"/>
+      <path d="M226 988 C250 977 278 982 299 969" stroke="#b1a694" stroke-width="1" opacity=".07"/>
+    </g>
+
+    <!-- Low, dark stain beneath the central title area -->
+    <ellipse cx="600" cy="619" rx="286" ry="134" fill="#050608" opacity=".16"/>
+    <ellipse cx="601" cy="819" rx="234" ry="91" fill="#050608" opacity=".18" filter="url(#softShadow)"/>
+
+    <!-- Aged paper scraps, dark patches, and fractured tile grout -->
+    <g id="basement-ground-details" clip-path="url(#basementFloorClip)" pointer-events="none">
+      <!-- Faded newspaper along the left aisle -->
+      <g transform="translate(166 492) rotate(-9)">
+        <path d="M2 4 H147 L154 18 L147 34 L153 50 L146 66 L152 82 H3 L9 67 L2 52 L8 37 L1 21Z"
+              fill="#aaa08e" fill-opacity=".2" stroke="#d0c5b1" stroke-opacity=".24" stroke-width="1.2"/>
+        <path d="M11 15 H138 M12 28 H124 M14 40 H143 M12 53 H131 M14 68 H140"
+              fill="none" stroke="#303238" stroke-width="1.4" opacity=".34"/>
+        <path d="M84 11 V76 M91 15 H137 M91 22 H128 M91 29 H132 M91 36 H121"
+              fill="none" stroke="#32343a" stroke-width=".9" opacity=".28"/>
+        <path d="M26 8 L20 78" stroke="#e0d5c2" stroke-width=".7" opacity=".12"/>
+      </g>
+
+      <!-- Torn page near the right aisle -->
+      <g transform="translate(930 520) rotate(7)">
+        <path d="M1 4 L123 2 L134 17 L126 31 L132 47 L122 76 L66 72 L54 78 L16 74 L8 61 L12 46 L3 39Z"
+              fill="#9d9382" fill-opacity=".18" stroke="#c4b9a6" stroke-opacity=".22" stroke-width="1.1"/>
+        <path d="M12 15 H116 M10 27 H108 M14 39 H116 M16 52 H93 M18 65 H106"
+              fill="none" stroke="#22252a" stroke-width="1.3" opacity=".32"/>
+        <path d="M57 10 V68 M65 14 H112 M65 20 H105 M65 26 H111 M65 32 H97"
+              fill="none" stroke="#2f3136" stroke-width=".85" opacity=".24"/>
+        <path d="M73 4 L79 73" stroke="#ddd2bf" stroke-width=".8" opacity=".09"/>
+      </g>
+
+      <!-- Folded sheet below the title -->
+      <g transform="translate(447 757) rotate(5)">
+        <path d="M2 5 L153 2 L166 20 L158 34 L162 54 L152 91 L78 87 L65 94 L12 91 L3 72 L8 52 L1 33Z"
+              fill="#a89e8c" fill-opacity=".19" stroke="#cbbfab" stroke-opacity=".22" stroke-width="1.2"/>
+        <path d="M15 16 H145 M11 29 H136 M15 42 H151 M13 55 H127 M16 70 H143"
+              fill="none" stroke="#2b2e33" stroke-width="1.4" opacity=".31"/>
+        <path d="M84 10 V82 M93 14 H149 M93 22 H140 M93 30 H145 M93 38 H132"
+              fill="none" stroke="#303238" stroke-width=".9" opacity=".24"/>
+        <path d="M40 6 L45 84" stroke="#e1d6c4" stroke-width=".8" opacity=".1"/>
+      </g>
+
+      <!-- Sparse rectangular damp shadows -->
+      <rect x="679" y="429" width="62" height="36" fill="#030405" opacity=".27" transform="rotate(-4 710 447)"/>
+      <rect x="977" y="649" width="57" height="32" fill="#030405" opacity=".25" transform="rotate(3 1006 665)"/>
+      <rect x="299" y="697" width="40" height="27" fill="#030405" opacity=".22" transform="rotate(-7 319 711)"/>
+      <path d="M683 431 H737 M980 652 H1029" stroke="#b9ae9b" stroke-width="1" opacity=".07"/>
+
+      <!-- Fine, branching grout fractures at floor seams -->
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M566 171 L579 204 L568 229 L592 249 L586 276"
+              stroke="#020304" stroke-width="2.2" opacity=".38"/>
+        <path d="M579 204 L609 214 M580 231 L554 238"
+              stroke="#020304" stroke-width="1.5" opacity=".3"/>
+        <path d="M905 441 L926 470 L914 493 L939 518 L929 551 L956 580"
+              stroke="#020304" stroke-width="2.4" opacity=".36"/>
+        <path d="M926 470 L952 462 M929 531 L900 537"
+              stroke="#020304" stroke-width="1.6" opacity=".28"/>
+        <path d="M708 738 L727 771 L713 803 L741 835 L728 868 L761 899"
+              stroke="#020304" stroke-width="2.5" opacity=".4"/>
+        <path d="M727 771 L696 780 M728 847 L758 840"
+              stroke="#020304" stroke-width="1.7" opacity=".3"/>
+        <path d="M263 713 L282 739 L273 762 L294 788 L287 812"
+              stroke="#020304" stroke-width="1.9" opacity=".28"/>
+        <path d="M282 739 L305 729 M294 788 L267 795"
+              stroke="#020304" stroke-width="1.3" opacity=".22"/>
+        <path d="M569 176 L576 203 L567 228 L591 248 M906 446 L925 470 L914 492 M709 744 L726 772 L714 802"
+              stroke="#b9ae9b" stroke-width=".8" opacity=".11"/>
+      </g>
+    </g>
+  </g>
+
+  <!-- Three square recesses, each 260 x 260 and flush to its room corner -->
+  <g>
+    <!-- Upper-left recess -->
+    <rect x="94" y="164" width="260" height="260" fill="#080a0d" stroke="#b7afa0" stroke-width="2"/>
+    <rect x="110" y="180" width="228" height="228" fill="url(#glass)" stroke="#8f897f" stroke-width="2"/>
+    <rect x="122" y="192" width="204" height="204" fill="none" stroke="#d0c6b5" stroke-width="1" opacity=".2"/>
+    <path d="M118 186 H330 M118 404 H330" stroke="#f0e4cc" stroke-width="2" opacity=".15"/>
+    <path d="M133 198 L316 381" stroke="#e1d5c0" stroke-width="1.4" opacity=".05"/>
+
+    <!-- Upper-right recess -->
+    <rect x="846" y="164" width="260" height="260" fill="#080a0d" stroke="#b7afa0" stroke-width="2"/>
+    <rect x="862" y="180" width="228" height="228" fill="url(#glass)" stroke="#8f897f" stroke-width="2"/>
+    <rect x="874" y="192" width="204" height="204" fill="none" stroke="#d0c6b5" stroke-width="1" opacity=".2"/>
+    <path d="M870 186 H1082 M870 404 H1082" stroke="#f0e4cc" stroke-width="2" opacity=".15"/>
+    <path d="M1068 198 L885 381" stroke="#e1d5c0" stroke-width="1.4" opacity=".05"/>
+
+    <!-- Lower-left recess -->
+    <rect x="94" y="774" width="260" height="260" fill="#080a0d" stroke="#b7afa0" stroke-width="2"/>
+    <rect x="110" y="790" width="228" height="228" fill="url(#glass)" stroke="#8f897f" stroke-width="2"/>
+    <rect x="122" y="802" width="204" height="204" fill="none" stroke="#d0c6b5" stroke-width="1" opacity=".2"/>
+    <path d="M118 796 H330 M118 1014 H330" stroke="#f0e4cc" stroke-width="2" opacity=".15"/>
+    <path d="M133 808 L316 991" stroke="#e1d5c0" stroke-width="1.4" opacity=".05"/>
+  </g>
+
+  <!-- Basement title -->
+  <g text-anchor="middle">
+    <text class="display" x="600" y="606" font-size="96" letter-spacing="4" opacity=".96">Basement</text>
+    <text class="cn" x="600" y="663" font-size="29" letter-spacing="10" opacity=".74">（地下室）</text>
+    <path d="M366 697 H834" class="hairline"/>
+  </g>
+
+  <!-- Lower-right stair marker; the former misassigned Storage Room label is removed -->
+  <g filter="url(#shadow)">
+    <path d="M804 914 H1106 V1034 H804Z" fill="#090a0d" stroke="#ded5c1" stroke-width="3"/>
+    <path d="M817 927 H1093 V1021 H817Z" fill="none" stroke="#756d62" stroke-width="1.2"/>
+    <path d="M958 986 H977 V970 H996 V954 H1015"
+          fill="none" stroke="#d8cfbd" stroke-width="3" stroke-linecap="square" opacity=".82"/>
+    <path d="M987 991 L1028 945" stroke="#d8cfbd" stroke-width="2" opacity=".64"/>
+  </g>
+
+  <!-- Atmospheric aging, board wear, and final vignette -->
+  <g pointer-events="none">
+    <path d="M51 1075 C150 1050 229 1083 321 1066 S494 1103 619 1080 S827 1058 953 1086 S1091 1066 1150 1082"
+          fill="none" stroke="#735a46" stroke-width="8" opacity=".18"/>
+    <path d="M71 60 C217 45 276 66 408 56 S661 46 815 66 S1056 50 1134 64"
+          fill="none" stroke="#d1c6b2" stroke-width="2" opacity=".13"/>
+    <ellipse cx="1038" cy="236" rx="72" ry="38" fill="#5c181d" opacity=".035"/>
+    <ellipse cx="165" cy="966" rx="84" ry="40" fill="#735a46" opacity=".03"/>
+    <rect x="27" y="27" width="1146" height="1146" rx="5" fill="url(#vignette)"/>
+    <rect x="27" y="27" width="1146" height="1146" rx="5" fill="none" stroke="#040507" stroke-width="13"/>
+    <rect x="36" y="36" width="1128" height="1128" fill="none" stroke="#d4cab8" stroke-width="1" opacity=".22"/>
+  </g>
+
+  <g fill="#d8c9b0" opacity=".1">
+    <circle cx="145" cy="209" r="1.1"/>
+    <circle cx="253" cy="318" r=".9"/>
+    <circle cx="392" cy="224" r="1.2"/>
+    <circle cx="597" cy="181" r=".8"/>
+    <circle cx="787" cy="252" r="1.1"/>
+    <circle cx="1042" cy="470" r="1"/>
+    <circle cx="690" cy="744" r="1.2"/>
+    <circle cx="580" cy="815" r=".9"/>
+    <circle cx="334" cy="914" r="1.1"/>
+    <circle cx="741" cy="1004" r=".8"/>
+  </g>
+</svg>
