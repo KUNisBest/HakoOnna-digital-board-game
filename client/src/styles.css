@@ -1110,12 +1110,17 @@ input:focus {
   grid-template-columns: 2.9rem minmax(0, 1fr);
   gap: 0.2rem 0.5rem;
   align-items: center;
+  width: 100%;
   border-left: 2px solid var(--brass);
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
   margin-top: 0.35rem;
   padding: 0.35rem;
   color: var(--paper-deep);
   background: rgba(165, 130, 77, 0.07);
   font-size: 0.7rem;
+  text-align: left;
 }
 
 .carried-tile-art {
@@ -1138,6 +1143,208 @@ input:focus {
   font-family: Georgia, serif;
   font-size: 0.68rem;
   font-weight: 500;
+}
+
+.carried-tile > em {
+  grid-column: 2;
+  color: #d7b77e;
+  font-size: 0.56rem;
+  font-style: normal;
+  letter-spacing: 0.08em;
+}
+
+.carried-tile.actionable {
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    background 140ms ease,
+    transform 140ms ease;
+}
+
+.carried-tile.actionable:hover:not(:disabled),
+.carried-tile.actionable:focus-visible {
+  border-left-color: var(--blood-bright);
+  background: rgba(142, 32, 39, 0.18);
+  transform: translateX(2px);
+}
+
+.fire-response-panel {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: center;
+  width: 100%;
+  max-width: 48rem;
+  border: 1px solid rgba(190, 74, 79, 0.66);
+  margin: 1.2rem auto 0;
+  padding: clamp(0.85rem, 2.5vw, 1.2rem);
+  background:
+    radial-gradient(circle at 10% 0%, rgba(190, 74, 79, 0.16), transparent 45%),
+    linear-gradient(135deg, rgba(51, 28, 26, 0.97), rgba(18, 15, 14, 0.98));
+  box-shadow:
+    0 0 0 1px rgba(165, 130, 77, 0.1),
+    0 1rem 2.4rem rgba(0, 0, 0, 0.4);
+}
+
+.fire-response-panel h3 {
+  margin: 0.2rem 0 0.4rem;
+  color: var(--paper);
+  font-family: Georgia, "Microsoft YaHei", serif;
+  font-weight: 500;
+}
+
+.fire-response-panel p:last-child {
+  max-width: 34rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 1.6;
+}
+
+.fire-response-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.5rem;
+}
+
+.item-use-result {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  max-width: 48rem;
+  border: 1px solid rgba(190, 74, 79, 0.42);
+  margin: 0.8rem auto 0;
+  padding: 0.75rem 0.9rem;
+  background: rgba(72, 27, 27, 0.2);
+}
+
+.item-use-result.fire-result {
+  border-color: rgba(135, 154, 113, 0.42);
+  background: rgba(54, 70, 45, 0.18);
+}
+
+.item-use-result > strong {
+  display: block;
+  color: var(--paper);
+  font-family: Georgia, "Microsoft YaHei", serif;
+  font-size: 0.9rem;
+}
+
+.item-use-result > p:last-child {
+  margin: 0.3rem 0 0;
+  color: var(--muted);
+  font-size: 0.74rem;
+  line-height: 1.6;
+}
+
+.dangerous-use-backdrop {
+  position: fixed;
+  z-index: 110;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: clamp(0.75rem, 3vw, 2rem);
+  background: rgba(7, 6, 5, 0.82);
+  backdrop-filter: blur(6px);
+}
+
+.dangerous-use-sheet {
+  width: min(94vw, 42rem);
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  border: 1px solid rgba(190, 74, 79, 0.62);
+  padding: clamp(1rem, 3vw, 1.5rem);
+  background:
+    radial-gradient(circle at 10% 0%, rgba(190, 74, 79, 0.14), transparent 40%),
+    linear-gradient(145deg, rgba(52, 31, 28, 0.99), rgba(17, 14, 13, 0.99));
+  box-shadow: 0 2rem 6rem rgba(0, 0, 0, 0.72);
+}
+
+.dangerous-use-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.dangerous-use-head h3 {
+  margin: 0.25rem 0 0.45rem;
+  color: var(--paper);
+  font-family: Georgia, "Microsoft YaHei", serif;
+  font-size: clamp(1.25rem, 4vw, 1.8rem);
+  font-weight: 500;
+}
+
+.dangerous-use-head p:last-child {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
+
+.dangerous-target-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.55rem;
+  margin-top: 1rem;
+}
+
+.dangerous-target-list button {
+  display: grid;
+  gap: 0.2rem;
+  border: 1px solid rgba(216, 201, 174, 0.18);
+  padding: 0.8rem;
+  color: var(--paper);
+  background: rgba(12, 10, 9, 0.62);
+  text-align: left;
+}
+
+.dangerous-target-list button.selected {
+  border-color: var(--blood-bright);
+  background: rgba(142, 32, 39, 0.24);
+  box-shadow: 0 0 0 2px rgba(190, 74, 79, 0.12);
+}
+
+.dangerous-target-list button > span {
+  color: var(--brass);
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.dangerous-target-list button > strong {
+  font-family: Georgia, serif;
+  font-weight: 500;
+}
+
+.dangerous-target-list button > small,
+.dangerous-empty {
+  color: var(--muted);
+  font-size: 0.64rem;
+  line-height: 1.5;
+}
+
+.dangerous-empty {
+  margin: 1rem 0 0;
+}
+
+.dangerous-confirm {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  margin-top: 1rem;
+  padding-top: 0.9rem;
+}
+
+.dangerous-confirm p {
+  margin: 0;
+  color: var(--paper-deep);
+  font-size: 0.72rem;
+  line-height: 1.5;
 }
 
 .safe-attempt {
@@ -1765,6 +1972,43 @@ input:focus {
     min-height: 3rem;
   }
 
+  .fire-response-panel,
+  .dangerous-confirm {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .fire-response-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .fire-response-actions .compact {
+    min-width: 0;
+  }
+
+  .dangerous-use-backdrop {
+    place-items: end center;
+    padding: 0;
+  }
+
+  .dangerous-use-sheet {
+    width: 100%;
+    max-height: 90vh;
+    border-right: 0;
+    border-bottom: 0;
+    border-left: 0;
+    padding: 1rem 0.85rem calc(1rem + env(safe-area-inset-bottom));
+  }
+
+  .dangerous-target-list {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .dangerous-confirm .compact {
+    width: 100%;
+  }
+
   .hako-console-head,
   .hako-preview-head {
     align-items: stretch;
@@ -1830,6 +2074,22 @@ input:focus {
 }
 
 @media (orientation: landscape) and (max-height: 620px) {
+  .dangerous-use-backdrop {
+    align-items: center;
+    padding: 0.5rem;
+  }
+
+  .dangerous-use-sheet {
+    width: min(96vw, 52rem);
+    max-height: calc(100vh - 1rem);
+    border: 1px solid rgba(190, 74, 79, 0.62);
+    padding: 0.8rem;
+  }
+
+  .dangerous-target-list button {
+    padding: 0.55rem;
+  }
+
   .tile-lightbox-dialog {
     grid-template-columns: minmax(12rem, 1fr) minmax(11rem, 0.55fr);
     max-height: calc(100vh - 1rem);

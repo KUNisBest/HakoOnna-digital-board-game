@@ -21,6 +21,7 @@ import {
 } from "./socket.ts";
 import type {
   ClientSession,
+  DangerousItemId,
   GameActionPayload,
   HakoMovePreview,
   HakoTurnView,
@@ -54,6 +55,8 @@ export function App() {
   const [error, setError] = useState("");
   const [connectionNotice, setConnectionNotice] = useState("");
   const [selectedCard, setSelectedCard] = useState<number | null>(null);
+  const [selectedDangerousItemId, setSelectedDangerousItemId] =
+    useState<DangerousItemId | null>(null);
   const sessionRef = useRef<ClientSession | null>(null);
   const boundSessionRef = useRef(false);
 
@@ -139,6 +142,9 @@ export function App() {
     if (snapshot?.game?.phase !== "VISITOR_NOISE_STEP") {
       setSelectedCard(null);
     }
+    if (snapshot?.game?.phase !== "VISITOR_MAIN_ACTION") {
+      setSelectedDangerousItemId(null);
+    }
   }, [snapshot?.game?.phase, snapshot?.revision]);
 
   const actorName = useMemo(() => {
@@ -176,6 +182,9 @@ export function App() {
       setSnapshot(result.snapshot);
       if (!result.duplicate) {
         setSelectedCard(null);
+        if (action.type === "item.useDangerous") {
+          setSelectedDangerousItemId(null);
+        }
       }
     });
   }
@@ -345,6 +354,12 @@ export function App() {
     (tile) => tile.category !== "item",
   );
   const safeAttemptShadowId = snapshot.safeAttempt?.shadowId ?? null;
+  const canUseDangerous =
+    Boolean(snapshot.you.canAct) &&
+    game?.phase === "VISITOR_MAIN_ACTION" &&
+    !snapshot.board?.mainActionUsed &&
+    !snapshot.pendingPeek &&
+    !snapshot.safeAttempt;
 
   return (
     <main className="game-shell">
@@ -410,9 +425,23 @@ export function App() {
                 {snapshot.yourItems.length > 0 ? (
                   <>
                     <p className="carried-subtitle">物品</p>
-                    {snapshot.yourItems.map((tile) => (
-                      <CarriedTile tile={tile} key={tile.id} />
-                    ))}
+                    {snapshot.yourItems.map((tile) => {
+                      const dangerousItemId = isDangerousItemId(tile.id)
+                        ? tile.id
+                        : null;
+                      return (
+                        <CarriedTile
+                          tile={tile}
+                          key={tile.id}
+                          {...(canUseDangerous && dangerousItemId
+                            ? {
+                                onUse: () =>
+                                  setSelectedDangerousItemId(dangerousItemId),
+                              }
+                            : {})}
+                        />
+                      );
+                    })}
                   </>
                 ) : null}
                 {nonItemTiles.length > 0 ? (
@@ -448,6 +477,10 @@ export function App() {
               <h2>
                 {game.phase === "GAME_OVER"
                   ? "游戏结束"
+                  : game.phase === "FIRE_EXTINGUISHER_RESPONSE"
+                    ? snapshot.fireExtinguisherResponse?.canRespond
+                      ? "轮到你响应"
+                      : "等待声音响应"
                   : snapshot.you.canAct
                   ? "轮到你"
                   : `等待 ${actorName ?? "下一位玩家"}`}
@@ -467,6 +500,10 @@ export function App() {
                       ? game.winner === "hako-onna"
                         ? "所有访客都已死亡，箱女获胜。"
                         : "访客完成了逃脱条件。"
+                      : game.phase === "FIRE_EXTINGUISHER_RESPONSE"
+                        ? snapshot.fireExtinguisherResponse?.canRespond
+                          ? "你持有 Fire Extinguisher。可以取消箱女回合并重置杂音，或放弃响应。"
+                          : "有人发出了声音，正在等待 Fire Extinguisher 响应。"
                       : snapshot.you.role === "hakobito"
                         ? "Hakobito 与箱女同时行动。你可以秘密移动一次，或明确选择本轮不移动。"
                         : "箱女行动。所有 Hakobito 完成后才能结束回合。"}
@@ -533,6 +570,24 @@ export function App() {
               </div>
             ) : snapshot.board ? (
               <>
+                {game.phase === "FIRE_EXTINGUISHER_RESPONSE" ? (
+                  <FireExtinguisherResponsePanel
+                    response={snapshot.fireExtinguisherResponse}
+                    busy={busy}
+                    onUse={() =>
+                      void handleAction({
+                        type: "fireExtinguisher.use",
+                        actionId: newActionId(),
+                      })
+                    }
+                    onDecline={() =>
+                      void handleAction({
+                        type: "fireExtinguisher.decline",
+                        actionId: newActionId(),
+                      })
+                    }
+                  />
+                ) : null}
                 {snapshot.hakoOnnaState ? (
                   <HakoTurnPanel
                     state={snapshot.hakoOnnaState}
@@ -646,6 +701,50 @@ export function App() {
               />
             ) : null}
 
+            {snapshot.lastDangerousItemUse ? (
+              <section
+                className={`item-use-result outcome-${snapshot.lastDangerousItemUse.outcome}`}
+                aria-live="polite"
+              >
+                <p className="eyebrow">危险物品结果 · 仅你保留详细记录</p>
+                <strong>{snapshot.lastDangerousItemUse.itemName}</strong>
+                <p>{snapshot.lastDangerousItemUse.message}</p>
+              </section>
+            ) : null}
+
+            {snapshot.lastFireExtinguisherResult ? (
+              <section className="item-use-result fire-result" aria-live="polite">
+                <p className="eyebrow">声音响应结果</p>
+                <strong>Fire Extinguisher 已使用</strong>
+                <p>{snapshot.lastFireExtinguisherResult.message}</p>
+              </section>
+            ) : null}
+
+            {selectedDangerousItemId ? (
+              <DangerousItemUseSheet
+                itemId={selectedDangerousItemId}
+                itemName={
+                  snapshot.yourItems.find(
+                    (tile) => tile.id === selectedDangerousItemId,
+                  )?.displayName ?? "危险物品"
+                }
+                targets={snapshot.dangerousItemTargets.filter(
+                  (target) => target.itemId === selectedDangerousItemId,
+                )}
+                rooms={snapshot.board?.rooms ?? []}
+                busy={busy}
+                onClose={() => setSelectedDangerousItemId(null)}
+                onConfirm={(shadowId) => {
+                  void handleAction({
+                    type: "item.useDangerous",
+                    itemId: selectedDangerousItemId,
+                    shadowId,
+                    actionId: newActionId(),
+                  });
+                }}
+              />
+            ) : null}
+
             <div className="action-deck">
               <div className="selection-copy">
                 <span>当前行动</span>
@@ -662,6 +761,10 @@ export function App() {
                           : snapshot.board?.mainActionUsed
                             ? "主动作已完成"
                             : "选择移动或查看暗格"
+                      : game.phase === "FIRE_EXTINGUISHER_RESPONSE"
+                        ? snapshot.fireExtinguisherResponse?.canRespond
+                          ? "响应声音"
+                          : "等待声音响应"
                       : game.phase === "GAME_OVER"
                         ? "本局已结束"
                         : snapshot.you.role === "hakobito"
@@ -726,7 +829,18 @@ export function App() {
                     结束访客回合
                   </button>
                 ) : (
-                  <span className="waiting-chip">地图上选择房间或暗格</span>
+                  <button
+                    className="secondary-button compact"
+                    disabled={busy}
+                    onClick={() =>
+                      void handleAction({
+                        type: "turn.endVisitor",
+                        actionId: newActionId(),
+                      })
+                    }
+                  >
+                    结束访客回合
+                  </button>
                 )
               ) : snapshot.you.canAct && game.phase === "HAKO_TURN" ? (
                 snapshot.hakoOnnaState ? (
@@ -755,6 +869,12 @@ export function App() {
                     在上方完成移动或选择本轮不移动
                   </span>
                 )
+              ) : game.phase === "FIRE_EXTINGUISHER_RESPONSE" ? (
+                <span className="waiting-chip">
+                  {snapshot.fireExtinguisherResponse?.canRespond
+                    ? "在上方选择使用或放弃响应"
+                    : "等待合法持有者响应，不公开持有者身份"}
+                </span>
               ) : (
                 <span className="waiting-chip">
                   {game.phase === "GAME_OVER"
@@ -1449,9 +1569,175 @@ function PeekResultPanel({
   );
 }
 
-function CarriedTile({ tile }: { tile: StoryTileSnapshot }) {
+function FireExtinguisherResponsePanel({
+  response,
+  busy,
+  onUse,
+  onDecline,
+}: {
+  response: RoomSnapshot["fireExtinguisherResponse"];
+  busy: boolean;
+  onUse: () => void;
+  onDecline: () => void;
+}) {
+  const canRespond = response?.canRespond ?? false;
   return (
-    <article className="carried-tile">
+    <section className="fire-response-panel" aria-live="assertive">
+      <div>
+        <p className="eyebrow">MADE NOISE · 声音响应</p>
+        <h3>
+          {canRespond ? "你持有 Fire Extinguisher" : "等待声音响应"}
+        </h3>
+        <p>
+          {canRespond
+            ? "使用后会取消本次箱女回合、立即重置杂音，并由刚才发出声音的访客重新开始。"
+            : "桌面上有人可以响应时，游戏会等待其使用或放弃。公开状态不会显示持有者身份。"}
+        </p>
+      </div>
+      {canRespond ? (
+        <div className="fire-response-actions">
+          <button
+            className="danger-button compact"
+            type="button"
+            disabled={busy}
+            onClick={onUse}
+          >
+            {busy ? "提交中…" : "使用灭火器"}
+          </button>
+          <button
+            className="secondary-button compact"
+            type="button"
+            disabled={busy}
+            onClick={onDecline}
+          >
+            放弃响应
+          </button>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function DangerousItemUseSheet({
+  itemId,
+  itemName,
+  targets,
+  rooms,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  itemId: DangerousItemId;
+  itemName: string;
+  targets: RoomSnapshot["dangerousItemTargets"];
+  rooms: MapRoomSnapshot[];
+  busy: boolean;
+  onClose: () => void;
+  onConfirm: (shadowId: string) => void;
+}) {
+  const [selectedShadowId, setSelectedShadowId] = useState<string | null>(
+    null,
+  );
+  const selectedTarget = targets.find(
+    (target) => target.shadowId === selectedShadowId,
+  );
+  const roomLabel = (roomId: string) =>
+    rooms.find((room) => room.roomId === roomId)?.name ?? roomId;
+  const targetNumber = (shadowId: string) =>
+    shadowId.split("-shadow-")[1] ?? shadowId;
+
+  return (
+    <div
+      className="dangerous-use-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !busy) {
+          onClose();
+        }
+      }}
+    >
+      <section
+        className="dangerous-use-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="dangerous-use-title"
+      >
+        <div className="dangerous-use-head">
+          <div>
+            <p className="eyebrow">DANGEROUS ITEM · 仅你可见</p>
+            <h3 id="dangerous-use-title">对当前房间的 Shadow 使用 {itemName}</h3>
+            <p>
+              服务器会按物品 ID 与真实弱点判定。命中、错误弱点或目标不是箱女，
+              都会立即结算。
+            </p>
+          </div>
+          <button
+            className="text-button"
+            type="button"
+            disabled={busy}
+            onClick={onClose}
+          >
+            取消
+          </button>
+        </div>
+
+        {targets.length > 0 ? (
+          <div className="dangerous-target-list">
+            {targets.map((target) => (
+              <button
+                key={`${itemId}-${target.shadowId}`}
+                type="button"
+                className={
+                  selectedShadowId === target.shadowId ? "selected" : ""
+                }
+                aria-pressed={selectedShadowId === target.shadowId}
+                disabled={busy}
+                onClick={() => setSelectedShadowId(target.shadowId)}
+              >
+                <span>{roomLabel(target.roomId)}</span>
+                <strong>Shadow {targetNumber(target.shadowId)}</strong>
+                <small>面朝下，具体板块仅由服务器判定</small>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="dangerous-empty">
+            当前房间没有可作为目标的有板块 Shadow。
+          </p>
+        )}
+
+        <div className="dangerous-confirm">
+          <p>
+            {selectedTarget
+              ? `已选择 ${roomLabel(selectedTarget.roomId)} · Shadow ${targetNumber(selectedTarget.shadowId)}。`
+              : "先选择一个 Shadow，再进行最终确认。"}
+          </p>
+          <button
+            className="danger-button compact"
+            type="button"
+            disabled={busy || !selectedTarget}
+            onClick={() => {
+              if (selectedTarget) {
+                onConfirm(selectedTarget.shadowId);
+              }
+            }}
+          >
+            {busy ? "服务器结算中…" : "确认使用"}
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function CarriedTile({
+  tile,
+  onUse,
+}: {
+  tile: StoryTileSnapshot;
+  onUse?: () => void;
+}) {
+  const content = (
+    <>
       <StoryTileArt
         src={storyTileFrontAsset(tile.id)}
         alt={`你携带的 ${tile.displayName} 正面`}
@@ -1460,6 +1746,24 @@ function CarriedTile({ tile }: { tile: StoryTileSnapshot }) {
       />
       <span>{tileCategoryLabel(tile.category)}</span>
       <strong>{tile.displayName}</strong>
+      {onUse ? <em>点击使用</em> : null}
+    </>
+  );
+  if (onUse) {
+    return (
+      <button
+        className="carried-tile actionable"
+        type="button"
+        onClick={onUse}
+        aria-label={`使用危险物品 ${tile.displayName}`}
+      >
+        {content}
+      </button>
+    );
+  }
+  return (
+    <article className="carried-tile">
+      {content}
     </article>
   );
 }
@@ -1769,6 +2073,8 @@ function phaseLabel(phase: string): string {
       return "访客 · 杂音";
     case "VISITOR_MAIN_ACTION":
       return "访客 · 主动作";
+    case "FIRE_EXTINGUISHER_RESPONSE":
+      return "声音响应";
     case "HAKO_TURN":
       return "箱女回合";
     case "GAME_OVER":
@@ -1776,6 +2082,14 @@ function phaseLabel(phase: string): string {
     default:
       return phase;
   }
+}
+
+function isDangerousItemId(tileId: string): tileId is DangerousItemId {
+  return (
+    tileId === "ST-ITEM-08" ||
+    tileId === "ST-ITEM-09" ||
+    tileId === "ST-ITEM-10"
+  );
 }
 
 function tileCategoryLabel(category: string): string {

@@ -75,6 +75,20 @@ test("all supported game actions require a usable actionId", () => {
       actionId: "action-009",
     },
     {
+      type: "item.useDangerous",
+      itemId: "ST-ITEM-08",
+      shadowId: "living-room-shadow-1",
+      actionId: "action-009-1",
+    },
+    {
+      type: "fireExtinguisher.use",
+      actionId: "action-009-2",
+    },
+    {
+      type: "fireExtinguisher.decline",
+      actionId: "action-009-3",
+    },
+    {
       type: "hako.move",
       roomId: "living-room",
       shadowId: "living-room-shadow-1",
@@ -133,6 +147,30 @@ test("all supported game actions require a usable actionId", () => {
       numbers: [1, 2, 6],
       actionId: "action-012",
       safeCombination: [1, 2, 6],
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "item.useDangerous",
+      itemId: "ST-WEAKNESS-01",
+      shadowId: "living-room-shadow-1",
+      actionId: "action-009-4",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "item.useDangerous",
+      itemId: "ST-ITEM-08",
+      shadowId: "living-room-shadow-1",
+      weaknessTileId: "ST-WEAKNESS-01",
+      actionId: "action-009-5",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "fireExtinguisher.use",
+      itemId: "ST-ITEM-06",
+      actionId: "action-009-6",
     }),
   );
   assert.throws(() =>

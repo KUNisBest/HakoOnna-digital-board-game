@@ -4,6 +4,9 @@ import type {
   ActionResult,
   ClientSession,
   CreateRoomPayload,
+  DangerousItemUseResultView,
+  FireExtinguisherResponseView,
+  FireExtinguisherResultView,
   GameActionPayload,
   HakoMovePreview,
   HakoTurnView,
@@ -35,6 +38,7 @@ import {
   type BoardState,
 } from "../game/board.ts";
 import {
+  applyDangerousItemUse,
   attemptSafe,
   carriedItems,
   carriedTiles,
@@ -44,32 +48,42 @@ import {
   createHakobitoMovePreview,
   createStoryState,
   createHakoMovePreview,
+  currentFireExtinguisherResponder,
+  dangerousItemTargets,
+  declineFireExtinguisher,
   discardCarriedTiles,
   hakoTurnView,
   hakobitoTurnView,
   isAllHakobitoReady,
+  lastDangerousItemUse,
   lastPeekView,
   moveHakoOnna,
   moveHakobito,
+  openFireExtinguisherResponse,
   peekShadow,
+  planDangerousItemUse,
   pendingPeekView,
   publicShadows,
   resetPeekState,
   resetHakoMoveState,
   resolvePendingPeek,
+  recordFireExtinguisherResult,
   safeAttemptView,
   setHakoPreviewRoom,
   setHakobitoPreviewRoom,
   finishHakobitoTurn,
   shadowSlotsForRoom,
+  useFireExtinguisher,
   type StoryState,
 } from "../game/story.ts";
 import {
   RuleError,
+  cancelHakoTurnWithFireExtinguisher,
   createNoiseGame,
   eliminateVisitor,
   endHakoOnnaTurn,
   endVisitorTurn,
+  enterHakoTurnAfterFireExtinguisher,
   flipNoiseCard,
   passWithNoiseCard,
   publicNoiseView,
@@ -113,6 +127,7 @@ export interface ConnectedPlayer {
 
 type RoomCodeFactory = () => string;
 type HakoSelector = (playerIds: string[]) => string;
+const FIRE_EXTINGUISHER_TILE_ID = "ST-ITEM-06";
 
 export interface RoomManagerOptions {
   roomCodeFactory?: RoomCodeFactory;
@@ -350,6 +365,165 @@ export class RoomManager {
         "SAFE_DECISION_PENDING",
         "请先完成 Safe 组合尝试或结束本回合。",
       );
+    }
+
+    if (action.type === "item.useDangerous") {
+      if (room.game.phase !== "VISITOR_MAIN_ACTION") {
+        throw new RuleError(
+          "INVALID_PHASE",
+          "只有访客主动作阶段可以使用危险物品。",
+        );
+      }
+      if (currentVisitorId(room.game) !== playerId) {
+        throw new RuleError(
+          "NOT_CURRENT_VISITOR",
+          "只有当前访客可以使用危险物品。",
+        );
+      }
+      if (room.board.mainActionUsed) {
+        throw new RuleError(
+          "MAIN_ACTION_ALREADY_USED",
+          "本回合的主动作已经使用。",
+        );
+      }
+
+      const nextBoard = structuredClone(room.board);
+      const nextStory = structuredClone(room.story);
+      const plan = planDangerousItemUse(
+        nextBoard,
+        nextStory,
+        playerId,
+        action.itemId,
+        action.shadowId,
+      );
+      const result = applyDangerousItemUse(nextStory, plan);
+      nextBoard.mainActionUsed = true;
+      let nextGame = room.game;
+      let deathDiscarded: StoryTileSnapshot[] = [];
+
+      if (result.outcome === "hako-defeated") {
+        nextGame = visitorsWin(nextGame);
+      } else if (result.outcome === "wrong-weakness") {
+        const death = this.#turnVisitorIntoHakobitoState(
+          nextGame,
+          nextBoard,
+          nextStory,
+          playerId,
+          action.shadowId,
+        );
+        nextGame = death.game;
+        deathDiscarded = death.discarded;
+        this.#requirePlayer(room, playerId).role = "hakobito";
+        nextBoard.mainActionUsed = false;
+      }
+
+      Object.assign(room.board, nextBoard);
+      Object.assign(room.story, nextStory);
+      room.game = nextGame;
+      if (nextGame.phase !== "VISITOR_MAIN_ACTION") {
+        resetPeekState(room.story);
+        resetHakoMoveState(room.story);
+      }
+      room.revision += 1;
+      room.processedActions[action.actionId] = signature;
+      const actorName = this.#requirePlayer(room, playerId).displayName;
+      const targetNumber =
+        action.shadowId.split("-shadow-")[1] ?? action.shadowId;
+      this.#appendLog(
+        room,
+        `${actorName} 对 ${roomName(plan.targetRoomId)} 的 Shadow ${targetNumber} 使用了 ${plan.itemName}。`,
+      );
+      this.#appendLog(room, result.message);
+      if (result.outcome === "not-hako") {
+        this.#appendLog(
+          room,
+          `${plan.targetTileNames.join("、")} 与 ${plan.itemName} 已移出游戏，目标 Shadow 不补 Empty。`,
+        );
+      }
+      if (result.outcome === "wrong-weakness") {
+        if (deathDiscarded.length > 0) {
+          this.#appendLog(
+            room,
+            `${actorName} 公开并移出剩余携带物：${deathDiscarded
+              .map((tile) => tile.displayName)
+              .join("、")}。`,
+          );
+        }
+        this.#appendLog(
+          room,
+          `${actorName} 因错误使用弱点物品死亡，成为 Hakobito。`,
+        );
+      }
+      this.#touch(room);
+      return {
+        snapshot: this.#snapshotFor(room, playerId),
+        duplicate: false,
+      };
+    }
+
+    if (
+      action.type === "fireExtinguisher.use" ||
+      action.type === "fireExtinguisher.decline"
+    ) {
+      if (room.game.phase !== "FIRE_EXTINGUISHER_RESPONSE") {
+        throw new RuleError(
+          "INVALID_PHASE",
+          "当前没有等待处理的 Fire Extinguisher 声音响应。",
+        );
+      }
+      const responderId = currentFireExtinguisherResponder(room.story);
+      if (responderId !== playerId) {
+        throw new RuleError(
+          "NOT_CURRENT_FIRE_EXTINGUISHER_RESPONDER",
+          "当前不是你响应 Fire Extinguisher 的时机。",
+        );
+      }
+
+      const nextStory = structuredClone(room.story);
+      if (action.type === "fireExtinguisher.use") {
+        useFireExtinguisher(nextStory, playerId);
+        room.game = cancelHakoTurnWithFireExtinguisher(
+          room.game,
+          this.#shuffleCards
+            ? { shuffleCards: this.#shuffleCards }
+            : {},
+        );
+        const nextVisitorId = currentVisitorId(room.game);
+        recordFireExtinguisherResult(nextStory, nextVisitorId);
+        Object.assign(room.story, nextStory);
+        room.board.mainActionUsed = false;
+        resetPeekState(room.story);
+        resetHakoMoveState(room.story);
+        this.#appendLog(
+          room,
+          "Fire Extinguisher 已移出游戏：箱女回合被取消，杂音系统重置，由发出声音的访客重新开始。",
+        );
+      } else {
+        const allDeclined = declineFireExtinguisher(nextStory, playerId);
+        Object.assign(room.story, nextStory);
+        if (allDeclined) {
+          room.game = enterHakoTurnAfterFireExtinguisher(room.game);
+          room.board.mainActionUsed = false;
+          resetPeekState(room.story);
+          resetHakoMoveState(room.story);
+          this.#appendLog(
+            room,
+            "声音响应已放弃，箱女开始正常回合。",
+          );
+        } else {
+          this.#appendLog(
+            room,
+            "声音响应继续等待下一位合法持有者。",
+          );
+        }
+      }
+      room.revision += 1;
+      room.processedActions[action.actionId] = signature;
+      this.#touch(room);
+      return {
+        snapshot: this.#snapshotFor(room, playerId),
+        duplicate: false,
+      };
     }
 
     if (action.type === "visitor.move") {
@@ -672,6 +846,9 @@ export class RoomManager {
     const previousPhase = room.game.phase;
     room.game = result.state;
     if (!result.duplicate) {
+      if (room.game.phase === "FIRE_EXTINGUISHER_RESPONSE") {
+        this.#openFireExtinguisherResponse(room);
+      }
       if (
         room.game.phase === "HAKO_TURN" &&
         previousPhase !== "HAKO_TURN"
@@ -848,6 +1025,49 @@ export class RoomManager {
     );
   }
 
+  #openFireExtinguisherResponse(room: RoomRecord): void {
+    if (
+      !room.game ||
+      !room.story ||
+      room.game.phase !== "FIRE_EXTINGUISHER_RESPONSE"
+    ) {
+      return;
+    }
+    const orderedVisitors = [
+      ...room.game.visitorOrder.slice(room.game.currentVisitorIndex),
+      ...room.game.visitorOrder.slice(0, room.game.currentVisitorIndex),
+    ];
+    const responderIds = orderedVisitors.filter((candidateId) => {
+      const player = room.players.find(
+        (candidate) => candidate.id === candidateId,
+      );
+      return (
+        player?.role === "visitor" &&
+        (room.story?.carried[candidateId] ?? []).includes(
+          FIRE_EXTINGUISHER_TILE_ID,
+        )
+      );
+    });
+    const pending = openFireExtinguisherResponse(
+      room.story,
+      responderIds,
+    );
+    if (pending) {
+      this.#appendLog(
+        room,
+        "访客发出了声音，等待 Fire Extinguisher 响应。",
+      );
+      return;
+    }
+
+    room.game = enterHakoTurnAfterFireExtinguisher(room.game);
+    resetHakoMoveState(room.story);
+    this.#appendLog(
+      room,
+      "没有可用的 Fire Extinguisher，箱女开始正常回合。",
+    );
+  }
+
   #turnVisitorIntoHakobito(
     room: RoomRecord,
     playerId: string,
@@ -857,8 +1077,16 @@ export class RoomManager {
       throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
     }
     const player = this.#requirePlayer(room, playerId);
-    const discarded = discardCarriedTiles(room.story, playerId);
-    room.story.pendingSafe = null;
+    const death = this.#turnVisitorIntoHakobitoState(
+      room.game,
+      room.board,
+      room.story,
+      playerId,
+      deathShadowId,
+    );
+    room.game = death.game;
+    const discarded = death.discarded;
+    player.role = "hakobito";
     if (discarded.length > 0) {
       this.#appendLog(
         room,
@@ -867,15 +1095,6 @@ export class RoomManager {
           .join("、")}。`,
       );
     }
-    createHakobitoFromDeath(
-      room.board,
-      room.story,
-      playerId,
-      deathShadowId,
-    );
-    // 死亡角色退出访客顺序；最后一名访客死亡时核心状态转为箱女胜利。
-    room.game = eliminateVisitor(room.game, playerId);
-    player.role = "hakobito";
     delete room.board.positions[playerId];
     room.board.mainActionUsed = false;
     this.#appendLog(
@@ -885,6 +1104,31 @@ export class RoomManager {
     if (room.game.phase === "GAME_OVER") {
       this.#appendLog(room, "所有访客均已死亡，箱女获胜。");
     }
+  }
+
+  /**
+   * 在给定状态上完成同一套死亡转换。调用方可以传入副本，
+   * 从而保证危险物品失败时不会留下半结算结果。
+   */
+  #turnVisitorIntoHakobitoState(
+    game: NoiseGameState,
+    board: BoardState,
+    story: StoryState,
+    playerId: string,
+    deathShadowId: string,
+  ): {
+    game: NoiseGameState;
+    discarded: StoryTileSnapshot[];
+  } {
+    const discarded = discardCarriedTiles(story, playerId);
+    story.pendingSafe = null;
+    createHakobitoFromDeath(board, story, playerId, deathShadowId);
+    delete board.positions[playerId];
+    board.mainActionUsed = false;
+    return {
+      game: eliminateVisitor(game, playerId),
+      discarded,
+    };
   }
 
   #createUniqueRoom(): RoomRecord {
@@ -975,9 +1219,14 @@ export class RoomManager {
       room.board && room.story && room.game?.phase === "HAKO_TURN"
         ? hakobitoTurnView(room.board, room.story, viewerId)
         : null;
+    const fireResponderId =
+      room.story && room.game?.phase === "FIRE_EXTINGUISHER_RESPONSE"
+        ? currentFireExtinguisherResponder(room.story)
+        : null;
     const canAct =
       game?.phase !== "GAME_OVER" &&
       (game?.actorId === viewerId ||
+        fireResponderId === viewerId ||
         (viewerHakobitoState?.allowedActions.length ?? 0) > 0);
     let board: PublicBoardView | null = null;
     let pendingPeek: PeekResultView | null = null;
@@ -985,6 +1234,12 @@ export class RoomManager {
     let yourTiles: StoryTileSnapshot[] = [];
     let yourItems: StoryTileSnapshot[] = [];
     let safeAttempt: SafeAttemptView | null = null;
+    let dangerousTargets: RoomSnapshot["dangerousItemTargets"] = [];
+    let lastDangerousResult: DangerousItemUseResultView | null = null;
+    let fireExtinguisherResponse: FireExtinguisherResponseView | null =
+      null;
+    let lastFireExtinguisherResult: FireExtinguisherResultView | null =
+      room.story?.fireExtinguisherResult ?? null;
     let hakoState: HakoTurnView | null = null;
     let hakobitoState: HakobitoTurnView | null = null;
     // 同一份房间状态按查看者重新裁剪，隐藏内容和动作权限不共享。
@@ -1084,9 +1339,36 @@ export class RoomManager {
       yourTiles = carriedTiles(room.story, viewerId);
       yourItems = carriedItems(room.story, viewerId);
       safeAttempt = safeAttemptView(room.story, viewerId);
+      lastDangerousResult = lastDangerousItemUse(room.story, viewerId);
+      if (
+        canAct &&
+        room.game.phase === "VISITOR_MAIN_ACTION" &&
+        !pending &&
+        !pendingSafe &&
+        !room.board.mainActionUsed
+      ) {
+        dangerousTargets = dangerousItemTargets(
+          room.board,
+          room.story,
+          viewerId,
+        );
+      }
     }
     if (game && !canAct) {
       game.allowedActions = [];
+    }
+    if (room.game?.phase === "FIRE_EXTINGUISHER_RESPONSE") {
+      const canRespond = fireResponderId === viewerId;
+      fireExtinguisherResponse = {
+        status: "waiting",
+        canRespond,
+        availableActions: canRespond
+          ? [
+              "fireExtinguisher.use",
+              "fireExtinguisher.decline",
+            ]
+          : [],
+      };
     }
 
     return {
@@ -1120,6 +1402,10 @@ export class RoomManager {
       yourTiles,
       yourItems,
       safeAttempt,
+      dangerousItemTargets: dangerousTargets,
+      lastDangerousItemUse: lastDangerousResult,
+      fireExtinguisherResponse,
+      lastFireExtinguisherResult,
       hakoOnnaState: hakoState,
       hakobitoState,
       log: [...room.eventLog],
@@ -1148,6 +1434,8 @@ export class RoomManager {
           break;
         case "noise.made":
           this.#appendLog(room, "公开总和达到 11：访客发出了声音。");
+          break;
+        case "fire-extinguisher.response-waiting":
           break;
         case "noise.time-overdue-pending":
           this.#appendLog(
@@ -1221,6 +1509,11 @@ function actionSignature(
       return `${action.type}:${playerId}:${action.shadowId}`;
     case "safe.attempt":
       return `${action.type}:${playerId}:${action.shadowId}:${action.numbers.join(",")}`;
+    case "item.useDangerous":
+      return `${action.type}:${playerId}:${action.itemId}:${action.shadowId}`;
+    case "fireExtinguisher.use":
+    case "fireExtinguisher.decline":
+      return `${action.type}:${playerId}`;
     case "hako.move":
       return `${action.type}:${playerId}:${action.roomId}:${action.shadowId}:${[...action.flipFaceDown].sort().join(",")}`;
     case "hakobito.move":

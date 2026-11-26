@@ -53,6 +53,11 @@ const storyTileIdSchema = z
   .min(1)
   .max(100)
   .regex(/^ST-[A-Z0-9-]+$/, "目标故事板块无效。");
+const dangerousItemIdSchema = z.enum([
+  "ST-ITEM-08",
+  "ST-ITEM-09",
+  "ST-ITEM-10",
+]);
 
 export const hakoMovePreviewPayloadSchema = z
   .object({
@@ -109,6 +114,26 @@ export const gameActionPayloadSchema = z.discriminatedUnion("type", [
         combinationNumberSchema,
         combinationNumberSchema,
       ]),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("item.useDangerous"),
+      itemId: dangerousItemIdSchema,
+      shadowId: shadowIdSchema,
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("fireExtinguisher.use"),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("fireExtinguisher.decline"),
       actionId: actionIdSchema,
     })
     .strict(),

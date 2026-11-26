@@ -6,6 +6,7 @@ import {
   canPassNoise,
   createNoiseGame,
   eliminateVisitor,
+  enterHakoTurnAfterFireExtinguisher,
   endHakoOnnaTurn,
   endVisitorTurn,
   flipNoiseCard,
@@ -73,7 +74,7 @@ test("a successful flip grants one main action and ends with the next visitor", 
   assert.equal(publicNoiseView(ended.state).noise.canPass, false);
 });
 
-test("reaching 11 starts the Hako Onna turn and duplicate actions are idempotent", () => {
+test("reaching 11 opens the Fire Extinguisher response and duplicate actions are idempotent", () => {
   let state = orderedGame([0, 1, 2, 4, 5, 3]);
   const sequence = [
     ["v1", 0, "a1"],
@@ -89,7 +90,7 @@ test("reaching 11 starts the Hako Onna turn and duplicate actions are idempotent
 
   assert.equal(state.revealedTotal, 7);
   const triggered = flip(state, "v2", 4, "trigger");
-  assert.equal(triggered.state.phase, "HAKO_TURN");
+  assert.equal(triggered.state.phase, "FIRE_EXTINGUISHER_RESPONSE");
   assert.equal(triggered.state.pendingTrigger, "made-noise");
   assert.equal(triggered.state.revealedTotal, 12);
 
@@ -99,7 +100,7 @@ test("reaching 11 starts the Hako Onna turn and duplicate actions are idempotent
   assert.deepEqual(duplicate.events, triggered.events);
 });
 
-test("after Made Noise the Hako turn resets cards for the same visitor", () => {
+test("after Made Noise and no response the Hako turn resets cards for the same visitor", () => {
   let state = orderedGame([0, 1, 2, 4, 5, 3]);
   for (const [playerId, position, actionId] of [
     ["v1", 0, "a1"],
@@ -110,7 +111,9 @@ test("after Made Noise the Hako turn resets cards for the same visitor", () => {
     const result = flip(state, playerId, position, actionId);
     state = endVisitor(result.state, playerId, `${actionId}-end`).state;
   }
-  state = flip(state, "v2", 4, "trigger").state;
+  state = enterHakoTurnAfterFireExtinguisher(
+    flip(state, "v2", 4, "trigger").state,
+  );
 
   const ended = endHakoOnnaTurn(
     state,

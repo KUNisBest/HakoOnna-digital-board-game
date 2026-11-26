@@ -1730,6 +1730,664 @@ test("two Hakobito control only their own tile and maintain separate locations",
   });
 });
 
+test("all three dangerous items use the server weakness mapping to defeat Hako Onna", () => {
+  const mappings = [
+    ["ST-ITEM-08", "ST-WEAKNESS-01"],
+    ["ST-ITEM-09", "ST-WEAKNESS-02"],
+    ["ST-ITEM-10", "ST-WEAKNESS-03"],
+  ] as const;
+
+  for (const [itemId, weaknessId] of mappings) {
+    const setup = createManagerWithStoryState();
+    const players = createThreePlayerRoom(setup.rooms);
+    setup.rooms.startGame("TEST24", players.host.session.playerId);
+    const hallShadow = setup
+      .getBoard()
+      .shadowSlots.find((slot) => slot.roomId === "1f-hall");
+    assert.ok(hallShadow);
+    setup.getStory().slots[hallShadow.shadowId] = ["ST-HAKO-01"];
+    setup.getStory().weaknessTileId = weaknessId;
+    setup.getStory().carried[players.host.session.playerId] = [itemId];
+    setup.rooms.performAction("TEST24", players.host.session.playerId, {
+      type: "noise.flip",
+      cardPosition: 0,
+      actionId: `danger-correct-noise-${itemId}`,
+    });
+
+    const action: GameActionPayload = {
+      type: "item.useDangerous",
+      itemId,
+      shadowId: hallShadow.shadowId,
+      actionId: `danger-correct-use-${itemId}`,
+    };
+    const won = setup.rooms.performAction(
+      "TEST24",
+      players.host.session.playerId,
+      action,
+    );
+    assert.equal(won.snapshot.game?.phase, "GAME_OVER");
+    assert.equal(won.snapshot.game?.winner, "visitors");
+    assert.equal(won.snapshot.lastDangerousItemUse?.outcome, "hako-defeated");
+    assert.equal(won.snapshot.yourItems.some((tile) => tile.id === itemId), false);
+    const duplicate = setup.rooms.performAction(
+      "TEST24",
+      players.host.session.playerId,
+      action,
+    );
+    assert.equal(duplicate.duplicate, true);
+    assert.equal(duplicate.snapshot.game?.winner, "visitors");
+
+    const otherView = setup.rooms.getSnapshot(
+      "TEST24",
+      players.second.session.playerId,
+    );
+    const serializedOther = JSON.stringify(otherView);
+    assert.equal(serializedOther.includes(weaknessId), false);
+    assert.equal(serializedOther.includes(itemId), false);
+    assert.equal(otherView.lastDangerousItemUse, null);
+    assert.throws(
+      () =>
+        setup.rooms.performAction("TEST24", players.third.session.playerId, {
+          type: "turn.endHakoOnna",
+          actionId: `danger-after-win-${itemId}`,
+        }),
+      (error: unknown) =>
+        error instanceof RuleError && error.code === "GAME_OVER",
+    );
+  }
+});
+
+test("a wrong weakness kills and converts the current visitor without repeating", () => {
+  const setup = createManagerWithStoryState();
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  const hallShadow = setup
+    .getBoard()
+    .shadowSlots.find((slot) => slot.roomId === "1f-hall");
+  assert.ok(hallShadow);
+  setup.getStory().slots[hallShadow.shadowId] = ["ST-HAKO-01"];
+  setup.getStory().weaknessTileId = "ST-WEAKNESS-01";
+  setup.getStory().carried[players.host.session.playerId] = [
+    "ST-ITEM-09",
+    "ST-ITEM-05",
+  ];
+  setup.rooms.performAction("TEST24", players.host.session.playerId, {
+    type: "noise.flip",
+    cardPosition: 0,
+    actionId: "danger-wrong-noise-001",
+  });
+  const action: GameActionPayload = {
+    type: "item.useDangerous",
+    itemId: "ST-ITEM-09",
+    shadowId: hallShadow.shadowId,
+    actionId: "danger-wrong-use-001",
+  };
+  const died = setup.rooms.performAction(
+    "TEST24",
+    players.host.session.playerId,
+    action,
+  );
+
+  assert.equal(died.snapshot.game?.phase, "VISITOR_NOISE_STEP");
+  assert.equal(died.snapshot.you.role, "hakobito");
+  assert.deepEqual(died.snapshot.yourItems, []);
+  assert.equal(died.snapshot.lastDangerousItemUse?.outcome, "wrong-weakness");
+  assert.equal(
+    setup.getStory().hakobitoByPlayer[players.host.session.playerId]?.shadowId,
+    hallShadow.shadowId,
+  );
+  assert.deepEqual(setup.getStory().slots[hallShadow.shadowId], [
+    "ST-HAKO-01",
+    "ST-HAKOBITO-01",
+  ]);
+  assert.equal(
+    setup.getStory().slots[hallShadow.shadowId]?.includes("ST-ITEM-09"),
+    false,
+  );
+  assert.equal(
+    setup
+      .getStory()
+      .carried[players.host.session.playerId]
+      ?.includes("ST-ITEM-09") ?? false,
+    false,
+  );
+  assert.equal(
+    setup
+      .getStory()
+      .carried[players.host.session.playerId]
+      ?.includes("ST-ITEM-05") ?? false,
+    false,
+  );
+  const duplicate = setup.rooms.performAction(
+    "TEST24",
+    players.host.session.playerId,
+    action,
+  );
+  assert.equal(duplicate.duplicate, true);
+  assert.equal(
+    Object.values(setup.getStory().slots)
+      .flat()
+      .filter((tileId) => tileId === "ST-HAKOBITO-01").length,
+    1,
+  );
+  assert.equal(
+    setup.rooms
+      .getSnapshot("TEST24", players.second.session.playerId)
+      .log.some((entry) => entry.includes("Doll Mary")),
+    true,
+  );
+});
+
+test("the last visitor dying from a wrong weakness gives Hako Onna the win", () => {
+  const setup = createManagerWithStoryState();
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  const hallShadow = setup
+    .getBoard()
+    .shadowSlots.find((slot) => slot.roomId === "1f-hall");
+  assert.ok(hallShadow);
+  setup.getStory().slots[hallShadow.shadowId] = ["ST-HAKO-01"];
+  setup.getStory().weaknessTileId = "ST-WEAKNESS-02";
+  setup.getStory().carried[players.host.session.playerId] = ["ST-ITEM-08"];
+
+  setup.rooms.performAction("TEST24", players.host.session.playerId, {
+    type: "noise.flip",
+    cardPosition: 0,
+    actionId: "final-danger-host-noise",
+  });
+  setup.rooms.performAction("TEST24", players.host.session.playerId, {
+    type: "item.useDangerous",
+    itemId: "ST-ITEM-08",
+    shadowId: hallShadow.shadowId,
+    actionId: "final-danger-host-use",
+  });
+
+  // 后续分支单独验证失败死亡；这里先移除第一张 Hakobito，避免把测试目标变成 pending 叠放。
+  setup.getStory().slots[hallShadow.shadowId] = ["ST-HAKO-01"];
+  delete setup.getStory().hakobitoByPlayer[players.host.session.playerId];
+  setup.getStory().carried[players.second.session.playerId] = ["ST-ITEM-10"];
+  setup.rooms.performAction("TEST24", players.second.session.playerId, {
+    type: "noise.flip",
+    cardPosition: 1,
+    actionId: "final-danger-second-noise",
+  });
+  const ended = setup.rooms.performAction(
+    "TEST24",
+    players.second.session.playerId,
+    {
+      type: "item.useDangerous",
+      itemId: "ST-ITEM-10",
+      shadowId: hallShadow.shadowId,
+      actionId: "final-danger-second-use",
+    },
+  );
+
+  assert.equal(ended.snapshot.game?.phase, "GAME_OVER");
+  assert.equal(ended.snapshot.game?.winner, "hako-onna");
+  assert.deepEqual(ended.snapshot.game?.visitorOrder, []);
+});
+
+test("a dangerous item removes a non-Hako tile without an Empty replacement", () => {
+  const setup = createManagerWithStoryState();
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  const hallShadow = setup
+    .getBoard()
+    .shadowSlots.find((slot) => slot.roomId === "1f-hall");
+  assert.ok(hallShadow);
+  setup.getStory().slots[hallShadow.shadowId] = ["ST-DIARY-06"];
+  setup.getStory().faceUp[hallShadow.shadowId] = true;
+  setup.getStory().carried[players.host.session.playerId] = ["ST-ITEM-08"];
+  const emptyBefore = [...setup.getStory().emptyTileIds];
+  setup.rooms.performAction("TEST24", players.host.session.playerId, {
+    type: "noise.flip",
+    cardPosition: 0,
+    actionId: "danger-non-hako-noise",
+  });
+  const used = setup.rooms.performAction(
+    "TEST24",
+    players.host.session.playerId,
+    {
+      type: "item.useDangerous",
+      itemId: "ST-ITEM-08",
+      shadowId: hallShadow.shadowId,
+      actionId: "danger-non-hako-use",
+    },
+  );
+
+  assert.deepEqual(setup.getStory().slots[hallShadow.shadowId], []);
+  assert.deepEqual(setup.getStory().emptyTileIds, emptyBefore);
+  assert.equal(used.snapshot.board?.mainActionUsed, true);
+  assert.deepEqual(used.snapshot.game?.allowedActions, ["turn.endVisitor"]);
+  assert.deepEqual(used.snapshot.dangerousItemTargets, []);
+  assert.equal(used.snapshot.lastDangerousItemUse?.outcome, "not-hako");
+  assert.equal(used.snapshot.yourItems.length, 0);
+});
+
+test("dangerous-use validation is atomic for ownership, target room, and stacks", () => {
+  const setup = createManagerWithStoryState();
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  const hallShadow = setup
+    .getBoard()
+    .shadowSlots.find((slot) => slot.roomId === "1f-hall");
+  const studyShadow = setup
+    .getBoard()
+    .shadowSlots.find((slot) => slot.roomId === "study");
+  assert.ok(hallShadow);
+  assert.ok(studyShadow);
+  setup.getStory().slots[hallShadow.shadowId] = [
+    "ST-HAKO-01",
+    "ST-HAKOBITO-02",
+  ];
+  setup.getStory().carried[players.second.session.playerId] = ["ST-ITEM-08"];
+  setup.rooms.performAction("TEST24", players.host.session.playerId, {
+    type: "noise.flip",
+    cardPosition: 0,
+    actionId: "danger-invalid-noise",
+  });
+  const before = JSON.stringify({
+    slots: setup.getStory().slots,
+    carried: setup.getStory().carried,
+    emptyTileIds: setup.getStory().emptyTileIds,
+  });
+
+  assert.throws(
+    () =>
+      setup.rooms.performAction(
+        "TEST24",
+        players.host.session.playerId,
+        {
+          type: "item.useDangerous",
+          itemId: "ST-ITEM-08",
+          shadowId: hallShadow.shadowId,
+          actionId: "danger-other-owner",
+        },
+      ),
+    (error: unknown) =>
+      error instanceof RuleError && error.code === "ITEM_NOT_CARRIED",
+  );
+  setup.getStory().carried[players.host.session.playerId] = ["ST-ITEM-08"];
+  const afterOwnership = JSON.stringify({
+    slots: setup.getStory().slots,
+    carried: setup.getStory().carried,
+    emptyTileIds: setup.getStory().emptyTileIds,
+  });
+  assert.throws(
+    () =>
+      setup.rooms.performAction(
+        "TEST24",
+        players.host.session.playerId,
+        {
+          type: "item.useDangerous",
+          itemId: "ST-ITEM-08",
+          shadowId: studyShadow.shadowId,
+          actionId: "danger-wrong-room",
+        },
+      ),
+    (error: unknown) =>
+      error instanceof RuleError &&
+      error.code === "DANGEROUS_TARGET_NOT_IN_ROOM",
+  );
+  assert.equal(
+    JSON.stringify({
+      slots: setup.getStory().slots,
+      carried: setup.getStory().carried,
+      emptyTileIds: setup.getStory().emptyTileIds,
+    }),
+    afterOwnership,
+  );
+  assert.throws(
+    () =>
+      setup.rooms.performAction(
+        "TEST24",
+        players.host.session.playerId,
+        {
+          type: "item.useDangerous",
+          itemId: "ST-ITEM-08",
+          shadowId: hallShadow.shadowId,
+          actionId: "danger-stack-pending",
+        },
+      ),
+    (error: unknown) =>
+      error instanceof RuleError && error.code === "DANGEROUS_STACK_PENDING",
+  );
+  assert.deepEqual(setup.getStory().slots[hallShadow.shadowId], [
+    "ST-HAKO-01",
+    "ST-HAKOBITO-02",
+  ]);
+  assert.deepEqual(
+    setup.getStory().carried[players.host.session.playerId],
+    ["ST-ITEM-08"],
+  );
+  assert.equal(before.includes("danger-stack-pending"), false);
+});
+
+test("removing the Safe with a dangerous item refreshes safeShadowId and keeps Key Ring state", () => {
+  const setup = createManagerWithStoryState((board) => {
+    for (const playerId of Object.keys(board.positions)) {
+      board.positions[playerId] = "study";
+    }
+  });
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  const safeShadowId = setup.getStory().safeShadowId;
+  assert.ok(safeShadowId);
+  setup.getStory().safeOpened = true;
+  setup.getStory().carried[players.host.session.playerId] = [
+    "ST-ITEM-04",
+    "ST-ITEM-10",
+  ];
+  setup.rooms.performAction("TEST24", players.host.session.playerId, {
+    type: "noise.flip",
+    cardPosition: 0,
+    actionId: "danger-safe-noise",
+  });
+  setup.rooms.performAction("TEST24", players.host.session.playerId, {
+    type: "item.useDangerous",
+    itemId: "ST-ITEM-10",
+    shadowId: safeShadowId,
+    actionId: "danger-safe-use",
+  });
+
+  assert.equal(setup.getStory().safeShadowId, null);
+  assert.equal(setup.getStory().safeOpened, true);
+  assert.deepEqual(setup.getStory().carried[players.host.session.playerId], [
+    "ST-ITEM-04",
+  ]);
+  assert.equal(
+    setup.getStory().slots[safeShadowId]?.includes("ST-ITEM-03"),
+    false,
+  );
+  assert.equal(
+    setup.getStory().slots[safeShadowId]?.some((tileId) =>
+      tileId.startsWith("ST-EMPTY-"),
+    ),
+    false,
+  );
+});
+
+test("Made Noise without Fire Extinguisher proceeds directly to the Hako turn", () => {
+  const { rooms, host, second, third } = createThreePlayerRoom();
+  rooms.startGame("TEST24", host.session.playerId);
+  const snapshot = enterHakoTurn(rooms, host, second);
+
+  assert.equal(snapshot.game?.phase, "HAKO_TURN");
+  assert.equal(snapshot.game?.pendingTrigger, "made-noise");
+  assert.equal(snapshot.fireExtinguisherResponse, null);
+  assert.ok(
+    rooms.getSnapshot("TEST24", third.session.playerId).hakoOnnaState,
+  );
+});
+
+test("the Fire Extinguisher holder gets a private response while others only see waiting", () => {
+  const setup = createManagerWithStoryState();
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  setup.getStory().carried[players.host.session.playerId] = ["ST-ITEM-06"];
+  const snapshot = enterHakoTurn(
+    setup.rooms,
+    players.host,
+    players.second,
+  );
+  const holderView = setup.rooms.getSnapshot(
+    "TEST24",
+    players.host.session.playerId,
+  );
+  const otherView = setup.rooms.getSnapshot(
+    "TEST24",
+    players.second.session.playerId,
+  );
+  const hakoView = setup.rooms.getSnapshot(
+    "TEST24",
+    players.third.session.playerId,
+  );
+
+  assert.equal(snapshot.game?.phase, "FIRE_EXTINGUISHER_RESPONSE");
+  assert.equal(holderView.you.canAct, true);
+  assert.deepEqual(holderView.fireExtinguisherResponse?.availableActions, [
+    "fireExtinguisher.use",
+    "fireExtinguisher.decline",
+  ]);
+  assert.equal(holderView.fireExtinguisherResponse?.canRespond, true);
+  assert.deepEqual(holderView.game?.allowedActions, []);
+  assert.equal(otherView.you.canAct, false);
+  assert.equal(otherView.fireExtinguisherResponse?.canRespond, false);
+  assert.deepEqual(otherView.fireExtinguisherResponse?.availableActions, []);
+  assert.equal(otherView.game?.actorId, null);
+  assert.deepEqual(otherView.game?.allowedActions, []);
+  assert.equal(hakoView.fireExtinguisherResponse?.canRespond, false);
+  assert.equal(hakoView.hakoOnnaState, null);
+  assert.equal(
+    JSON.stringify(otherView).includes("ST-ITEM-06"),
+    false,
+  );
+  assert.equal(
+    JSON.stringify(hakoView).includes("hakoShadowId"),
+    false,
+  );
+  assert.equal(
+    JSON.stringify(hakoView).includes("hakoRoomId"),
+    false,
+  );
+  assert.throws(
+    () =>
+      setup.rooms.performAction(
+        "TEST24",
+        players.second.session.playerId,
+        {
+          type: "fireExtinguisher.use",
+          actionId: "fire-wrong-holder",
+        },
+      ),
+    (error: unknown) =>
+      error instanceof RuleError &&
+      error.code === "NOT_CURRENT_FIRE_EXTINGUISHER_RESPONDER",
+  );
+  assert.throws(
+    () =>
+      setup.rooms.performAction(
+        "TEST24",
+        players.third.session.playerId,
+        {
+          type: "fireExtinguisher.use",
+          actionId: "fire-hako-forged-use",
+        },
+      ),
+    (error: unknown) =>
+      error instanceof RuleError &&
+      error.code === "NOT_CURRENT_FIRE_EXTINGUISHER_RESPONDER",
+  );
+});
+
+test("Fire Extinguisher cancels the Hako turn, resets noise, and resumes the same visitor", () => {
+  const setup = createManagerWithStoryState();
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  setup.getStory().carried[players.host.session.playerId] = [
+    "ST-ITEM-06",
+    "ST-ITEM-05",
+  ];
+  enterHakoTurn(setup.rooms, players.host, players.second);
+  const action: GameActionPayload = {
+    type: "fireExtinguisher.use",
+    actionId: "fire-use-once",
+  };
+  const used = setup.rooms.performAction(
+    "TEST24",
+    players.host.session.playerId,
+    action,
+  );
+
+  assert.equal(used.snapshot.game?.phase, "VISITOR_NOISE_STEP");
+  assert.equal(used.snapshot.game?.actorId, players.host.session.playerId);
+  assert.equal(used.snapshot.game?.pendingTrigger, "none");
+  assert.equal(used.snapshot.game?.noise.revealedTotal, 0);
+  assert.equal(used.snapshot.game?.noise.round, 2);
+  assert.equal(used.snapshot.fireExtinguisherResponse, null);
+  assert.equal(
+    used.snapshot.lastFireExtinguisherResult?.outcome,
+    "cancelled-hako-turn",
+  );
+  assert.equal(
+    used.snapshot.lastFireExtinguisherResult?.nextVisitorId,
+    players.host.session.playerId,
+  );
+  assert.deepEqual(
+    setup.getStory().carried[players.host.session.playerId],
+    ["ST-ITEM-05"],
+  );
+  const duplicate = setup.rooms.performAction(
+    "TEST24",
+    players.host.session.playerId,
+    action,
+  );
+  assert.equal(duplicate.duplicate, true);
+  assert.deepEqual(
+    setup.getStory().carried[players.host.session.playerId],
+    ["ST-ITEM-05"],
+  );
+  assert.equal(
+    setup.rooms
+      .getSnapshot("TEST24", players.second.session.playerId)
+      .lastFireExtinguisherResult?.outcome,
+    "cancelled-hako-turn",
+  );
+  assert.equal(
+    setup.rooms
+      .getSnapshot("TEST24", players.second.session.playerId)
+      .log.some((entry) => entry.includes("房主") && entry.includes("Fire")),
+    false,
+  );
+});
+
+test("declining Fire Extinguisher starts the Hako turn and preserves the item", () => {
+  const setup = createManagerWithStoryState();
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  setup.getStory().carried[players.host.session.playerId] = ["ST-ITEM-06"];
+  enterHakoTurn(setup.rooms, players.host, players.second);
+  const declined = setup.rooms.performAction(
+    "TEST24",
+    players.host.session.playerId,
+    {
+      type: "fireExtinguisher.decline",
+      actionId: "fire-decline-001",
+    },
+  );
+
+  assert.equal(declined.snapshot.game?.phase, "HAKO_TURN");
+  assert.equal(declined.snapshot.fireExtinguisherResponse, null);
+  assert.deepEqual(
+    setup.getStory().carried[players.host.session.playerId],
+    ["ST-ITEM-06"],
+  );
+  assert.ok(
+    setup.rooms.getSnapshot("TEST24", players.third.session.playerId)
+      .hakoOnnaState,
+  );
+});
+
+test("the Fire Extinguisher response survives reconnect and supports deterministic multiple holders", () => {
+  const setup = createManagerWithStoryState();
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  setup.getStory().carried[players.host.session.playerId] = ["ST-ITEM-06"];
+  setup.getStory().carried[players.second.session.playerId] = ["ST-ITEM-06"];
+  enterHakoTurn(setup.rooms, players.host, players.second);
+
+  setup.rooms.markDisconnected("socket-1");
+  const resumedHost = setup.rooms.reconnect(
+    {
+      roomCode: "TEST24",
+      playerId: players.host.session.playerId,
+      reconnectToken: players.host.session.reconnectToken,
+    },
+    "socket-1-fire-resume",
+  );
+  assert.equal(
+    resumedHost.snapshot.fireExtinguisherResponse?.canRespond,
+    true,
+  );
+  const firstDeclined = setup.rooms.performAction(
+    "TEST24",
+    players.host.session.playerId,
+    {
+      type: "fireExtinguisher.decline",
+      actionId: "fire-multi-decline-first",
+    },
+  );
+  assert.equal(
+    firstDeclined.snapshot.game?.phase,
+    "FIRE_EXTINGUISHER_RESPONSE",
+  );
+  assert.equal(
+    setup.rooms.getSnapshot("TEST24", players.second.session.playerId)
+      .fireExtinguisherResponse?.canRespond,
+    true,
+  );
+
+  setup.rooms.markDisconnected("socket-2");
+  const resumedSecond = setup.rooms.reconnect(
+    {
+      roomCode: "TEST24",
+      playerId: players.second.session.playerId,
+      reconnectToken: players.second.session.reconnectToken,
+    },
+    "socket-2-fire-resume",
+  );
+  assert.equal(
+    resumedSecond.snapshot.fireExtinguisherResponse?.canRespond,
+    true,
+  );
+  const used = setup.rooms.performAction(
+    "TEST24",
+    players.second.session.playerId,
+    {
+      type: "fireExtinguisher.use",
+      actionId: "fire-multi-use-second",
+    },
+  );
+  assert.equal(used.snapshot.game?.phase, "VISITOR_NOISE_STEP");
+  assert.equal(
+    used.snapshot.lastFireExtinguisherResult?.nextVisitorId,
+    players.host.session.playerId,
+  );
+});
+
+test("Time Overdue never opens the Fire Extinguisher response", () => {
+  const setup = createManagerWithStoryState();
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  setup.getStory().carried[players.host.session.playerId] = ["ST-ITEM-06"];
+  const passes = [
+    [players.host.session.playerId, 0],
+    [players.second.session.playerId, 1],
+    [players.host.session.playerId, 2],
+    [players.second.session.playerId, 3],
+  ] as const;
+  for (const [playerId, cardPosition] of passes) {
+    setup.rooms.performAction("TEST24", playerId, {
+      type: "noise.pass",
+      cardPosition,
+      actionId: `fire-time-overdue-pass-${cardPosition}`,
+    });
+  }
+  const fifth = setup.rooms.performAction(
+    "TEST24",
+    players.host.session.playerId,
+    {
+      type: "noise.pass",
+      cardPosition: 4,
+      actionId: "fire-time-overdue-fifth",
+    },
+  );
+
+  assert.equal(fifth.snapshot.game?.phase, "HAKO_TURN");
+  assert.equal(fifth.snapshot.fireExtinguisherResponse, null);
+  assert.equal(fifth.snapshot.lastFireExtinguisherResult, null);
+});
+
 test("reconnect restores the same seat and replaces the old socket", () => {
   const { rooms, host, second } = createThreePlayerRoom();
   const reconnected = rooms.reconnect(

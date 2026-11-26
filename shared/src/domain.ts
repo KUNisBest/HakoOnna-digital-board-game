@@ -9,10 +9,15 @@ export type PlayerRole =
 export type GamePhase =
   | "VISITOR_NOISE_STEP"
   | "VISITOR_MAIN_ACTION"
+  | "FIRE_EXTINGUISHER_RESPONSE"
   | "HAKO_TURN"
   | "GAME_OVER";
 export type PendingTrigger = "none" | "made-noise" | "time-overdue";
 export type NoiseCardStatus = "face-down" | "revealed" | "taken";
+export type DangerousItemId =
+  | "ST-ITEM-08"
+  | "ST-ITEM-09"
+  | "ST-ITEM-10";
 
 export interface ClientSession {
   roomCode: string;
@@ -95,6 +100,37 @@ export interface SafeAttemptView {
   shadowId: string;
 }
 
+export interface DangerousItemTargetView {
+  itemId: DangerousItemId;
+  shadowId: string;
+  roomId: string;
+}
+
+export interface DangerousItemUseResultView {
+  itemId: DangerousItemId;
+  itemName: string;
+  targetShadowId: string;
+  targetRoomId: string;
+  outcome: "hako-defeated" | "wrong-weakness" | "not-hako";
+  message: string;
+}
+
+export interface FireExtinguisherResponseView {
+  status: "waiting";
+  canRespond: boolean;
+  availableActions: Array<
+    "fireExtinguisher.use" | "fireExtinguisher.decline"
+  >;
+}
+
+export interface FireExtinguisherResultView {
+  outcome: "cancelled-hako-turn";
+  itemName: "Fire Extinguisher";
+  noiseReset: true;
+  nextVisitorId: string;
+  message: string;
+}
+
 export interface HakoMovePreviewShadow {
   shadowId: string;
   roomId: string;
@@ -162,6 +198,14 @@ export interface RoomSnapshot {
   yourItems: StoryTileSnapshot[];
   /** 仅当前访客查看 Safe 后短暂出现；不含真实密码。 */
   safeAttempt: SafeAttemptView | null;
+  /** 当前访客私有危险物品的当前房间 Shadow 目标。 */
+  dangerousItemTargets: DangerousItemTargetView[];
+  /** 只向使用危险物品者本人保留的最近结果。 */
+  lastDangerousItemUse: DangerousItemUseResultView | null;
+  /** 公共等待窗；canRespond 与可用动作只对当前响应者本人有效。 */
+  fireExtinguisherResponse: FireExtinguisherResponseView | null;
+  /** 不含响应者身份，重连后仍可显示取消与重置结果。 */
+  lastFireExtinguisherResult: FireExtinguisherResultView | null;
   /** 仅在箱女本人的 HAKO_TURN 中带有秘密位置和预览。 */
   hakoOnnaState: HakoTurnView | null;
   /** 仅发送给对应死亡玩家本人。 */

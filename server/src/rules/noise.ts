@@ -155,10 +155,10 @@ export function flipNoiseCard(
   // “发出声音”和 Time Overdue 是两个独立条件，前者必须达到 11。
   if (state.revealedTotal >= 11) {
     state.pendingTrigger = "made-noise";
-    state.phase = "HAKO_TURN";
+    state.phase = "FIRE_EXTINGUISHER_RESPONSE";
     events.push(
       { type: "noise.made" },
-      { type: "turn.started", actorId: state.hakoOnnaId, phase: state.phase },
+      { type: "fire-extinguisher.response-waiting" },
     );
   } else if (countFaceDown(state.noiseCards) === 1) {
     // 只剩一张面朝下的卡时，访客仍先完成主要行动，之后才进入箱女回合。
@@ -326,6 +326,8 @@ export function publicNoiseView(state: NoiseGameState): PublicNoiseView {
     }
   } else if (state.phase === "VISITOR_MAIN_ACTION") {
     allowedActions.push("turn.endVisitor");
+  } else if (state.phase === "FIRE_EXTINGUISHER_RESPONSE") {
+    // 响应动作只通过个人快照发送，公共动作列表不区分是否持有物品。
   } else if (state.phase === "HAKO_TURN") {
     allowedActions.push("turn.endHakoOnna");
   }
@@ -336,6 +338,8 @@ export function publicNoiseView(state: NoiseGameState): PublicNoiseView {
     actorId:
       state.phase === "GAME_OVER"
         ? null
+        : state.phase === "FIRE_EXTINGUISHER_RESPONSE"
+          ? null
         : state.phase === "HAKO_TURN"
           ? state.hakoOnnaId
           : activeVisitorId,
@@ -359,6 +363,53 @@ export function publicNoiseView(state: NoiseGameState): PublicNoiseView {
     },
     allowedActions,
   };
+}
+
+/** 无合法响应者或全部放弃后，从声音响应阶段进入正常箱女回合。 */
+export function enterHakoTurnAfterFireExtinguisher(
+  current: NoiseGameState,
+): NoiseGameState {
+  if (
+    current.phase !== "FIRE_EXTINGUISHER_RESPONSE" ||
+    current.pendingTrigger !== "made-noise"
+  ) {
+    throw new RuleError(
+      "INVALID_PHASE",
+      "只有 Made Noise 响应阶段可以进入箱女回合。",
+    );
+  }
+  const state = copyState(current);
+  state.phase = "HAKO_TURN";
+  return state;
+}
+
+/**
+ * 灭火器取消箱女回合后立即重置杂音。
+ * Made Noise 的触发者仍保留在 currentVisitorIndex，因此由同一访客重新开始。
+ */
+export function cancelHakoTurnWithFireExtinguisher(
+  current: NoiseGameState,
+  options: EndHakoTurnOptions = {},
+): NoiseGameState {
+  if (
+    current.phase !== "FIRE_EXTINGUISHER_RESPONSE" ||
+    current.pendingTrigger !== "made-noise"
+  ) {
+    throw new RuleError(
+      "INVALID_PHASE",
+      "只有 Made Noise 响应阶段可以使用 Fire Extinguisher。",
+    );
+  }
+  const state = copyState(current);
+  const shuffled = shuffleAndValidate(
+    options.shuffleCards ?? shuffleNoiseValues,
+  );
+  state.noiseCards = createNoiseCards(shuffled);
+  state.revealedTotal = 0;
+  state.pendingTrigger = "none";
+  state.round += 1;
+  state.phase = "VISITOR_NOISE_STEP";
+  return state;
 }
 
 export function eliminateVisitor(

@@ -1,4 +1,8 @@
 import type {
+  DangerousItemId,
+  DangerousItemTargetView,
+  DangerousItemUseResultView,
+  FireExtinguisherResultView,
   HakoMovePreview,
   HakoTurnView,
   HakobitoMovePreview,
@@ -40,6 +44,11 @@ interface PendingSafe {
   shadowId: string;
 }
 
+export interface PendingFireExtinguisherResponse {
+  responderIds: string[];
+  declinedPlayerIds: string[];
+}
+
 export interface LocationTileEntry {
   tileId: string;
   faceUp: boolean;
@@ -77,6 +86,9 @@ export interface StoryState {
   hakoMoveUsed: boolean;
   hakoPreviewRoomId: string | null;
   hakobitoByPlayer: Record<string, HakobitoState>;
+  dangerousItemUseByPlayer: Record<string, DangerousItemUseResultView>;
+  fireExtinguisherResponse: PendingFireExtinguisherResponse | null;
+  fireExtinguisherResult: FireExtinguisherResultView | null;
 }
 
 export interface StorySetupOptions {
@@ -102,6 +114,17 @@ export interface HakoMoveSelection {
 
 export interface HakobitoMoveSelection extends HakoMoveSelection {}
 
+export interface DangerousItemUsePlan {
+  playerId: string;
+  itemId: DangerousItemId;
+  itemName: string;
+  targetRoomId: string;
+  targetShadowId: string;
+  targetTileIds: string[];
+  targetTileNames: string[];
+  outcome: DangerousItemUseResultView["outcome"];
+}
+
 interface EnemyMoveContext {
   tileId: string;
   currentRoomId: string;
@@ -122,12 +145,27 @@ const KEY_RING_TILE_ID = "ST-ITEM-04";
 const SECRET_EXIT_TILE_ID = "ST-ITEM-02";
 const BONES_TILE_ID = "ST-ITEM-01";
 const DOLL_MARY_TILE_ID = "ST-ITEM-05";
+const FIRE_EXTINGUISHER_TILE_ID = "ST-ITEM-06";
 const HAKOBITO_TILE_IDS = [
   "ST-HAKOBITO-01",
   "ST-HAKOBITO-02",
   "ST-HAKOBITO-03",
   "ST-HAKOBITO-04",
 ] as const;
+
+const DANGEROUS_ITEM_TO_WEAKNESS: Readonly<
+  Record<DangerousItemId, string>
+> = Object.freeze({
+  "ST-ITEM-08": "ST-WEAKNESS-01",
+  "ST-ITEM-09": "ST-WEAKNESS-02",
+  "ST-ITEM-10": "ST-WEAKNESS-03",
+});
+
+export const DANGEROUS_ITEM_IDS: readonly DangerousItemId[] = Object.freeze([
+  "ST-ITEM-08",
+  "ST-ITEM-09",
+  "ST-ITEM-10",
+]);
 
 const DIARY_TILES: StoryTileDefinition[] = Array.from(
   { length: 10 },
@@ -335,6 +373,9 @@ export function createStoryState(
     hakoMoveUsed: false,
     hakoPreviewRoomId: null,
     hakobitoByPlayer: {},
+    dangerousItemUseByPlayer: {},
+    fireExtinguisherResponse: null,
+    fireExtinguisherResult: null,
   };
 }
 
@@ -1107,6 +1148,278 @@ export function carriedItems(
   return carriedTiles(story, playerId).filter(
     (tile) => tile.category === "item",
   );
+}
+
+export function dangerousItemTargets(
+  board: BoardState,
+  story: StoryState,
+  playerId: string,
+): DangerousItemTargetView[] {
+  const currentRoomId = board.positions[playerId];
+  if (!currentRoomId) {
+    return [];
+  }
+  const dangerousItems = (story.carried[playerId] ?? []).filter(
+    (tileId): tileId is DangerousItemId =>
+      DANGEROUS_ITEM_IDS.includes(tileId as DangerousItemId),
+  );
+  const occupiedShadows = board.shadowSlots.filter(
+    (slot) =>
+      slot.roomId === currentRoomId &&
+      (story.slots[slot.shadowId]?.length ?? 0) > 0,
+  );
+  return dangerousItems.flatMap((itemId) =>
+    occupiedShadows.map((shadow) => ({
+      itemId,
+      shadowId: shadow.shadowId,
+      roomId: currentRoomId,
+    })),
+  );
+}
+
+/**
+ * 危险物品直接攻击当前房间的一个 Shadow。
+ * Hako/Hakobito 可在同一 Shadow 叠放；规则书未说明 Hakobito 板块被移出后
+ * 其玩家如何继续行动，因此这类组合在取得实体资料裁决前保持 pending。
+ */
+export function planDangerousItemUse(
+  board: BoardState,
+  story: StoryState,
+  playerId: string,
+  itemId: DangerousItemId,
+  shadowId: string,
+): DangerousItemUsePlan {
+  const weaknessTileId = DANGEROUS_ITEM_TO_WEAKNESS[itemId];
+  if (!weaknessTileId) {
+    throw new RuleError(
+      "INVALID_DANGEROUS_ITEM",
+      "只能使用 Wooden Stake、Rusty Chain 或 Gasoline。",
+    );
+  }
+  if (!(story.carried[playerId] ?? []).includes(itemId)) {
+    throw new RuleError(
+      "ITEM_NOT_CARRIED",
+      "只能使用自己私有携带的危险物品。",
+    );
+  }
+  const currentRoomId = board.positions[playerId];
+  if (!currentRoomId) {
+    throw new RuleError(
+      "VISITOR_POSITION_MISSING",
+      "当前玩家没有可攻击的访客房间位置。",
+    );
+  }
+  const targetSlot = board.shadowSlots.find(
+    (slot) => slot.shadowId === shadowId,
+  );
+  if (!targetSlot || targetSlot.roomId !== currentRoomId) {
+    throw new RuleError(
+      "DANGEROUS_TARGET_NOT_IN_ROOM",
+      "危险物品只能指定自己当前房间中的 Shadow。",
+    );
+  }
+  const targetTileIds = [...(story.slots[shadowId] ?? [])];
+  if (targetTileIds.length === 0) {
+    throw new RuleError(
+      "DANGEROUS_TARGET_EMPTY",
+      "不能对空 Shadow 使用危险物品。",
+    );
+  }
+  if (targetTileIds.length > 1) {
+    throw new RuleError(
+      "DANGEROUS_STACK_PENDING",
+      "该 Shadow 含多个叠放板块；规则书未明确此叠放边界的后续处理，暂不结算。",
+    );
+  }
+
+  const targetTile = requireTile(targetTileIds[0] ?? "");
+  const item = requireTile(itemId);
+  if (targetTile.category === "hako-onna") {
+    return {
+      playerId,
+      itemId,
+      itemName: item.displayName,
+      targetRoomId: targetSlot.roomId,
+      targetShadowId: shadowId,
+      targetTileIds,
+      targetTileNames: targetTileIds.map(
+        (tileId) => requireTile(tileId).displayName,
+      ),
+      outcome:
+        story.weaknessTileId === weaknessTileId
+          ? "hako-defeated"
+          : "wrong-weakness",
+    };
+  }
+  if (targetTile.category === "hakobito") {
+    throw new RuleError(
+      "DANGEROUS_HAKOBITO_TARGET_PENDING",
+      "目标为 Hakobito；其板块移出后该死亡玩家如何继续行动尚无明确裁决，暂不结算。",
+    );
+  }
+  return {
+    playerId,
+    itemId,
+    itemName: item.displayName,
+    targetRoomId: targetSlot.roomId,
+    targetShadowId: shadowId,
+    targetTileIds,
+    targetTileNames: targetTileIds.map(
+      (tileId) => requireTile(tileId).displayName,
+    ),
+    outcome: "not-hako",
+  };
+}
+
+/**
+ * 调用前必须先由 planDangerousItemUse 完成全部校验。
+ * 此函数只修改已复制或即将整体提交的故事状态，不补 Empty。
+ */
+export function applyDangerousItemUse(
+  story: StoryState,
+  plan: DangerousItemUsePlan,
+): DangerousItemUseResultView {
+  const carried = [...(story.carried[plan.playerId] ?? [])];
+  const itemIndex = carried.indexOf(plan.itemId);
+  if (itemIndex < 0) {
+    throw new RuleError(
+      "ITEM_NOT_CARRIED",
+      "危险物品已不在使用者的私有携带状态中。",
+    );
+  }
+  carried.splice(itemIndex, 1);
+  story.carried[plan.playerId] = carried;
+
+  if (plan.outcome === "not-hako") {
+    const removed = new Set(plan.targetTileIds);
+    story.slots[plan.targetShadowId] = (
+      story.slots[plan.targetShadowId] ?? []
+    ).filter((tileId) => !removed.has(tileId));
+    story.faceUp[plan.targetShadowId] = false;
+    story.safeShadowId = findTileShadow(story, SAFE_TILE_ID);
+  } else {
+    story.faceUp[plan.targetShadowId] =
+      plan.outcome === "hako-defeated";
+  }
+
+  const result: DangerousItemUseResultView = {
+    itemId: plan.itemId,
+    itemName: plan.itemName,
+    targetShadowId: plan.targetShadowId,
+    targetRoomId: plan.targetRoomId,
+    outcome: plan.outcome,
+    message:
+      plan.outcome === "hako-defeated"
+        ? "命中箱女的真实弱点：箱女死亡，访客阵营获胜。"
+        : plan.outcome === "wrong-weakness"
+          ? "危险物品不是箱女的真实弱点：使用该物品的访客死亡并转为 Hakobito。"
+          : "目标不是箱女：危险物品与目标板块移出游戏，不补 Empty。",
+  };
+  story.dangerousItemUseByPlayer[plan.playerId] = result;
+  return result;
+}
+
+export function openFireExtinguisherResponse(
+  story: StoryState,
+  responderIds: string[],
+): PendingFireExtinguisherResponse | null {
+  const unique = [...new Set(responderIds)].filter((playerId) =>
+    (story.carried[playerId] ?? []).includes(FIRE_EXTINGUISHER_TILE_ID),
+  );
+  if (unique.length === 0) {
+    story.fireExtinguisherResponse = null;
+    return null;
+  }
+  const pending: PendingFireExtinguisherResponse = {
+    responderIds: unique,
+    declinedPlayerIds: [],
+  };
+  story.fireExtinguisherResponse = pending;
+  return pending;
+}
+
+export function currentFireExtinguisherResponder(
+  story: StoryState,
+): string | null {
+  const pending = story.fireExtinguisherResponse;
+  if (!pending) {
+    return null;
+  }
+  return (
+    pending.responderIds.find(
+      (playerId) => !pending.declinedPlayerIds.includes(playerId),
+    ) ?? null
+  );
+}
+
+export function declineFireExtinguisher(
+  story: StoryState,
+  playerId: string,
+): boolean {
+  const pending = story.fireExtinguisherResponse;
+  if (!pending || currentFireExtinguisherResponder(story) !== playerId) {
+    throw new RuleError(
+      "NOT_CURRENT_FIRE_EXTINGUISHER_RESPONDER",
+      "当前不是你响应 Fire Extinguisher 的时机。",
+    );
+  }
+  if (!pending.declinedPlayerIds.includes(playerId)) {
+    pending.declinedPlayerIds.push(playerId);
+  }
+  if (currentFireExtinguisherResponder(story) === null) {
+    story.fireExtinguisherResponse = null;
+    return true;
+  }
+  return false;
+}
+
+export function useFireExtinguisher(
+  story: StoryState,
+  playerId: string,
+): void {
+  const pending = story.fireExtinguisherResponse;
+  if (!pending || currentFireExtinguisherResponder(story) !== playerId) {
+    throw new RuleError(
+      "NOT_CURRENT_FIRE_EXTINGUISHER_RESPONDER",
+      "当前不是你响应 Fire Extinguisher 的时机。",
+    );
+  }
+  const carried = [...(story.carried[playerId] ?? [])];
+  const itemIndex = carried.indexOf(FIRE_EXTINGUISHER_TILE_ID);
+  if (itemIndex < 0) {
+    throw new RuleError(
+      "ITEM_NOT_CARRIED",
+      "Fire Extinguisher 已不在该玩家私有携带状态中。",
+    );
+  }
+  carried.splice(itemIndex, 1);
+  story.carried[playerId] = carried;
+  story.fireExtinguisherResponse = null;
+}
+
+export function recordFireExtinguisherResult(
+  story: StoryState,
+  nextVisitorId: string,
+): FireExtinguisherResultView {
+  // Power 5 “I'm Behind You” 尚未实现。接入时，灭火器成功使用必须跳过其激活，
+  // 并让已设置的能力牌保持面朝下，而不是在取消回合后补触发。
+  const result: FireExtinguisherResultView = {
+    outcome: "cancelled-hako-turn",
+    itemName: "Fire Extinguisher",
+    noiseReset: true,
+    nextVisitorId,
+    message:
+      "Fire Extinguisher 已移出游戏：箱女回合被取消，杂音系统已重置，由刚才发出声音的访客重新开始。",
+  };
+  story.fireExtinguisherResult = result;
+  return result;
+}
+
+export function lastDangerousItemUse(
+  story: StoryState,
+  playerId: string,
+): DangerousItemUseResultView | null {
+  return story.dangerousItemUseByPlayer[playerId] ?? null;
 }
 
 export function discardCarriedTiles(
