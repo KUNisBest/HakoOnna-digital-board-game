@@ -14,6 +14,7 @@ import type {
   RoomDescription,
   RoomSnapshot,
   RoomStatus,
+  SafeAttemptView,
   SessionResponse,
   StoryTileSnapshot,
 } from "@hako/shared";
@@ -30,14 +31,18 @@ import {
   type BoardState,
 } from "../game/board.ts";
 import {
+  attemptSafe,
+  carriedItems,
   carriedTiles,
   createStoryState,
+  discardCarriedTiles,
   lastPeekView,
   peekShadow,
   pendingPeekView,
   publicShadows,
   resetPeekState,
   resolvePendingPeek,
+  safeAttemptView,
   shadowSlotsForRoom,
   type StoryState,
 } from "../game/story.ts";
@@ -50,6 +55,7 @@ import {
   flipNoiseCard,
   passWithNoiseCard,
   publicNoiseView,
+  visitorsWin,
   type EndTurnCommand,
   type GameEvent,
   type NoiseActionCommand,
@@ -302,6 +308,10 @@ export class RoomManager {
       };
     }
 
+    if (room.game.phase === "GAME_OVER") {
+      throw new RuleError("GAME_OVER", "游戏已经结束，不能继续改变状态。");
+    }
+
     if (
       room.story.pendingPeek &&
       action.type !== "shadow.take" &&
@@ -310,6 +320,17 @@ export class RoomManager {
       throw new RuleError(
         "PEEK_DECISION_PENDING",
         "请先处理当前暗格的查看结果。",
+      );
+    }
+
+    if (
+      room.story.pendingSafe &&
+      action.type !== "safe.attempt" &&
+      action.type !== "turn.endVisitor"
+    ) {
+      throw new RuleError(
+        "SAFE_DECISION_PENDING",
+        "请先完成 Safe 组合尝试或结束本回合。",
       );
     }
 
@@ -333,6 +354,62 @@ export class RoomManager {
       this.#appendLog(
         room,
         `${this.#requirePlayer(room, playerId).displayName} 移动到了 ${roomName(action.roomId)}。`,
+      );
+      this.#touch(room);
+      return {
+        snapshot: this.#snapshotFor(room, playerId),
+        duplicate: false,
+      };
+    }
+
+    if (action.type === "safe.attempt") {
+      if (room.game.phase !== "VISITOR_MAIN_ACTION") {
+        throw new RuleError(
+          "INVALID_PHASE",
+          "只有访客主动作阶段查看 Safe 后才能尝试组合。",
+        );
+      }
+      if (currentVisitorId(room.game) !== playerId) {
+        throw new RuleError(
+          "NOT_CURRENT_VISITOR",
+          "只有当前访客可以尝试 Safe 组合。",
+        );
+      }
+      const pending = safeAttemptView(room.story, playerId);
+      if (!pending) {
+        throw new RuleError(
+          "NO_PENDING_SAFE",
+          "只有在查看 Safe 后才可以尝试组合。",
+        );
+      }
+      const currentRoomId = room.board.positions[playerId];
+      const shadow = room.board.shadowSlots.find(
+        (candidate) => candidate.shadowId === pending.shadowId,
+      );
+      if (
+        !shadow ||
+        !currentRoomId ||
+        shadow.roomId !== currentRoomId ||
+        action.shadowId !== pending.shadowId
+      ) {
+        throw new RuleError(
+          "SAFE_NOT_IN_ROOM",
+          "只能尝试自己当前房间中刚查看的 Safe。",
+        );
+      }
+      const resolution = attemptSafe(
+        room.story,
+        playerId,
+        action.shadowId,
+        action.numbers,
+      );
+      room.revision += 1;
+      room.processedActions[action.actionId] = signature;
+      this.#appendLog(
+        room,
+        resolution.correct
+          ? `${this.#requirePlayer(room, playerId).displayName} 打开了安全箱并取得 Key Ring。`
+          : `${this.#requirePlayer(room, playerId).displayName} 的密码尝试失败，本回合结束。`,
       );
       this.#touch(room);
       return {
@@ -385,6 +462,12 @@ export class RoomManager {
       );
       if (result.outcome === "hazard") {
         this.#turnVisitorIntoHakobito(room, playerId);
+      } else if (result.outcome === "visitors-win") {
+        room.game = visitorsWin(room.game);
+        this.#appendLog(
+          room,
+          `${this.#requirePlayer(room, playerId).displayName} 触发了访客胜利条件，访客阵营获胜。`,
+        );
       }
       this.#touch(room);
       return {
@@ -537,10 +620,20 @@ export class RoomManager {
   }
 
   #turnVisitorIntoHakobito(room: RoomRecord, playerId: string): void {
-    if (!room.game || !room.board) {
+    if (!room.game || !room.board || !room.story) {
       throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
     }
     const player = this.#requirePlayer(room, playerId);
+    const discarded = discardCarriedTiles(room.story, playerId);
+    room.story.pendingSafe = null;
+    if (discarded.length > 0) {
+      this.#appendLog(
+        room,
+        `${player.displayName} 公开并移出全部物品：${discarded
+          .map((tile) => tile.displayName)
+          .join("、")}。`,
+      );
+    }
     // 死亡角色退出访客顺序；最后一名访客死亡时核心状态转为箱女胜利。
     room.game = eliminateVisitor(room.game, playerId);
     player.role = "hakobito";
@@ -619,18 +712,23 @@ export class RoomManager {
   #snapshotFor(room: RoomRecord, viewerId: string): RoomSnapshot {
     const viewer = this.#requirePlayer(room, viewerId);
     const game = room.game ? publicNoiseView(room.game) : null;
-    const canAct = game?.actorId === viewerId;
+    const canAct =
+      game?.actorId === viewerId && game.phase !== "GAME_OVER";
     let board: PublicBoardView | null = null;
     let pendingPeek: PeekResultView | null = null;
     let lastPeek: PeekResultView | null = null;
     let yourTiles: StoryTileSnapshot[] = [];
+    let yourItems: StoryTileSnapshot[] = [];
+    let safeAttempt: SafeAttemptView | null = null;
     // 同一份房间状态按查看者重新裁剪，隐藏内容和动作权限不共享。
     if (room.board && room.game && room.story) {
       const pending = room.story.pendingPeek !== null;
+      const pendingSafe = room.story.pendingSafe !== null;
       const moves =
         canAct &&
         room.game.phase === "VISITOR_MAIN_ACTION" &&
         !pending &&
+        !pendingSafe &&
         !room.board.mainActionUsed
           ? availableMoves(room.board, viewerId)
           : [];
@@ -638,10 +736,13 @@ export class RoomManager {
         canAct &&
         room.game.phase === "VISITOR_MAIN_ACTION" &&
         !pending &&
+        !pendingSafe &&
         !room.board.mainActionUsed;
       if (game && canAct && room.game.phase === "VISITOR_MAIN_ACTION") {
         if (pending) {
           game.allowedActions = ["shadow.take", "shadow.leave"];
+        } else if (pendingSafe) {
+          game.allowedActions = ["safe.attempt", "turn.endVisitor"];
         } else if (!room.board.mainActionUsed) {
           game.allowedActions = [
             ...(moves.length > 0 ? ["visitor.move"] : []),
@@ -692,6 +793,8 @@ export class RoomManager {
       pendingPeek = pendingPeekView(room.story, viewerId);
       lastPeek = lastPeekView(room.story, viewerId);
       yourTiles = carriedTiles(room.story, viewerId);
+      yourItems = carriedItems(room.story, viewerId);
+      safeAttempt = safeAttemptView(room.story, viewerId);
     }
     if (game && !canAct) {
       game.allowedActions = [];
@@ -726,6 +829,8 @@ export class RoomManager {
       pendingPeek,
       lastPeek,
       yourTiles,
+      yourItems,
+      safeAttempt,
       log: [...room.eventLog],
     };
   }
@@ -823,6 +928,8 @@ function actionSignature(
       return `${action.type}:${playerId}:${action.roomId}`;
     case "shadow.peek":
       return `${action.type}:${playerId}:${action.shadowId}`;
+    case "safe.attempt":
+      return `${action.type}:${playerId}:${action.shadowId}:${action.numbers.join(",")}`;
     case "shadow.take":
     case "shadow.leave":
     case "turn.endVisitor":

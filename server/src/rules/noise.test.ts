@@ -11,6 +11,7 @@ import {
   flipNoiseCard,
   passWithNoiseCard,
   publicNoiseView,
+  visitorsWin,
   type NoiseGameState,
   type NoiseValue,
 } from "./noise.ts";
@@ -261,4 +262,14 @@ test("eliminating the final visitor ends the game in favor of the Hako Onna", ()
   assert.equal(state.winner, "hako-onna");
   assert.deepEqual(state.visitorOrder, []);
   assert.equal(publicNoiseView(state).actorId, null);
+});
+
+test("a visitor victory enters GAME_OVER and exposes no active actor", () => {
+  const state = visitorsWin(orderedGame());
+  const view = publicNoiseView(state);
+
+  assert.equal(state.phase, "GAME_OVER");
+  assert.equal(state.winner, "visitors");
+  assert.equal(view.actorId, null);
+  assert.deepEqual(view.allowedActions, []);
 });

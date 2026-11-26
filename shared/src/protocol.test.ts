@@ -66,6 +66,12 @@ test("all supported game actions require a usable actionId", () => {
       type: "shadow.leave",
       actionId: "action-008",
     },
+    {
+      type: "safe.attempt",
+      shadowId: "study-shadow-1",
+      numbers: [1, 2, 6],
+      actionId: "action-009",
+    },
   ];
 
   for (const action of actions) {
@@ -82,6 +88,31 @@ test("all supported game actions require a usable actionId", () => {
     gameActionPayloadSchema.parse({
       type: "turn.endVisitor",
       actionId: "short",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "safe.attempt",
+      shadowId: "study-shadow-1",
+      numbers: [1, 2],
+      actionId: "action-010",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "safe.attempt",
+      shadowId: "study-shadow-1",
+      numbers: [1, 2, 7],
+      actionId: "action-011",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "safe.attempt",
+      shadowId: "study-shadow-1",
+      numbers: [1, 2, 6],
+      actionId: "action-012",
+      safeCombination: [1, 2, 6],
     }),
   );
 });

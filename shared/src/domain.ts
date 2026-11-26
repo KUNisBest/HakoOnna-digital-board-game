@@ -82,10 +82,17 @@ export interface PeekResultView {
     | "portable"
     | "diary"
     | "hazard"
+    | "safe"
+    | "visitors-win"
     | "conditional";
   canTake: boolean;
   canLeave: boolean;
   message: string;
+}
+
+/** 仅供当前猜码访客使用，不包含真实密码或历史猜测。 */
+export interface SafeAttemptView {
+  shadowId: string;
 }
 
 export interface RoomSnapshot {
@@ -109,6 +116,10 @@ export interface RoomSnapshot {
   lastPeek: PeekResultView | null;
   /** 只包含当前查看者自己携带的板块，不向其他玩家公开。 */
   yourTiles: StoryTileSnapshot[];
+  /** 从 yourTiles 派生的物品牌，只对当前玩家可见。 */
+  yourItems: StoryTileSnapshot[];
+  /** 仅当前访客查看 Safe 后短暂出现；不含真实密码。 */
+  safeAttempt: SafeAttemptView | null;
   log: string[];
 }
 

@@ -3,12 +3,16 @@ import test from "node:test";
 
 import { createBoard } from "./board.ts";
 import {
+  attemptSafe,
+  carriedItems,
   carriedTiles,
   createStoryState,
+  discardCarriedTiles,
   lastPeekView,
   peekShadow,
   publicShadows,
   resolvePendingPeek,
+  safeAttemptView,
   STORY_TILE_IDS,
 } from "./story.ts";
 
@@ -197,6 +201,7 @@ test("public Shadow snapshots expose geometry and occupancy only", () => {
   ];
 
   for (const shadow of shadows) {
+    assert.equal(shadow.revealedTile, null);
     for (const key of forbidden) {
       assert.equal(
         Object.hasOwn(shadow, key),
@@ -207,12 +212,100 @@ test("public Shadow snapshots expose geometry and occupancy only", () => {
   }
 });
 
-test("Safe remains face down without a combination attempt", () => {
-  const { story, hallShadow } = setup();
+test("Safe accepts an order-independent combination and grants one Key Ring", () => {
+  const { board, story, hallShadow } = setup();
   story.slots[hallShadow.shadowId] = ["ST-ITEM-03"];
+  story.safeShadowId = hallShadow.shadowId;
 
   const result = peekShadow(story, hallShadow.shadowId, "v1");
-  assert.equal(result.outcome, "conditional");
+  assert.equal(result.outcome, "safe");
   assert.equal(result.canTake, false);
   assert.equal(story.pendingPeek, null);
+  assert.deepEqual(safeAttemptView(story, "v1"), {
+    shadowId: hallShadow.shadowId,
+  });
+
+  const attempt = attemptSafe(story, "v1", hallShadow.shadowId, [3, 1, 2]);
+  assert.equal(attempt.correct, true);
+  assert.equal(attempt.keyRingGranted, true);
+  assert.equal(story.safeOpened, true);
+  assert.equal(story.pendingSafe, null);
+  assert.equal(story.faceUp[hallShadow.shadowId], true);
+  assert.deepEqual(
+    carriedItems(story, "v1").map((tile) => tile.displayName),
+    ["Key Ring"],
+  );
+  assert.equal(lastPeekView(story, "v1")?.message.includes("Key Ring"), true);
+
+  const publicForOther = publicShadows(board, story, "v2", false);
+  assert.equal(
+    publicForOther.find((shadow) => shadow.shadowId === hallShadow.shadowId)
+      ?.revealedTile?.displayName,
+    "Safe",
+  );
+});
+
+test("an incorrect Safe combination ends this turn without a retry", () => {
+  const { story, hallShadow } = setup();
+  story.slots[hallShadow.shadowId] = ["ST-ITEM-03"];
+  story.safeShadowId = hallShadow.shadowId;
+  peekShadow(story, hallShadow.shadowId, "v1");
+
+  const attempt = attemptSafe(story, "v1", hallShadow.shadowId, [1, 2, 4]);
+  assert.equal(attempt.correct, false);
+  assert.equal(attempt.keyRingGranted, false);
+  assert.equal(story.pendingSafe, null);
+  assert.equal(story.faceUp[hallShadow.shadowId], false);
+  assert.deepEqual(carriedTiles(story, "v1"), []);
+  assert.match(lastPeekView(story, "v1")?.message ?? "", /本回合立即结束/);
+  assert.throws(
+    () => attemptSafe(story, "v1", hallShadow.shadowId, [1, 2, 3]),
+    (error: unknown) =>
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "NO_PENDING_SAFE",
+  );
+});
+
+test("Secret Exit only wins when the same visitor holds Key Ring", () => {
+  const { story, hallShadow } = setup();
+  story.slots[hallShadow.shadowId] = ["ST-ITEM-02"];
+
+  const withoutKey = peekShadow(story, hallShadow.shadowId, "v1");
+  assert.equal(withoutKey.outcome, "conditional");
+  assert.equal(story.faceUp[hallShadow.shadowId], false);
+
+  story.carried.v1 = ["ST-ITEM-04"];
+  const withKey = peekShadow(story, hallShadow.shadowId, "v1");
+  assert.equal(withKey.outcome, "visitors-win");
+  assert.match(withKey.message, /访客阵营获胜/);
+  assert.equal(story.faceUp[hallShadow.shadowId], true);
+});
+
+test("Bones only wins when the same visitor holds Doll Mary", () => {
+  const { story, hallShadow } = setup();
+  story.slots[hallShadow.shadowId] = ["ST-ITEM-01"];
+
+  const withoutDoll = peekShadow(story, hallShadow.shadowId, "v1");
+  assert.equal(withoutDoll.outcome, "conditional");
+  assert.equal(story.faceUp[hallShadow.shadowId], false);
+
+  story.carried.v1 = ["ST-ITEM-05"];
+  const withDoll = peekShadow(story, hallShadow.shadowId, "v1");
+  assert.equal(withDoll.outcome, "visitors-win");
+  assert.match(withDoll.message, /Doll Mary/);
+  assert.equal(story.faceUp[hallShadow.shadowId], true);
+});
+
+test("death discards all carried tiles and returns what becomes public", () => {
+  const { story, hallShadow } = setup();
+  story.slots[hallShadow.shadowId] = ["ST-ITEM-05"];
+  peekShadow(story, hallShadow.shadowId, "v1");
+  resolvePendingPeek(story, "v1", true);
+
+  assert.deepEqual(
+    discardCarriedTiles(story, "v1").map((tile) => tile.displayName),
+    ["Doll Mary"],
+  );
+  assert.deepEqual(carriedTiles(story, "v1"), []);
 });

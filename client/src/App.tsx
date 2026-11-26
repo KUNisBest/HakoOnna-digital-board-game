@@ -310,6 +310,10 @@ export function App() {
   const currentActor = snapshot.players.find(
     (player) => player.playerId === game?.actorId,
   );
+  const nonItemTiles = snapshot.yourTiles.filter(
+    (tile) => tile.category !== "item",
+  );
+  const safeAttemptShadowId = snapshot.safeAttempt?.shadowId ?? null;
 
   return (
     <main className="game-shell">
@@ -364,10 +368,23 @@ export function App() {
             </div>
             {snapshot.yourTiles.length > 0 ? (
               <div className="carried-panel">
-                <p className="rail-title">你的板块</p>
-                {snapshot.yourTiles.map((tile) => (
-                  <CarriedTile tile={tile} key={tile.id} />
-                ))}
+                <p className="rail-title">你的持有 · 仅你可见</p>
+                {snapshot.yourItems.length > 0 ? (
+                  <>
+                    <p className="carried-subtitle">物品</p>
+                    {snapshot.yourItems.map((tile) => (
+                      <CarriedTile tile={tile} key={tile.id} />
+                    ))}
+                  </>
+                ) : null}
+                {nonItemTiles.length > 0 ? (
+                  <>
+                    <p className="carried-subtitle">其他调查板块</p>
+                    {nonItemTiles.map((tile) => (
+                      <CarriedTile tile={tile} key={tile.id} />
+                    ))}
+                  </>
+                ) : null}
               </div>
             ) : null}
           </aside>
@@ -381,13 +398,19 @@ export function App() {
                     ? "箱女获胜"
                     : "访客获胜"}
                 </h2>
-                <p>所有访客已不再幸存。</p>
+                <p>
+                  {game.winner === "hako-onna"
+                    ? "所有访客均已死亡。"
+                    : "访客完成了服务器确认的胜利条件。"}
+                </p>
               </div>
             ) : null}
             <div className="turn-heading">
               <p className="eyebrow">{phaseLabel(game.phase)}</p>
               <h2>
-                {snapshot.you.canAct
+                {game.phase === "GAME_OVER"
+                  ? "游戏结束"
+                  : snapshot.you.canAct
                   ? "轮到你"
                   : `等待 ${actorName ?? "下一位玩家"}`}
               </h2>
@@ -397,6 +420,8 @@ export function App() {
                   : game.phase === "VISITOR_MAIN_ACTION"
                     ? snapshot.pendingPeek
                       ? "暗格中的板块已只向你揭示。请决定是否拿走。"
+                      : snapshot.safeAttempt
+                        ? "你已查看 Safe。现在可以输入服务器要求的三个数字。"
                       : game.pendingTrigger === "time-overdue"
                       ? "Time Overdue 已待处理。完成本回合后进入箱女回合。"
                       : "你避开了声音。移动到高亮房间，或点击当前房间的暗格。"
@@ -516,6 +541,21 @@ export function App() {
               />
             ) : null}
 
+            {safeAttemptShadowId && snapshot.lastPeek ? (
+              <SafeAttemptPanel
+                shadowId={safeAttemptShadowId}
+                busy={busy}
+                onSubmit={(numbers) =>
+                  void handleAction({
+                    type: "safe.attempt",
+                    shadowId: safeAttemptShadowId,
+                    numbers,
+                    actionId: newActionId(),
+                  })
+                }
+              />
+            ) : null}
+
             <div className="action-deck">
               <div className="selection-copy">
                 <span>当前行动</span>
@@ -527,10 +567,14 @@ export function App() {
                     : game.phase === "VISITOR_MAIN_ACTION"
                       ? snapshot.pendingPeek
                         ? "处理暗格结果"
-                        : snapshot.board?.mainActionUsed
-                          ? "主动作已完成"
-                          : "选择移动或查看暗格"
-                      : "箱女行动"}
+                        : snapshot.safeAttempt
+                          ? "输入 Safe 组合"
+                          : snapshot.board?.mainActionUsed
+                            ? "主动作已完成"
+                            : "选择移动或查看暗格"
+                      : game.phase === "GAME_OVER"
+                        ? "本局已结束"
+                        : "箱女行动"}
                 </strong>
               </div>
               {snapshot.you.canAct &&
@@ -607,7 +651,9 @@ export function App() {
                 </button>
               ) : (
                 <span className="waiting-chip">
-                  等待 {currentActor?.displayName ?? "当前玩家"}
+                  {game.phase === "GAME_OVER"
+                    ? "游戏已结束"
+                    : `等待 ${currentActor?.displayName ?? "当前玩家"}`}
                 </span>
               )}
             </div>
@@ -801,9 +847,12 @@ function MapShadowMarker({
   onPeek: (shadowId: string) => void;
 }) {
   const index = shadow.shadowId.split("-shadow-")[1] ?? "";
-  const faceDownLabel = shadow.occupied
-    ? `${roomName} ${index} 号暗格，面朝下有一张故事板块${shadow.selectable ? "，可以调查" : ""}`
-    : `${roomName} ${index} 号暗格，空`;
+  const revealedTile = shadow.revealedTile;
+  const markerLabel = revealedTile
+    ? `${roomName} ${index} 号暗格，已公开的 ${revealedTile.displayName}`
+    : shadow.occupied
+      ? `${roomName} ${index} 号暗格，面朝下有一张故事板块${shadow.selectable ? "，可以调查" : ""}`
+      : `${roomName} ${index} 号暗格，空`;
   // 空 Shadow 也显示，方便辨认槽位；规则禁止对空位执行 Peek。
   return (
     <button
@@ -825,14 +874,27 @@ function MapShadowMarker({
           onPeek(shadow.shadowId);
         }
       }}
-      aria-label={faceDownLabel}
+      aria-label={markerLabel}
     >
       {shadow.occupied ? (
-        <span className="map-shadow-back" aria-hidden="true">
+        <span
+          className={
+            revealedTile ? "map-shadow-public" : "map-shadow-back"
+          }
+          aria-hidden="true"
+        >
           <StoryTileArt
-            src={storyTileBackAsset()}
+            src={
+              revealedTile
+                ? storyTileFrontAsset(revealedTile.id)
+                : storyTileBackAsset()
+            }
             alt=""
-            missingAlt="故事板块背面图片加载失败"
+            missingAlt={
+              revealedTile
+                ? `${revealedTile.displayName} 正面图片加载失败`
+                : "故事板块背面图片加载失败"
+            }
             className="map-shadow-back-image"
           />
         </span>
@@ -989,6 +1051,85 @@ function CarriedTile({ tile }: { tile: StoryTileSnapshot }) {
       <span>{tileCategoryLabel(tile.category)}</span>
       <strong>{tile.displayName}</strong>
     </article>
+  );
+}
+
+function SafeAttemptPanel({
+  shadowId,
+  busy,
+  onSubmit,
+}: {
+  shadowId: string;
+  busy: boolean;
+  onSubmit: (numbers: [number, number, number]) => void;
+}) {
+  const [digits, setDigits] = useState(["", "", ""]);
+  const inputs = [
+    useRef<HTMLInputElement | null>(null),
+    useRef<HTMLInputElement | null>(null),
+    useRef<HTMLInputElement | null>(null),
+  ];
+  const complete = digits.every((digit) => /^[1-6]$/.test(digit));
+
+  return (
+    <form
+      className="safe-attempt"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!complete || busy) {
+          return;
+        }
+        onSubmit([
+          Number(digits[0]),
+          Number(digits[1]),
+          Number(digits[2]),
+        ]);
+      }}
+      aria-label={`Safe 三位组合，目标 ${shadowId}`}
+    >
+      <div className="safe-copy">
+        <p className="eyebrow">SAFE · 仅你可见</p>
+        <strong>输入三个 Combination 数字</strong>
+        <p>顺序无关。密码错误会立即结束本回合，不能在本回合重试。</p>
+      </div>
+      <div className="safe-dial" role="group" aria-label="三位 Safe 组合">
+        {digits.map((digit, index) => (
+          <input
+            key={index}
+            ref={inputs[index]}
+            value={digit}
+            inputMode="numeric"
+            pattern="[1-6]"
+            maxLength={1}
+            autoFocus={index === 0}
+            aria-label={`Safe 第 ${index + 1} 位数字`}
+            onChange={(event) => {
+              const value = event.target.value.replace(/[^1-6]/g, "").slice(-1);
+              setDigits((current) =>
+                current.map((entry, entryIndex) =>
+                  entryIndex === index ? value : entry,
+                ),
+              );
+              if (value && index < 2) {
+                inputs[index + 1]?.current?.focus();
+              }
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Backspace" && !digit && index > 0) {
+                inputs[index - 1]?.current?.focus();
+              }
+            }}
+          />
+        ))}
+      </div>
+      <button
+        className="primary-button compact safe-submit"
+        type="submit"
+        disabled={busy || !complete}
+      >
+        {busy ? "提交中…" : "尝试打开"}
+      </button>
+    </form>
   );
 }
 

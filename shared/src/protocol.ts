@@ -34,6 +34,7 @@ const actionIdSchema = z
   .max(100, "actionId 过长。");
 
 const cardPositionSchema = z.number().int().min(0).max(5);
+const combinationNumberSchema = z.number().int().min(1).max(6);
 const roomIdSchema = z
   .string()
   .trim()
@@ -86,6 +87,18 @@ export const gameActionPayloadSchema = z.discriminatedUnion("type", [
     type: z.literal("shadow.leave"),
     actionId: actionIdSchema,
   }),
+  z
+    .object({
+      type: z.literal("safe.attempt"),
+      shadowId: shadowIdSchema,
+      numbers: z.tuple([
+        combinationNumberSchema,
+        combinationNumberSchema,
+        combinationNumberSchema,
+      ]),
+      actionId: actionIdSchema,
+    })
+    .strict(),
 ]);
 
 export type CreateRoomPayload = z.infer<typeof createRoomPayloadSchema>;

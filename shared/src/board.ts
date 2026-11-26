@@ -1,3 +1,5 @@
+import type { StoryTileSnapshot } from "./domain.ts";
+
 export type MapFloor = "first" | "second" | "basement";
 export type DoorSide = "north" | "east" | "south" | "west";
 export type RoomArea = "north" | "south" | "single";
@@ -42,6 +44,8 @@ export interface MapShadowSnapshot {
   y: number;
   occupied: boolean;
   faceUp: boolean;
+  /** 仅当服务器已公开翻开该板块时才包含具体内容。 */
+  revealedTile: StoryTileSnapshot | null;
   selectable: boolean;
 }
 

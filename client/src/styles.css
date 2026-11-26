@@ -746,6 +746,16 @@ input:focus {
   background: #15110e;
 }
 
+.map-shadow-public {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 10%;
+  background: #2b2117;
+  box-shadow: inset 0 0 0 1px rgba(218, 193, 142, 0.55);
+}
+
 .story-tile-art {
   display: block;
   width: 100%;
@@ -1087,6 +1097,14 @@ input:focus {
   padding-top: 0.9rem;
 }
 
+.carried-subtitle {
+  margin: 0.65rem 0 0;
+  color: var(--brass);
+  font-size: 0.58rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
 .carried-tile {
   display: grid;
   grid-template-columns: 2.9rem minmax(0, 1fr);
@@ -1120,6 +1138,76 @@ input:focus {
   font-family: Georgia, serif;
   font-size: 0.68rem;
   font-weight: 500;
+}
+
+.safe-attempt {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 1rem;
+  align-items: center;
+  width: 100%;
+  max-width: 48rem;
+  border: 1px solid rgba(165, 130, 77, 0.58);
+  margin: 0.8rem auto 0;
+  padding: 0.9rem 1rem;
+  background:
+    linear-gradient(135deg, rgba(74, 55, 36, 0.9), rgba(21, 17, 14, 0.97));
+  box-shadow:
+    0 0 0 1px rgba(165, 130, 77, 0.12),
+    0 0.8rem 2rem rgba(0, 0, 0, 0.32);
+}
+
+.safe-copy {
+  min-width: 0;
+}
+
+.safe-copy > strong {
+  display: block;
+  color: var(--paper);
+  font-family: Georgia, "Microsoft YaHei", serif;
+  font-size: 1.05rem;
+}
+
+.safe-copy > p:last-child {
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.55;
+}
+
+.safe-dial {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.safe-dial input {
+  width: 3.2rem;
+  aspect-ratio: 1;
+  border: 1px solid rgba(214, 181, 117, 0.62);
+  border-radius: 50%;
+  padding: 0;
+  color: var(--paper);
+  background:
+    radial-gradient(circle, rgba(165, 130, 77, 0.18), transparent 65%),
+    #15110e;
+  font-family: Georgia, serif;
+  font-size: clamp(1.8rem, 4vw, 2.5rem);
+  text-align: center;
+  caret-color: var(--brass);
+}
+
+.safe-dial input:focus {
+  border-color: #e2bf7b;
+  box-shadow:
+    0 0 0 3px rgba(165, 130, 77, 0.15),
+    0 0 1rem rgba(165, 130, 77, 0.25);
+}
+
+.safe-submit {
+  align-self: stretch;
+  min-width: 8.5rem;
 }
 
 .tile-lightbox {
@@ -1358,6 +1446,7 @@ input:focus {
 
   .players-rail {
     display: flex;
+    flex-wrap: wrap;
     overflow-x: auto;
     gap: 0.4rem;
   }
@@ -1437,6 +1526,23 @@ input:focus {
 
   .carried-tile {
     grid-template-columns: 3.2rem minmax(0, 1fr);
+  }
+
+  .safe-attempt {
+    grid-template-columns: 1fr;
+  }
+
+  .safe-dial {
+    justify-content: center;
+  }
+
+  .safe-dial input {
+    width: min(20vw, 4.2rem);
+  }
+
+  .safe-submit {
+    width: 100%;
+    min-height: 3rem;
   }
 
   .tile-lightbox {

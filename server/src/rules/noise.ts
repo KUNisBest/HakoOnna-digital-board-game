@@ -334,7 +334,11 @@ export function publicNoiseView(state: NoiseGameState): PublicNoiseView {
     revision: state.revision,
     phase: state.phase,
     actorId:
-      state.phase === "HAKO_TURN" ? state.hakoOnnaId : activeVisitorId,
+      state.phase === "GAME_OVER"
+        ? null
+        : state.phase === "HAKO_TURN"
+          ? state.hakoOnnaId
+          : activeVisitorId,
     currentVisitorId: activeVisitorId,
     visitorOrder: [...state.visitorOrder],
     hakoOnnaId: state.hakoOnnaId,
@@ -384,6 +388,17 @@ export function eliminateVisitor(
 
   state.currentVisitorIndex = index % state.visitorOrder.length;
   state.phase = "VISITOR_NOISE_STEP";
+  return state;
+}
+
+export function visitorsWin(current: NoiseGameState): NoiseGameState {
+  if (current.phase === "GAME_OVER") {
+    return current;
+  }
+  const state = copyState(current);
+  state.phase = "GAME_OVER";
+  state.winner = "visitors";
+  state.pendingTrigger = "none";
   return state;
 }
 

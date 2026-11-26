@@ -1,6 +1,7 @@
 import type {
   MapShadowSnapshot,
   PeekResultView,
+  SafeAttemptView,
   StoryTileCategory,
   StoryTileSnapshot,
 } from "@hako/shared";
@@ -29,6 +30,11 @@ interface PendingPeek {
   message: string;
 }
 
+interface PendingSafe {
+  playerId: string;
+  shadowId: string;
+}
+
 export interface StoryState {
   slots: Record<string, string[]>;
   /** 这里只记录服务端真实朝向；对外结果通过个人 Peek 视图下发。 */
@@ -36,10 +42,12 @@ export interface StoryState {
   carried: Record<string, string[]>;
   diaryTiles: string[];
   pendingPeek: PendingPeek | null;
+  pendingSafe: PendingSafe | null;
   lastPeek: Record<string, PeekResultView>;
   emptyTileIds: string[];
   safeShadowId: string;
   safeCombination: number[];
+  safeOpened: boolean;
   weaknessTileId: string;
   bonesShadowId: string;
   hakoShadowId: string;
@@ -54,6 +62,18 @@ export interface PeekResolution {
   killedPlayerId: string | null;
   outcome: PeekResultView["outcome"];
 }
+
+export interface SafeResolution {
+  correct: boolean;
+  keyRingGranted: boolean;
+  message: string;
+}
+
+const SAFE_TILE_ID = "ST-ITEM-03";
+const KEY_RING_TILE_ID = "ST-ITEM-04";
+const SECRET_EXIT_TILE_ID = "ST-ITEM-02";
+const BONES_TILE_ID = "ST-ITEM-01";
+const DOLL_MARY_TILE_ID = "ST-ITEM-05";
 
 const DIARY_TILES: StoryTileDefinition[] = Array.from(
   { length: 10 },
@@ -95,8 +115,8 @@ const HAKOBITO_TILES: StoryTileDefinition[] = Array.from(
 );
 
 const DISTRIBUTED_ITEMS: StoryTileDefinition[] = [
-  item("ST-ITEM-02", "Secret Exit", false),
-  item("ST-ITEM-05", "Doll Mary"),
+  item(SECRET_EXIT_TILE_ID, "Secret Exit", false),
+  item(DOLL_MARY_TILE_ID, "Doll Mary"),
   item("ST-ITEM-06", "Fire Extinguisher"),
   item("ST-ITEM-07", "Strange Charm"),
   item("ST-ITEM-08", "Wooden Stake"),
@@ -105,9 +125,9 @@ const DISTRIBUTED_ITEMS: StoryTileDefinition[] = [
 ];
 
 const SPECIAL_TILES: Record<string, StoryTileDefinition> = {
-  "ST-ITEM-01": item("ST-ITEM-01", "Bones", false),
-  "ST-ITEM-03": item("ST-ITEM-03", "Safe", false),
-  "ST-ITEM-04": item("ST-ITEM-04", "Key Ring"),
+  [BONES_TILE_ID]: item(BONES_TILE_ID, "Bones", false),
+  [SAFE_TILE_ID]: item(SAFE_TILE_ID, "Safe", false),
+  [KEY_RING_TILE_ID]: item(KEY_RING_TILE_ID, "Key Ring"),
   "ST-HAKO-01": {
     id: "ST-HAKO-01",
     category: "hako-onna",
@@ -165,7 +185,7 @@ export function createStoryState(
   if (!safeSlot) {
     throw new RuleError("SAFE_SLOT_MISSING", "书房缺少固定的 Safe 暗格。");
   }
-  slots[safeSlot.shadowId] = ["ST-ITEM-03"];
+  slots[safeSlot.shadowId] = [SAFE_TILE_ID];
 
   // 箱女先秘密选择 3 个 Safe 数字，剩余 3 个数字才进入 Shadow 牌堆。
   const shuffledCombinations = shuffle([...COMBINATION_TILES]);
@@ -222,7 +242,7 @@ export function createStoryState(
     }
     slots[emptySlot.shadowId] = occupying;
   }
-  slots[bonesSlot.shadowId] = ["ST-ITEM-01"];
+  slots[bonesSlot.shadowId] = [BONES_TILE_ID];
 
   // 箱女从 Red Bedroom 或 Kid's Bedroom 的已有板块中替换一个位置。
   const hakoStartSlots = board.shadowSlots.filter(
@@ -244,10 +264,12 @@ export function createStoryState(
     carried: {},
     diaryTiles: [],
     pendingPeek: null,
+    pendingSafe: null,
     lastPeek: {},
     emptyTileIds,
     safeShadowId: safeSlot.shadowId,
     safeCombination,
+    safeOpened: false,
     weaknessTileId: weakness.id,
     bonesShadowId: bonesSlot.shadowId,
     hakoShadowId: hakoSlot.shadowId,
@@ -262,19 +284,27 @@ export function publicShadows(
   selectable: boolean,
 ): MapShadowSnapshot[] {
   const currentRoomId = board.positions[playerId];
-  return board.shadowSlots.map((slot) => ({
-    shadowId: slot.shadowId,
-    roomId: slot.roomId,
-    mapTileId: slot.tileId,
-    x: slot.x,
-    y: slot.y,
-    occupied: (story.slots[slot.shadowId]?.length ?? 0) > 0,
-    faceUp: story.faceUp[slot.shadowId] ?? false,
-    selectable:
-      selectable &&
-      slot.roomId === currentRoomId &&
-      (story.slots[slot.shadowId]?.length ?? 0) > 0,
-  }));
+  return board.shadowSlots.map((slot) => {
+    const tileIds = story.slots[slot.shadowId] ?? [];
+    const faceUp = story.faceUp[slot.shadowId] ?? false;
+    const revealedTileId = faceUp ? tileIds[0] : undefined;
+    return {
+      shadowId: slot.shadowId,
+      roomId: slot.roomId,
+      mapTileId: slot.tileId,
+      x: slot.x,
+      y: slot.y,
+      occupied: tileIds.length > 0,
+      faceUp,
+      revealedTile: revealedTileId
+        ? publicTile(requireTile(revealedTileId))
+        : null,
+      selectable:
+        selectable &&
+        slot.roomId === currentRoomId &&
+        tileIds.length > 0,
+    };
+  });
 }
 
 export function peekShadow(
@@ -282,10 +312,10 @@ export function peekShadow(
   shadowId: string,
   playerId: string,
 ): PeekResultView {
-  if (story.pendingPeek) {
+  if (story.pendingPeek || story.pendingSafe) {
     throw new RuleError(
       "PEEK_DECISION_PENDING",
-      "请先处理当前暗格的查看结果。",
+      "请先处理当前调查结果。",
     );
   }
   const tileIds = story.slots[shadowId] ?? [];
@@ -299,25 +329,69 @@ export function peekShadow(
       tile.category === "hako-onna" || tile.category === "hakobito",
   );
   const diary = tiles.find((tile) => tile.category === "diary");
-  const portable = !hazard && !diary && tiles.every((tile) => tile.portable);
-  const conditional = !hazard && !diary && !portable;
+  const safe = tiles.find((tile) => tile.id === SAFE_TILE_ID);
+  const secretExit = tiles.find((tile) => tile.id === SECRET_EXIT_TILE_ID);
+  const bones = tiles.find((tile) => tile.id === BONES_TILE_ID);
+  const empty = tiles.every((tile) => tile.category === "empty");
+  const portable =
+    !hazard &&
+    !diary &&
+    !safe &&
+    !secretExit &&
+    !bones &&
+    !empty &&
+    tiles.every((tile) => tile.portable);
+  const visitorsWin =
+    (secretExit && hasCarried(story, playerId, KEY_RING_TILE_ID)) ||
+    (bones && hasCarried(story, playerId, DOLL_MARY_TILE_ID));
   const outcome: PeekResultView["outcome"] = hazard
     ? "hazard"
     : diary
       ? "diary"
-      : portable
-        ? "portable"
-        : conditional
-          ? "conditional"
-          : "empty";
+      : visitorsWin
+        ? "visitors-win"
+        : safe
+          ? "safe"
+          : secretExit || bones
+            ? "conditional"
+            : empty
+              ? "empty"
+              : portable
+                ? "portable"
+                : "conditional";
 
   let message: string;
   if (hazard) {
-    message = "发现箱女：该访客死亡。";
+    message = tiles.some((tile) => tile.category === "hako-onna")
+      ? "发现箱女：该访客死亡。"
+      : "发现 Hakobito：该访客死亡。";
   } else if (diary) {
     message = "发现日记页，已放入日记收藏。";
     removeTilesAndReplace(story, shadowId, [diary.id]);
     story.diaryTiles.push(diary.id);
+  } else if (secretExit) {
+    if (hasCarried(story, playerId, KEY_RING_TILE_ID)) {
+      story.faceUp[shadowId] = true;
+      message = "使用 Key Ring 打开了 Secret Exit，访客阵营获胜。";
+    } else {
+      message = "没有 Key Ring，Secret Exit 保持面朝下。";
+    }
+  } else if (bones) {
+    if (hasCarried(story, playerId, DOLL_MARY_TILE_ID)) {
+      story.faceUp[shadowId] = true;
+      message = "带着 Doll Mary 找到了 Bones，访客阵营获胜。";
+    } else {
+      message = "没有 Doll Mary，Bones 保持面朝下。";
+    }
+  } else if (safe) {
+    if (story.safeOpened) {
+      message = "保险箱已经打开，Key Ring 已被取走。";
+    } else {
+      story.pendingSafe = { playerId, shadowId };
+      message = "发现保险箱。可以猜三个数字，顺序无关。";
+    }
+  } else if (empty) {
+    message = "这里是用于补位的 Empty 板块。";
   } else if (portable) {
     message = "可以选择拿走板块，或将它留在原处。";
   } else {
@@ -417,6 +491,81 @@ export function pendingPeekView(
   };
 }
 
+export function safeAttemptView(
+  story: StoryState,
+  playerId: string,
+): SafeAttemptView | null {
+  const pending = story.pendingSafe;
+  return pending?.playerId === playerId
+    ? { shadowId: pending.shadowId }
+    : null;
+}
+
+export function attemptSafe(
+  story: StoryState,
+  playerId: string,
+  shadowId: string,
+  numbers: number[],
+): SafeResolution {
+  const pending = story.pendingSafe;
+  if (!pending || pending.playerId !== playerId) {
+    throw new RuleError(
+      "NO_PENDING_SAFE",
+      "只有在查看 Safe 后才可以尝试组合。",
+    );
+  }
+  if (pending.shadowId !== shadowId) {
+    throw new RuleError(
+      "SAFE_TARGET_MISMATCH",
+      "这次组合尝试不是针对刚才查看的 Safe。",
+    );
+  }
+  if (
+    numbers.length !== 3 ||
+    numbers.some(
+      (number) => !Number.isInteger(number) || number < 1 || number > 6,
+    )
+  ) {
+    throw new RuleError(
+      "INVALID_SAFE_COMBINATION_INPUT",
+      "Safe 组合必须恰好是三个 1 至 6 的整数。",
+    );
+  }
+
+  const correct =
+    normalizeCombination(numbers).join(",") ===
+    normalizeCombination(story.safeCombination).join(",");
+  story.pendingSafe = null;
+
+  let keyRingGranted = false;
+  if (correct && !story.safeOpened) {
+    story.safeOpened = true;
+    story.faceUp[shadowId] = true;
+    const carried = story.carried[playerId] ?? [];
+    if (!carried.includes(KEY_RING_TILE_ID)) {
+      story.carried[playerId] = [...carried, KEY_RING_TILE_ID];
+      keyRingGranted = true;
+    }
+  }
+
+  const message = correct
+    ? story.safeOpened && keyRingGranted
+      ? "保险箱已打开，你取得 Key Ring。"
+      : "保险箱已经打开。"
+    : "组合错误：本回合立即结束，Safe 保持面朝下。";
+  const previous = story.lastPeek[playerId];
+  if (previous) {
+    story.lastPeek[playerId] = {
+      ...previous,
+      canTake: false,
+      canLeave: false,
+      message,
+    };
+  }
+
+  return { correct, keyRingGranted, message };
+}
+
 export function lastPeekView(
   story: StoryState,
   playerId: string,
@@ -433,8 +582,27 @@ export function carriedTiles(
   );
 }
 
+export function carriedItems(
+  story: StoryState,
+  playerId: string,
+): StoryTileSnapshot[] {
+  return carriedTiles(story, playerId).filter(
+    (tile) => tile.category === "item",
+  );
+}
+
+export function discardCarriedTiles(
+  story: StoryState,
+  playerId: string,
+): StoryTileSnapshot[] {
+  const discarded = carriedTiles(story, playerId);
+  delete story.carried[playerId];
+  return discarded;
+}
+
 export function resetPeekState(story: StoryState): void {
   story.pendingPeek = null;
+  story.pendingSafe = null;
 }
 
 export function shadowSlotsForRoom(
@@ -472,6 +640,18 @@ function publicTile(tile: StoryTileDefinition): StoryTileSnapshot {
     effectText: tile.effectText,
     portable: tile.portable,
   };
+}
+
+function hasCarried(
+  story: StoryState,
+  playerId: string,
+  tileId: string,
+): boolean {
+  return (story.carried[playerId] ?? []).includes(tileId);
+}
+
+function normalizeCombination(numbers: number[]): number[] {
+  return [...numbers].sort((left, right) => left - right);
 }
 
 function requireTile(tileId: string): StoryTileDefinition {
