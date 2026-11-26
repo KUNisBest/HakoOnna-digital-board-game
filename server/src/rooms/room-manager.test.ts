@@ -95,6 +95,15 @@ function createThreePlayerRoom(rooms = createManager()) {
   return { rooms, host, second, third };
 }
 
+function createFourPlayerRoom(rooms = createManager()) {
+  const base = createThreePlayerRoom(rooms);
+  const fourth = rooms.joinRoom(
+    { roomCode: "TEST24", displayName: "四号" },
+    "socket-4",
+  );
+  return { ...base, fourth };
+}
+
 function enterHakoTurn(
   rooms: RoomManager,
   host: ReturnType<typeof createThreePlayerRoom>["host"],
@@ -122,6 +131,37 @@ function enterHakoTurn(
     type: "noise.flip",
     cardPosition: 3,
     actionId: "hako-turn-flip-003",
+  }).snapshot;
+}
+
+function triggerHakoTurnForVisitor(
+  rooms: RoomManager,
+  visitorId: string,
+) {
+  for (const [index, cardPosition] of [5, 4].entries()) {
+    rooms.performAction("TEST24", visitorId, {
+      type: "noise.flip",
+      cardPosition,
+      actionId: `post-death-flip-${index}`,
+    });
+    const moves = rooms.getSnapshot("TEST24", visitorId).board
+      ?.availableMoves;
+    const destination = moves?.[0];
+    assert.ok(destination);
+    rooms.performAction("TEST24", visitorId, {
+      type: "visitor.move",
+      roomId: destination,
+      actionId: `post-death-move-${index}`,
+    });
+    rooms.performAction("TEST24", visitorId, {
+      type: "turn.endVisitor",
+      actionId: `post-death-end-${index}`,
+    });
+  }
+  return rooms.performAction("TEST24", visitorId, {
+    type: "noise.flip",
+    cardPosition: 3,
+    actionId: "post-death-hako-trigger",
   }).snapshot;
 }
 
@@ -686,7 +726,7 @@ test("Hako cannot preview disconnected rooms and can move through fixed stairs",
       ),
     (error: unknown) =>
       error instanceof RuleError &&
-      error.code === "HAKO_ROOM_NOT_CONNECTED",
+      error.code === "ENEMY_ROOM_NOT_CONNECTED",
   );
 });
 
@@ -1267,12 +1307,427 @@ test("a dying visitor publicly discards carried items before becoming Hakobito",
   assert.equal(died.snapshot.you.role, "hakobito");
   assert.deepEqual(died.snapshot.yourItems, []);
   assert.deepEqual(died.snapshot.yourTiles, []);
+  const hakobito = setup.getStory().hakobitoByPlayer[
+    players.host.session.playerId
+  ];
+  assert.ok(hakobito);
+  assert.equal(hakobito.tileId, "ST-HAKOBITO-01");
+  assert.equal(hakobito.shadowId, hallShadow.shadowId);
+  assert.deepEqual(setup.getStory().slots[hallShadow.shadowId], [
+    "ST-HAKO-01",
+    "ST-HAKOBITO-01",
+  ]);
+  const duplicate = setup.rooms.performAction(
+    "TEST24",
+    players.host.session.playerId,
+    {
+      type: "shadow.peek",
+      shadowId: hallShadow.shadowId,
+      actionId: "death-discard-peek-001",
+    },
+  );
+  assert.equal(duplicate.duplicate, true);
+  assert.equal(
+    Object.values(setup.getStory().slots)
+      .flat()
+      .filter((tileId) => tileId === "ST-HAKOBITO-01").length,
+    1,
+  );
   assert.equal(
     setup.rooms
       .getSnapshot("TEST24", players.second.session.playerId)
       .log.some((entry) => entry.includes("Doll Mary")),
     true,
   );
+});
+
+test("two visitor deaths create unique Hakobito slots and final death ends the game", () => {
+  const setup = createManagerWithStoryState();
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  const hallShadow = setup
+    .getBoard()
+    .shadowSlots.find((slot) => slot.roomId === "1f-hall");
+  assert.ok(hallShadow);
+  setup.getStory().slots[hallShadow.shadowId] = ["ST-HAKO-01"];
+
+  setup.rooms.performAction("TEST24", players.host.session.playerId, {
+    type: "noise.flip",
+    cardPosition: 0,
+    actionId: "two-death-host-noise",
+  });
+  setup.rooms.performAction("TEST24", players.host.session.playerId, {
+    type: "shadow.peek",
+    shadowId: hallShadow.shadowId,
+    actionId: "two-death-host-peek",
+  });
+  const secondDeath = setup.rooms.performAction(
+    "TEST24",
+    players.second.session.playerId,
+    {
+      type: "noise.flip",
+      cardPosition: 1,
+      actionId: "two-death-second-noise",
+    },
+  );
+  assert.equal(secondDeath.snapshot.game?.phase, "VISITOR_MAIN_ACTION");
+  const ended = setup.rooms.performAction(
+    "TEST24",
+    players.second.session.playerId,
+    {
+      type: "shadow.peek",
+      shadowId: hallShadow.shadowId,
+      actionId: "two-death-second-peek",
+    },
+  );
+
+  assert.equal(ended.snapshot.game?.phase, "GAME_OVER");
+  assert.equal(ended.snapshot.game?.winner, "hako-onna");
+  assert.equal(
+    setup.getStory().hakobitoByPlayer[players.host.session.playerId]?.tileId,
+    "ST-HAKOBITO-01",
+  );
+  assert.equal(
+    setup.getStory().hakobitoByPlayer[players.second.session.playerId]?.tileId,
+    "ST-HAKOBITO-02",
+  );
+  assert.deepEqual(setup.getStory().slots[hallShadow.shadowId], [
+    "ST-HAKO-01",
+    "ST-HAKOBITO-01",
+    "ST-HAKOBITO-02",
+  ]);
+  for (const [playerId, suffix] of [
+    [players.host.session.playerId, "host"],
+    [players.second.session.playerId, "second"],
+    [players.third.session.playerId, "hako"],
+  ] as const) {
+    assert.throws(
+      () =>
+        setup.rooms.performAction("TEST24", playerId, {
+          type: playerId === players.third.session.playerId
+            ? "turn.endHakoOnna"
+            : "hakobito.finish",
+          actionId: `after-game-over-${suffix}`,
+        }),
+      (error: unknown) =>
+        error instanceof RuleError && error.code === "GAME_OVER",
+    );
+  }
+});
+
+test("Hakobito moves privately during Hako turn, survives reconnect, and blocks Hako end", () => {
+  const setup = createManagerWithStoryState();
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  const hallShadow = setup
+    .getBoard()
+    .shadowSlots.find((slot) => slot.roomId === "1f-hall");
+  assert.ok(hallShadow);
+  setup.getStory().slots[hallShadow.shadowId] = ["ST-HAKO-01"];
+  setup.rooms.performAction("TEST24", players.host.session.playerId, {
+    type: "noise.flip",
+    cardPosition: 0,
+    actionId: "hako-hakobito-death-noise",
+  });
+  setup.rooms.performAction("TEST24", players.host.session.playerId, {
+    type: "shadow.peek",
+    shadowId: hallShadow.shadowId,
+    actionId: "hako-hakobito-death-peek",
+  });
+  triggerHakoTurnForVisitor(
+    setup.rooms,
+    players.second.session.playerId,
+  );
+
+  const hostView = setup.rooms.getSnapshot(
+    "TEST24",
+    players.host.session.playerId,
+  );
+  const hakoView = setup.rooms.getSnapshot(
+    "TEST24",
+    players.third.session.playerId,
+  );
+  const secondView = setup.rooms.getSnapshot(
+    "TEST24",
+    players.second.session.playerId,
+  );
+  assert.ok(hostView.hakobitoState);
+  assert.equal(hostView.hakobitoState.tileId, "ST-HAKOBITO-01");
+  assert.equal(hostView.you.canAct, true);
+  assert.ok(hostView.game?.allowedActions.includes("hakobito.move"));
+  assert.equal(hostView.hakoOnnaState, null);
+  assert.ok(hakoView.hakoOnnaState);
+  assert.equal(hakoView.hakobitoState, null);
+  assert.equal(secondView.hakobitoState, null);
+  assert.equal(secondView.hakoOnnaState, null);
+  assert.deepEqual(secondView.game?.allowedActions, []);
+  assert.equal(
+    JSON.stringify(hakoView).includes("ST-HAKOBITO-01"),
+    false,
+  );
+  assert.throws(
+    () =>
+      setup.rooms.previewHakobitoMove(
+        "TEST24",
+        players.third.session.playerId,
+        "1f-hall",
+      ),
+    (error: unknown) =>
+      error instanceof RuleError && error.code === "NOT_HAKOBITO",
+  );
+  assert.throws(
+    () =>
+      setup.rooms.performAction(
+        "TEST24",
+        players.third.session.playerId,
+        {
+          type: "hakobito.move",
+          roomId: "1f-hall",
+          shadowId: hallShadow.shadowId,
+          flipFaceDown: [],
+          actionId: "hako-fake-hakobito-move",
+        },
+      ),
+    (error: unknown) =>
+      error instanceof RuleError && error.code === "NOT_HAKOBITO",
+  );
+  assert.throws(
+    () =>
+      setup.rooms.performAction("TEST24", players.third.session.playerId, {
+        type: "turn.endHakoOnna",
+        actionId: "hako-blocked-by-hakobito",
+      }),
+    (error: unknown) =>
+      error instanceof RuleError &&
+      error.code === "HAKOBITO_ACTION_PENDING",
+  );
+
+  const preview = setup.rooms.previewHakobitoMove(
+    "TEST24",
+    players.host.session.playerId,
+    "2f-hall",
+  );
+  assert.equal(preview.roomId, "2f-hall");
+  assert.deepEqual(
+    preview.shadows.map((shadow) =>
+      shadow.tiles.map((tile) => tile.id),
+    ),
+    setup
+      .getBoard()
+      .shadowSlots.filter((slot) => slot.roomId === "2f-hall")
+      .map((slot) => setup.getStory().slots[slot.shadowId] ?? []),
+  );
+  const reconnected = setup.rooms.reconnect(
+    {
+      roomCode: "TEST24",
+      playerId: players.host.session.playerId,
+      reconnectToken: players.host.session.reconnectToken,
+    },
+    "socket-1-hakobito-preview",
+  );
+  assert.equal(reconnected.snapshot.hakobitoState?.preview?.roomId, "2f-hall");
+  const targetShadow = setup
+    .getBoard()
+    .shadowSlots.find((slot) => slot.roomId === "2f-hall");
+  assert.ok(targetShadow);
+  const action: GameActionPayload = {
+    type: "hakobito.move",
+    roomId: "2f-hall",
+    shadowId: targetShadow.shadowId,
+    flipFaceDown: [],
+    actionId: "hakobito-stairs-move-001",
+  };
+  const moved = setup.rooms.performAction(
+    "TEST24",
+    players.host.session.playerId,
+    action,
+  );
+  const duplicate = setup.rooms.performAction(
+    "TEST24",
+    players.host.session.playerId,
+    action,
+  );
+  assert.equal(moved.duplicate, false);
+  assert.equal(duplicate.duplicate, true);
+  assert.equal(
+    setup.getStory().hakobitoByPlayer[
+      players.host.session.playerId
+    ]?.shadowId,
+    targetShadow.shadowId,
+  );
+  assert.equal(reconnected.snapshot.hakobitoState?.moveUsed, false);
+  assert.deepEqual(
+    setup.rooms.getSnapshot(
+      "TEST24",
+      players.host.session.playerId,
+    ).hakobitoState?.allowedActions,
+    [],
+  );
+  assert.equal(
+    setup.rooms.getSnapshot(
+      "TEST24",
+      players.third.session.playerId,
+    ).hakoOnnaState?.allHakobitoReady,
+    true,
+  );
+  const ended = setup.rooms.performAction(
+    "TEST24",
+    players.third.session.playerId,
+    {
+      type: "turn.endHakoOnna",
+      actionId: "hako-end-after-hakobito",
+    },
+  );
+  assert.equal(ended.snapshot.game?.phase, "VISITOR_NOISE_STEP");
+});
+
+test("a Hakobito can explicitly decline moving and then Hako can end", () => {
+  const setup = createManagerWithStoryState();
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  const hallShadow = setup
+    .getBoard()
+    .shadowSlots.find((slot) => slot.roomId === "1f-hall");
+  assert.ok(hallShadow);
+  setup.getStory().slots[hallShadow.shadowId] = ["ST-HAKO-01"];
+  setup.rooms.performAction("TEST24", players.host.session.playerId, {
+    type: "noise.flip",
+    cardPosition: 0,
+    actionId: "decline-hakobito-death-noise",
+  });
+  setup.rooms.performAction("TEST24", players.host.session.playerId, {
+    type: "shadow.peek",
+    shadowId: hallShadow.shadowId,
+    actionId: "decline-hakobito-death-peek",
+  });
+  triggerHakoTurnForVisitor(
+    setup.rooms,
+    players.second.session.playerId,
+  );
+  const finished = setup.rooms.performAction(
+    "TEST24",
+    players.host.session.playerId,
+    {
+      type: "hakobito.finish",
+      actionId: "decline-hakobito-finish",
+    },
+  );
+  const duplicate = setup.rooms.performAction(
+    "TEST24",
+    players.host.session.playerId,
+    {
+      type: "hakobito.finish",
+      actionId: "decline-hakobito-finish",
+    },
+  );
+  assert.equal(finished.duplicate, false);
+  assert.equal(duplicate.duplicate, true);
+  assert.equal(finished.snapshot.hakobitoState?.ready, true);
+  assert.equal(finished.snapshot.hakobitoState?.moveUsed, false);
+  setup.rooms.performAction("TEST24", players.third.session.playerId, {
+    type: "turn.endHakoOnna",
+    actionId: "end-after-decline",
+  });
+});
+
+test("two Hakobito control only their own tile and maintain separate locations", () => {
+  const setup = createManagerWithStoryState();
+  const players = createFourPlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  const hallShadow = setup
+    .getBoard()
+    .shadowSlots.find((slot) => slot.roomId === "1f-hall");
+  assert.ok(hallShadow);
+  setup.getStory().slots[hallShadow.shadowId] = ["ST-HAKO-01"];
+  setup.rooms.performAction("TEST24", players.host.session.playerId, {
+    type: "noise.flip",
+    cardPosition: 0,
+    actionId: "multi-hakobito-host-noise",
+  });
+  setup.rooms.performAction("TEST24", players.host.session.playerId, {
+    type: "shadow.peek",
+    shadowId: hallShadow.shadowId,
+    actionId: "multi-hakobito-host-peek",
+  });
+  setup.rooms.performAction("TEST24", players.second.session.playerId, {
+    type: "noise.flip",
+    cardPosition: 1,
+    actionId: "multi-hakobito-second-noise",
+  });
+  setup.rooms.performAction("TEST24", players.second.session.playerId, {
+    type: "shadow.peek",
+    shadowId: hallShadow.shadowId,
+    actionId: "multi-hakobito-second-peek",
+  });
+  triggerHakoTurnForVisitor(
+    setup.rooms,
+    players.fourth.session.playerId,
+  );
+
+  const firstView = setup.rooms.getSnapshot(
+    "TEST24",
+    players.host.session.playerId,
+  );
+  const secondView = setup.rooms.getSnapshot(
+    "TEST24",
+    players.second.session.playerId,
+  );
+  const hakoView = setup.rooms.getSnapshot(
+    "TEST24",
+    players.third.session.playerId,
+  );
+  assert.equal(firstView.hakobitoState?.tileId, "ST-HAKOBITO-01");
+  assert.equal(secondView.hakobitoState?.tileId, "ST-HAKOBITO-02");
+  assert.equal(hakoView.hakobitoState, null);
+  assert.equal(
+    JSON.stringify(hakoView).includes("ST-HAKOBITO-01"),
+    false,
+  );
+
+  const targetRoomId = "2f-hall";
+  const targetShadow = setup
+    .getBoard()
+    .shadowSlots.find((slot) => slot.roomId === targetRoomId);
+  assert.ok(targetShadow);
+  setup.rooms.previewHakobitoMove(
+    "TEST24",
+    players.host.session.playerId,
+    targetRoomId,
+  );
+  setup.rooms.performAction("TEST24", players.host.session.playerId, {
+    type: "hakobito.move",
+    roomId: targetRoomId,
+    shadowId: targetShadow.shadowId,
+    flipFaceDown: [],
+    actionId: "multi-hakobito-first-move",
+  });
+  assert.equal(
+    setup.getStory().hakobitoByPlayer[
+      players.second.session.playerId
+    ]?.shadowId,
+    hallShadow.shadowId,
+  );
+  assert.equal(
+    setup.rooms.getSnapshot(
+      "TEST24",
+      players.second.session.playerId,
+    ).hakobitoState?.currentShadowId,
+    hallShadow.shadowId,
+  );
+  assert.throws(
+    () =>
+      setup.rooms.performAction("TEST24", players.third.session.playerId, {
+        type: "turn.endHakoOnna",
+        actionId: "multi-hakobito-early-hako-end",
+      }),
+    (error: unknown) =>
+      error instanceof RuleError &&
+      error.code === "HAKOBITO_ACTION_PENDING",
+  );
+  setup.rooms.performAction("TEST24", players.second.session.playerId, {
+    type: "hakobito.finish",
+    actionId: "multi-hakobito-second-finish",
+  });
 });
 
 test("reconnect restores the same seat and replaces the old socket", () => {

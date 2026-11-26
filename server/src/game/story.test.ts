@@ -7,15 +7,19 @@ import {
   carriedItems,
   carriedTiles,
   createHakoMovePreview,
+  createHakobitoFromDeath,
+  createHakobitoMovePreview,
   createStoryState,
   discardCarriedTiles,
   lastPeekView,
   moveHakoOnna,
+  moveHakobito,
   peekShadow,
   publicShadows,
   resolvePendingPeek,
   safeAttemptView,
   setHakoPreviewRoom,
+  setHakobitoPreviewRoom,
   STORY_TILE_IDS,
 } from "./story.ts";
 
@@ -372,6 +376,288 @@ test("Hako can move through a door-connected target room", () => {
   });
   assert.equal(board.hakoRoomId, door.toRoomId);
   assert.equal(story.hakoShadowId, targetSlot.shadowId);
+});
+
+test("each dead visitor receives one stable unique Hakobito slot at the death Shadow", () => {
+  const { board, story } = setup();
+  const hakoSlot = board.shadowSlots.find((slot) =>
+    story.slots[slot.shadowId]?.includes("ST-HAKO-01"),
+  );
+  assert.ok(hakoSlot);
+  const first = createHakobitoFromDeath(
+    board,
+    story,
+    "v1",
+    hakoSlot.shadowId,
+  );
+  const duplicate = createHakobitoFromDeath(
+    board,
+    story,
+    "v1",
+    hakoSlot.shadowId,
+  );
+  const second = createHakobitoFromDeath(
+    board,
+    story,
+    "v2",
+    hakoSlot.shadowId,
+  );
+
+  assert.equal(first, duplicate);
+  assert.equal(first.tileId, "ST-HAKOBITO-01");
+  assert.equal(second.tileId, "ST-HAKOBITO-02");
+  assert.equal(first.roomId, hakoSlot.roomId);
+  assert.equal(first.shadowId, hakoSlot.shadowId);
+  assert.deepEqual(story.slots[hakoSlot.shadowId], [
+    "ST-HAKO-01",
+    "ST-HAKOBITO-01",
+    "ST-HAKOBITO-02",
+  ]);
+  assert.equal(
+    Object.values(story.slots)
+      .flat()
+      .filter((tileId) => tileId === "ST-HAKOBITO-01").length,
+    1,
+  );
+});
+
+test("moving one Hakobito from a Hako stack removes only its own tile", () => {
+  const { board, story } = setup();
+  const hakoSlot = board.shadowSlots.find((slot) =>
+    story.slots[slot.shadowId]?.includes("ST-HAKO-01"),
+  );
+  assert.ok(hakoSlot);
+  const first = createHakobitoFromDeath(
+    board,
+    story,
+    "v1",
+    hakoSlot.shadowId,
+  );
+  const second = createHakobitoFromDeath(
+    board,
+    story,
+    "v2",
+    hakoSlot.shadowId,
+  );
+  const targetSlot = board.shadowSlots.find(
+    (slot) =>
+      slot.roomId === hakoSlot.roomId && slot.shadowId !== hakoSlot.shadowId,
+  );
+  assert.ok(targetSlot);
+  const targetOriginal = [
+    ...(story.slots[targetSlot.shadowId] ?? []),
+  ];
+
+  setHakobitoPreviewRoom(story, "v2", hakoSlot.roomId);
+  moveHakobito(board, story, "v2", {
+    roomId: hakoSlot.roomId,
+    shadowId: targetSlot.shadowId,
+    flipFaceDown: [],
+  });
+  assert.deepEqual(story.slots[hakoSlot.shadowId], [
+    "ST-HAKO-01",
+    first.tileId,
+  ]);
+  assert.deepEqual(story.slots[targetSlot.shadowId], [second.tileId]);
+
+  setHakobitoPreviewRoom(story, "v1", hakoSlot.roomId);
+  moveHakobito(board, story, "v1", {
+    roomId: hakoSlot.roomId,
+    shadowId: targetSlot.shadowId,
+    flipFaceDown: [],
+  });
+  assert.deepEqual(story.slots[hakoSlot.shadowId], ["ST-HAKO-01"]);
+  assert.deepEqual(story.slots[targetSlot.shadowId], [
+    second.tileId,
+    first.tileId,
+  ]);
+  assert.deepEqual(
+    second.locationTiles.map((tile) => tile.tileId),
+    targetOriginal,
+  );
+  assert.deepEqual(first.locationTiles, []);
+  setHakobitoPreviewRoom(story, "v1", hakoSlot.roomId);
+  assert.throws(
+    () =>
+      moveHakobito(board, story, "v1", {
+        roomId: hakoSlot.roomId,
+        shadowId: hakoSlot.shadowId,
+        flipFaceDown: [],
+      }),
+    (error: unknown) =>
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "HAKOBITO_ACTION_COMPLETE",
+  );
+});
+
+test("two Hakobito keep independent LOCATION stacks", () => {
+  const { board, story } = setup();
+  const hakoSlot = board.shadowSlots.find((slot) =>
+    story.slots[slot.shadowId]?.includes("ST-HAKO-01"),
+  );
+  assert.ok(hakoSlot);
+  const first = createHakobitoFromDeath(
+    board,
+    story,
+    "v1",
+    hakoSlot.shadowId,
+  );
+  const second = createHakobitoFromDeath(
+    board,
+    story,
+    "v2",
+    hakoSlot.shadowId,
+  );
+  const targets = board.shadowSlots.filter(
+    (slot) =>
+      slot.roomId === hakoSlot.roomId && slot.shadowId !== hakoSlot.shadowId,
+  );
+  assert.ok(targets.length >= 2);
+  const firstTarget = targets[0];
+  const secondTarget = targets[1];
+  assert.ok(firstTarget);
+  assert.ok(secondTarget);
+  story.slots[firstTarget.shadowId] = ["ST-DIARY-08"];
+  story.faceUp[firstTarget.shadowId] = true;
+  story.slots[secondTarget.shadowId] = ["ST-DIARY-09"];
+
+  setHakobitoPreviewRoom(story, "v1", hakoSlot.roomId);
+  moveHakobito(board, story, "v1", {
+    roomId: hakoSlot.roomId,
+    shadowId: firstTarget.shadowId,
+    flipFaceDown: ["ST-DIARY-08"],
+  });
+  setHakobitoPreviewRoom(story, "v2", hakoSlot.roomId);
+  moveHakobito(board, story, "v2", {
+    roomId: hakoSlot.roomId,
+    shadowId: secondTarget.shadowId,
+    flipFaceDown: [],
+  });
+
+  assert.deepEqual(
+    first.locationTiles.map((tile) => tile.tileId),
+    ["ST-DIARY-08"],
+  );
+  assert.equal(first.locationTiles[0]?.faceUp, false);
+  assert.equal(story.faceUp[firstTarget.shadowId], false);
+  assert.deepEqual(
+    second.locationTiles.map((tile) => tile.tileId),
+    ["ST-DIARY-09"],
+  );
+  assert.notEqual(first.locationTiles, second.locationTiles);
+});
+
+test("Hakobito flip validation is atomic and its preview is private data", () => {
+  const { board, story } = setup();
+  const hakoSlot = board.shadowSlots.find((slot) =>
+    story.slots[slot.shadowId]?.includes("ST-HAKO-01"),
+  );
+  assert.ok(hakoSlot);
+  const record = createHakobitoFromDeath(
+    board,
+    story,
+    "v1",
+    hakoSlot.shadowId,
+  );
+  assert.throws(
+    () => createHakobitoMovePreview(board, story, "v1", "basement"),
+    (error: unknown) =>
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "ENEMY_ROOM_NOT_CONNECTED",
+  );
+  const targetSlot = board.shadowSlots.find(
+    (slot) =>
+      slot.roomId === hakoSlot.roomId && slot.shadowId !== hakoSlot.shadowId,
+  );
+  assert.ok(targetSlot);
+  story.slots[targetSlot.shadowId] = ["ST-DIARY-10"];
+  story.faceUp[targetSlot.shadowId] = false;
+  const preview = createHakobitoMovePreview(
+    board,
+    story,
+    "v1",
+    hakoSlot.roomId,
+  );
+  assert.ok(
+    preview.shadows.some((shadow) =>
+      shadow.tiles.some((tile) => tile.id === record.tileId),
+    ),
+  );
+  setHakobitoPreviewRoom(story, "v1", hakoSlot.roomId);
+  const before = JSON.stringify({
+    slots: story.slots,
+    faceUp: story.faceUp,
+    record,
+  });
+  assert.throws(
+    () =>
+      moveHakobito(board, story, "v1", {
+        roomId: hakoSlot.roomId,
+        shadowId: targetSlot.shadowId,
+        flipFaceDown: ["ST-DIARY-10"],
+      }),
+    (error: unknown) =>
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "INVALID_HAKOBITO_FLIP_TARGET",
+  );
+  assert.equal(
+    JSON.stringify({ slots: story.slots, faceUp: story.faceUp, record }),
+    before,
+  );
+});
+
+test("Hakobito movement synchronizes Safe through its own LOCATION", () => {
+  const { board, story } = setup();
+  const hakoSlot = board.shadowSlots.find((slot) =>
+    story.slots[slot.shadowId]?.includes("ST-HAKO-01"),
+  );
+  const safeSlot = board.shadowSlots.find(
+    (slot) => slot.shadowId === story.safeShadowId,
+  );
+  assert.ok(hakoSlot);
+  assert.ok(safeSlot);
+  story.safeOpened = true;
+  story.carried.v1 = ["ST-ITEM-04"];
+  const record = createHakobitoFromDeath(
+    board,
+    story,
+    "v1",
+    hakoSlot.shadowId,
+  );
+  setHakobitoPreviewRoom(story, "v1", "study");
+  moveHakobito(board, story, "v1", {
+    roomId: "study",
+    shadowId: safeSlot.shadowId,
+    flipFaceDown: [],
+  });
+  assert.equal(story.safeShadowId, null);
+  assert.equal(story.safeOpened, true);
+  assert.deepEqual(story.carried.v1, ["ST-ITEM-04"]);
+  assert.deepEqual(
+    record.locationTiles.map((tile) => tile.tileId),
+    ["ST-ITEM-03"],
+  );
+
+  record.moveUsed = false;
+  record.ready = false;
+  setHakobitoPreviewRoom(story, "v1", hakoSlot.roomId);
+  const returnTarget = board.shadowSlots.find(
+    (slot) =>
+      slot.roomId === hakoSlot.roomId && slot.shadowId !== hakoSlot.shadowId,
+  );
+  assert.ok(returnTarget);
+  moveHakobito(board, story, "v1", {
+    roomId: hakoSlot.roomId,
+    shadowId: returnTarget.shadowId,
+    flipFaceDown: [],
+  });
+  assert.equal(story.safeShadowId, safeSlot.shadowId);
+  assert.equal(story.safeOpened, true);
+  assert.deepEqual(story.carried.v1, ["ST-ITEM-04"]);
+  assert.deepEqual(story.slots[safeSlot.shadowId], ["ST-ITEM-03"]);
 });
 
 test("portable Peek requires a take-or-leave decision and replaces the slot", () => {

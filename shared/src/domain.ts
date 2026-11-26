@@ -119,6 +119,22 @@ export interface HakoTurnView {
   moveUsed: boolean;
   allowedActions: string[];
   preview: HakoMovePreview | null;
+  allHakobitoReady: boolean;
+}
+
+export type HakobitoMovePreview = HakoMovePreview;
+
+export interface HakobitoTurnView {
+  playerId: string;
+  tileId: string;
+  currentRoomId: string;
+  currentShadowId: string;
+  legalRoomIds: string[];
+  canMove: boolean;
+  moveUsed: boolean;
+  ready: boolean;
+  allowedActions: string[];
+  preview: HakobitoMovePreview | null;
 }
 
 export interface RoomSnapshot {
@@ -148,6 +164,8 @@ export interface RoomSnapshot {
   safeAttempt: SafeAttemptView | null;
   /** 仅在箱女本人的 HAKO_TURN 中带有秘密位置和预览。 */
   hakoOnnaState: HakoTurnView | null;
+  /** 仅发送给对应死亡玩家本人。 */
+  hakobitoState: HakobitoTurnView | null;
   log: string[];
 }
 

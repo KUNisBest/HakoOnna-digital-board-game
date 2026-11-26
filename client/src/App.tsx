@@ -9,9 +9,11 @@ import {
 
 import {
   createRoom,
+  cancelHakobitoMovePreview,
   cancelHakoMovePreview,
   joinRoom,
   performAction,
+  previewHakobitoMove,
   previewHakoMove,
   reconnectRoom,
   socket,
@@ -22,6 +24,7 @@ import type {
   GameActionPayload,
   HakoMovePreview,
   HakoTurnView,
+  HakobitoTurnView,
   MapRoomSnapshot,
   MapShadowSnapshot,
   MapTileSnapshot,
@@ -186,6 +189,18 @@ export function App() {
   async function handleHakoPreviewCancel() {
     await withBusy(async () => {
       await cancelHakoMovePreview();
+    });
+  }
+
+  async function handleHakobitoPreview(roomId: string) {
+    await withBusy(async () => {
+      await previewHakobitoMove(roomId);
+    });
+  }
+
+  async function handleHakobitoPreviewCancel() {
+    await withBusy(async () => {
+      await cancelHakobitoMovePreview();
     });
   }
 
@@ -362,7 +377,14 @@ export function App() {
             <p className="rail-title">在场者</p>
             {snapshot.players.map((player) => (
               <div
-                className={`player-row${player.playerId === game.actorId ? " active" : ""}`}
+                className={`player-row${
+                  player.playerId === game.actorId ||
+                  (game.phase === "HAKO_TURN" &&
+                    (player.role === "hako-onna" ||
+                      player.role === "hakobito"))
+                    ? " active"
+                    : ""
+                }`}
                 key={player.playerId}
               >
                 <span className="presence-dot" data-online={player.connected} />
@@ -445,7 +467,9 @@ export function App() {
                       ? game.winner === "hako-onna"
                         ? "所有访客都已死亡，箱女获胜。"
                         : "访客完成了逃脱条件。"
-                      : "箱女行动。结束回合后，六张杂音牌会重新洗混。"}
+                      : snapshot.you.role === "hakobito"
+                        ? "Hakobito 与箱女同时行动。你可以秘密移动一次，或明确选择本轮不移动。"
+                        : "箱女行动。所有 Hakobito 完成后才能结束回合。"}
               </p>
             </div>
 
@@ -524,6 +548,34 @@ export function App() {
                         roomId: preview.roomId,
                         shadowId,
                         flipFaceDown,
+                        actionId: newActionId(),
+                      })
+                    }
+                  />
+                ) : null}
+                {snapshot.hakobitoState ? (
+                  <HakobitoTurnPanel
+                    state={snapshot.hakobitoState}
+                    board={snapshot.board}
+                    busy={busy}
+                    onPreview={(roomId) =>
+                      void handleHakobitoPreview(roomId)
+                    }
+                    onCancelPreview={() =>
+                      void handleHakobitoPreviewCancel()
+                    }
+                    onMove={(preview, shadowId, flipFaceDown) =>
+                      void handleAction({
+                        type: "hakobito.move",
+                        roomId: preview.roomId,
+                        shadowId,
+                        flipFaceDown,
+                        actionId: newActionId(),
+                      })
+                    }
+                    onFinish={() =>
+                      void handleAction({
+                        type: "hakobito.finish",
                         actionId: newActionId(),
                       })
                     }
@@ -612,7 +664,9 @@ export function App() {
                             : "选择移动或查看暗格"
                       : game.phase === "GAME_OVER"
                         ? "本局已结束"
-                        : "箱女行动"}
+                        : snapshot.you.role === "hakobito"
+                          ? "Hakobito 秘密行动"
+                          : "箱女行动"}
                 </strong>
               </div>
               {snapshot.you.canAct &&
@@ -675,18 +729,32 @@ export function App() {
                   <span className="waiting-chip">地图上选择房间或暗格</span>
                 )
               ) : snapshot.you.canAct && game.phase === "HAKO_TURN" ? (
-                <button
-                  className="danger-button compact"
-                  disabled={busy}
-                  onClick={() =>
-                    void handleAction({
-                      type: "turn.endHakoOnna",
-                      actionId: newActionId(),
-                    })
-                  }
-                >
-                  结束箱女回合
-                </button>
+                snapshot.hakoOnnaState ? (
+                  <button
+                    className="danger-button compact"
+                    disabled={
+                      busy ||
+                      !game.allowedActions.includes("turn.endHakoOnna")
+                    }
+                    title={
+                      game.allowedActions.includes("turn.endHakoOnna")
+                        ? "结束箱女回合并重置杂音"
+                        : "等待所有 Hakobito 完成本回合行动"
+                    }
+                    onClick={() =>
+                      void handleAction({
+                        type: "turn.endHakoOnna",
+                        actionId: newActionId(),
+                      })
+                    }
+                  >
+                    结束箱女回合
+                  </button>
+                ) : (
+                  <span className="waiting-chip">
+                    在上方完成移动或选择本轮不移动
+                  </span>
+                )
               ) : (
                 <span className="waiting-chip">
                   {game.phase === "GAME_OVER"
@@ -739,11 +807,118 @@ function HakoTurnPanel({
     flipFaceDown: string[],
   ) => void;
 }) {
+  return (
+    <SecretMovePanel
+      roleLabel="HAKO ONNA ONLY"
+      currentRoomId={state.currentRoomId}
+      currentShadowId={state.currentShadowId}
+      legalRoomIds={state.legalRoomIds}
+      canMove={state.canMove}
+      moveUsed={state.moveUsed}
+      ready={false}
+      preview={state.preview}
+      board={board}
+      busy={busy}
+      completedText="本次移动已完成"
+      notice={
+        state.allHakobitoReady
+          ? null
+          : "等待所有 Hakobito 完成本回合行动后，才能结束箱女回合。"
+      }
+      onPreview={onPreview}
+      onCancelPreview={onCancelPreview}
+      onMove={onMove}
+    />
+  );
+}
+
+function HakobitoTurnPanel({
+  state,
+  board,
+  busy,
+  onPreview,
+  onCancelPreview,
+  onMove,
+  onFinish,
+}: {
+  state: HakobitoTurnView;
+  board: PublicBoardView;
+  busy: boolean;
+  onPreview: (roomId: string) => void;
+  onCancelPreview: () => void;
+  onMove: (
+    preview: HakoMovePreview,
+    shadowId: string,
+    flipFaceDown: string[],
+  ) => void;
+  onFinish: () => void;
+}) {
+  return (
+    <SecretMovePanel
+      roleLabel="HAKOBITO ONLY"
+      currentRoomId={state.currentRoomId}
+      currentShadowId={state.currentShadowId}
+      legalRoomIds={state.legalRoomIds}
+      canMove={state.canMove}
+      moveUsed={state.moveUsed}
+      ready={state.ready}
+      preview={state.preview}
+      board={board}
+      busy={busy}
+      completedText={
+        state.moveUsed ? "本次移动已完成" : "本轮选择不移动"
+      }
+      onPreview={onPreview}
+      onCancelPreview={onCancelPreview}
+      onMove={onMove}
+      onFinish={onFinish}
+    />
+  );
+}
+
+function SecretMovePanel({
+  roleLabel,
+  currentRoomId,
+  currentShadowId,
+  legalRoomIds,
+  canMove,
+  moveUsed,
+  ready,
+  preview,
+  board,
+  busy,
+  completedText,
+  notice,
+  onPreview,
+  onCancelPreview,
+  onMove,
+  onFinish,
+}: {
+  roleLabel: string;
+  currentRoomId: string;
+  currentShadowId: string;
+  legalRoomIds: string[];
+  canMove: boolean;
+  moveUsed: boolean;
+  ready: boolean;
+  preview: HakoMovePreview | null;
+  board: PublicBoardView;
+  busy: boolean;
+  completedText: string;
+  notice?: string | null;
+  onPreview: (roomId: string) => void;
+  onCancelPreview: () => void;
+  onMove: (
+    preview: HakoMovePreview,
+    shadowId: string,
+    flipFaceDown: string[],
+  ) => void;
+  onFinish?: () => void;
+}) {
   const [selectedShadowId, setSelectedShadowId] = useState<string | null>(
     null,
   );
   const [flipFaceDown, setFlipFaceDown] = useState<string[]>([]);
-  const preview = state.preview;
 
   useEffect(() => {
     setSelectedShadowId(null);
@@ -762,40 +937,53 @@ function HakoTurnPanel({
     ) ?? [];
 
   return (
-    <section className="hako-console" aria-label="箱女秘密移动控制台">
+    <section className="hako-console" aria-label={`${roleLabel} 秘密移动控制台`}>
       <div className="hako-console-head">
         <div>
-          <p className="eyebrow">HAKO ONNA ONLY · 秘密移动</p>
+          <p className="eyebrow">{roleLabel} · 秘密移动</p>
           <h3>你的位置</h3>
           <strong>
-            {roomLabel(state.currentRoomId)} · Shadow{" "}
-            {shadowNumber(state.currentShadowId)}
+            {roomLabel(currentRoomId)} · Shadow{" "}
+            {shadowNumber(currentShadowId)}
           </strong>
         </div>
-        <span className={state.moveUsed ? "hako-move-used" : ""}>
-          {state.moveUsed ? "本次移动已完成" : "本回合可移动一次"}
+        <span className={moveUsed || ready ? "hako-move-used" : ""}>
+          {moveUsed || ready ? completedText : "本回合可移动一次"}
         </span>
       </div>
 
-      {!state.moveUsed && !preview ? (
+      {notice ? <p className="hako-waiting-note">{notice}</p> : null}
+
+      {canMove && !moveUsed && !ready && !preview ? (
         <div className="hako-target-list">
           <p>选择要私下查看的房间。预览不会公开，也不会改变棋盘。</p>
-          {state.legalRoomIds.map((roomId) => (
+          {legalRoomIds.map((roomId) => (
             <button
               key={roomId}
               type="button"
               className={
-                roomId === state.currentRoomId ? "current" : undefined
+                roomId === currentRoomId ? "current" : undefined
               }
               disabled={busy}
               onClick={() => onPreview(roomId)}
             >
               <span>{roomLabel(roomId)}</span>
               <small>
-                {roomId === state.currentRoomId ? "当前房间" : "直接相连"}
+                {roomId === currentRoomId ? "当前房间" : "直接相连"}
               </small>
             </button>
           ))}
+          {onFinish ? (
+            <button
+              className="hako-finish-without-move"
+              type="button"
+              disabled={busy}
+              onClick={onFinish}
+            >
+              <span>本轮不移动</span>
+              <small>保持当前位置并完成本次 Hakobito 行动</small>
+            </button>
+          ) : null}
         </div>
       ) : null}
 

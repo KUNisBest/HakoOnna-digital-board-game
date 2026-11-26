@@ -5,6 +5,7 @@ import {
   createRoomPayloadSchema,
   gameActionPayloadSchema,
   hakoMovePreviewPayloadSchema,
+  hakobitoMovePreviewPayloadSchema,
   joinRoomPayloadSchema,
   reconnectPayloadSchema,
   roomCodeSchema,
@@ -80,6 +81,17 @@ test("all supported game actions require a usable actionId", () => {
       flipFaceDown: ["ST-DIARY-01"],
       actionId: "action-010",
     },
+    {
+      type: "hakobito.move",
+      roomId: "living-room",
+      shadowId: "living-room-shadow-1",
+      flipFaceDown: ["ST-DIARY-02"],
+      actionId: "action-011",
+    },
+    {
+      type: "hakobito.finish",
+      actionId: "action-012",
+    },
   ];
 
   for (const action of actions) {
@@ -141,6 +153,18 @@ test("all supported game actions require a usable actionId", () => {
       roomId: "living-room",
       hakoShadowId: "secret",
     }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "hakobito.move",
+      roomId: "living-room",
+      shadowId: "living-room-shadow-1",
+      actionId: "action-014",
+    }),
+  );
+  assert.deepEqual(
+    hakobitoMovePreviewPayloadSchema.parse({ roomId: "living-room" }),
+    { roomId: "living-room" },
   );
 });
 

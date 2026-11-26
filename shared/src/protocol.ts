@@ -59,6 +59,7 @@ export const hakoMovePreviewPayloadSchema = z
     roomId: roomIdSchema,
   })
   .strict();
+export const hakobitoMovePreviewPayloadSchema = hakoMovePreviewPayloadSchema;
 
 export const gameActionPayloadSchema = z.discriminatedUnion("type", [
   // 杂音阶段动作。
@@ -126,6 +127,27 @@ export const gameActionPayloadSchema = z.discriminatedUnion("type", [
       actionId: actionIdSchema,
     })
     .strict(),
+  z
+    .object({
+      type: z.literal("hakobito.move"),
+      roomId: roomIdSchema,
+      shadowId: shadowIdSchema,
+      flipFaceDown: z
+        .array(storyTileIdSchema)
+        .max(25)
+        .refine(
+          (tileIds) => new Set(tileIds).size === tileIds.length,
+          "翻回背面的板块不能重复。",
+        ),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("hakobito.finish"),
+      actionId: actionIdSchema,
+    })
+    .strict(),
 ]);
 
 export type CreateRoomPayload = z.infer<typeof createRoomPayloadSchema>;
@@ -133,6 +155,9 @@ export type JoinRoomPayload = z.infer<typeof joinRoomPayloadSchema>;
 export type ReconnectPayload = z.infer<typeof reconnectPayloadSchema>;
 export type HakoMovePreviewPayload = z.infer<
   typeof hakoMovePreviewPayloadSchema
+>;
+export type HakobitoMovePreviewPayload = z.infer<
+  typeof hakobitoMovePreviewPayloadSchema
 >;
 export type GameActionPayload = z.infer<typeof gameActionPayloadSchema>;
 

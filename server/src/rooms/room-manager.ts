@@ -7,6 +7,8 @@ import type {
   GameActionPayload,
   HakoMovePreview,
   HakoTurnView,
+  HakobitoMovePreview,
+  HakobitoTurnView,
   JoinRoomPayload,
   PeekResultView,
   PlayerRole,
@@ -36,13 +38,19 @@ import {
   attemptSafe,
   carriedItems,
   carriedTiles,
+  clearHakobitoPreview,
   clearHakoPreview,
+  createHakobitoFromDeath,
+  createHakobitoMovePreview,
   createStoryState,
   createHakoMovePreview,
   discardCarriedTiles,
   hakoTurnView,
+  hakobitoTurnView,
+  isAllHakobitoReady,
   lastPeekView,
   moveHakoOnna,
+  moveHakobito,
   peekShadow,
   pendingPeekView,
   publicShadows,
@@ -51,6 +59,8 @@ import {
   resolvePendingPeek,
   safeAttemptView,
   setHakoPreviewRoom,
+  setHakobitoPreviewRoom,
+  finishHakobitoTurn,
   shadowSlotsForRoom,
   type StoryState,
 } from "../game/story.ts";
@@ -398,6 +408,58 @@ export class RoomManager {
       };
     }
 
+    if (action.type === "hakobito.move") {
+      if (room.game.phase !== "HAKO_TURN") {
+        throw new RuleError(
+          "INVALID_PHASE",
+          "Hakobito 只能在箱女回合移动。",
+        );
+      }
+      if (this.#requirePlayer(room, playerId).role !== "hakobito") {
+        throw new RuleError(
+          "NOT_HAKOBITO",
+          "只有对应死亡玩家本人可以移动该 Hakobito。",
+        );
+      }
+      moveHakobito(room.board, room.story, playerId, {
+        roomId: action.roomId,
+        shadowId: action.shadowId,
+        flipFaceDown: action.flipFaceDown,
+      });
+      room.revision += 1;
+      room.processedActions[action.actionId] = signature;
+      this.#appendLog(room, "一名 Hakobito 完成了秘密移动。");
+      this.#touch(room);
+      return {
+        snapshot: this.#snapshotFor(room, playerId),
+        duplicate: false,
+      };
+    }
+
+    if (action.type === "hakobito.finish") {
+      if (room.game.phase !== "HAKO_TURN") {
+        throw new RuleError(
+          "INVALID_PHASE",
+          "Hakobito 只能在箱女回合完成行动。",
+        );
+      }
+      if (this.#requirePlayer(room, playerId).role !== "hakobito") {
+        throw new RuleError(
+          "NOT_HAKOBITO",
+          "只有对应死亡玩家本人可以结束 Hakobito 行动。",
+        );
+      }
+      finishHakobitoTurn(room.story, playerId);
+      room.revision += 1;
+      room.processedActions[action.actionId] = signature;
+      this.#appendLog(room, "一名 Hakobito 本轮不移动。");
+      this.#touch(room);
+      return {
+        snapshot: this.#snapshotFor(room, playerId),
+        duplicate: false,
+      };
+    }
+
     if (action.type === "safe.attempt") {
       if (room.game.phase !== "VISITOR_MAIN_ACTION") {
         throw new RuleError(
@@ -497,7 +559,11 @@ export class RoomManager {
         `${this.#requirePlayer(room, playerId).displayName} 查看了${roomName(shadow.roomId)}的一个暗格。`,
       );
       if (result.outcome === "hazard") {
-        this.#turnVisitorIntoHakobito(room, playerId);
+        this.#turnVisitorIntoHakobito(
+          room,
+          playerId,
+          action.shadowId,
+        );
       } else if (result.outcome === "visitors-win") {
         room.game = visitorsWin(room.game);
         this.#appendLog(
@@ -547,6 +613,16 @@ export class RoomManager {
         snapshot: this.#snapshotFor(room, playerId),
         duplicate: false,
       };
+    }
+
+    if (
+      action.type === "turn.endHakoOnna" &&
+      !isAllHakobitoReady(room.story)
+    ) {
+      throw new RuleError(
+        "HAKOBITO_ACTION_PENDING",
+        "仍有 Hakobito 未完成本回合行动。",
+      );
     }
 
     let result;
@@ -669,6 +745,68 @@ export class RoomManager {
     return null;
   }
 
+  previewHakobitoMove(
+    roomCode: string,
+    playerId: string,
+    roomId: string,
+  ): HakobitoMovePreview {
+    const room = this.#requireRoom(roomCode);
+    this.#requirePlayer(room, playerId);
+    const { game, board, story } = this.#requireStoryGame(room);
+    if (game.phase !== "HAKO_TURN") {
+      throw new RuleError(
+        "INVALID_PHASE",
+        "Hakobito 只能在箱女回合预览移动目标。",
+      );
+    }
+    if (this.#requirePlayer(room, playerId).role !== "hakobito") {
+      throw new RuleError(
+        "NOT_HAKOBITO",
+        "只有对应死亡玩家本人可以查看 Hakobito 的预览。",
+      );
+    }
+    const record = story.hakobitoByPlayer[playerId];
+    if (!record) {
+      throw new RuleError(
+        "NOT_HAKOBITO",
+        "该玩家没有可控制的 Hakobito。",
+      );
+    }
+    if (record.moveUsed || record.ready) {
+      throw new RuleError(
+        "HAKOBITO_ACTION_COMPLETE",
+        "本次箱女回合的 Hakobito 行动已经完成。",
+      );
+    }
+    const preview = createHakobitoMovePreview(
+      board,
+      story,
+      playerId,
+      roomId,
+    );
+    setHakobitoPreviewRoom(story, playerId, roomId);
+    this.#touch(room);
+    return preview;
+  }
+
+  cancelHakobitoMovePreview(roomCode: string, playerId: string): null {
+    const room = this.#requireRoom(roomCode);
+    this.#requirePlayer(room, playerId);
+    const { game, story } = this.#requireStoryGame(room);
+    if (
+      game.phase !== "HAKO_TURN" ||
+      this.#requirePlayer(room, playerId).role !== "hakobito"
+    ) {
+      throw new RuleError(
+        "NOT_HAKOBITO",
+        "只有对应死亡玩家本人可以取消 Hakobito 预览。",
+      );
+    }
+    clearHakobitoPreview(story, playerId);
+    this.#touch(room);
+    return null;
+  }
+
   getSnapshot(roomCode: string, playerId: string): RoomSnapshot {
     const room = this.#requireRoom(roomCode);
     this.#requirePlayer(room, playerId);
@@ -710,7 +848,11 @@ export class RoomManager {
     );
   }
 
-  #turnVisitorIntoHakobito(room: RoomRecord, playerId: string): void {
+  #turnVisitorIntoHakobito(
+    room: RoomRecord,
+    playerId: string,
+    deathShadowId: string,
+  ): void {
     if (!room.game || !room.board || !room.story) {
       throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
     }
@@ -725,6 +867,12 @@ export class RoomManager {
           .join("、")}。`,
       );
     }
+    createHakobitoFromDeath(
+      room.board,
+      room.story,
+      playerId,
+      deathShadowId,
+    );
     // 死亡角色退出访客顺序；最后一名访客死亡时核心状态转为箱女胜利。
     room.game = eliminateVisitor(room.game, playerId);
     player.role = "hakobito";
@@ -823,8 +971,14 @@ export class RoomManager {
   #snapshotFor(room: RoomRecord, viewerId: string): RoomSnapshot {
     const viewer = this.#requirePlayer(room, viewerId);
     const game = room.game ? publicNoiseView(room.game) : null;
+    const viewerHakobitoState =
+      room.board && room.story && room.game?.phase === "HAKO_TURN"
+        ? hakobitoTurnView(room.board, room.story, viewerId)
+        : null;
     const canAct =
-      game?.actorId === viewerId && game.phase !== "GAME_OVER";
+      game?.phase !== "GAME_OVER" &&
+      (game?.actorId === viewerId ||
+        (viewerHakobitoState?.allowedActions.length ?? 0) > 0);
     let board: PublicBoardView | null = null;
     let pendingPeek: PeekResultView | null = null;
     let lastPeek: PeekResultView | null = null;
@@ -832,6 +986,7 @@ export class RoomManager {
     let yourItems: StoryTileSnapshot[] = [];
     let safeAttempt: SafeAttemptView | null = null;
     let hakoState: HakoTurnView | null = null;
+    let hakobitoState: HakobitoTurnView | null = null;
     // 同一份房间状态按查看者重新裁剪，隐藏内容和动作权限不共享。
     if (room.board && room.game && room.story) {
       const pending = room.story.pendingPeek !== null;
@@ -879,6 +1034,20 @@ export class RoomManager {
       ) {
         hakoState = hakoTurnView(room.board, room.story);
         game.allowedActions = [...hakoState.allowedActions];
+      } else if (
+        game &&
+        canAct &&
+        room.game.phase === "HAKO_TURN" &&
+        viewerHakobitoState
+      ) {
+        hakobitoState = viewerHakobitoState;
+        game.allowedActions = [...hakobitoState.allowedActions];
+      }
+      if (
+        room.game.phase === "HAKO_TURN" &&
+        viewer.role === "hakobito"
+      ) {
+        hakobitoState = viewerHakobitoState;
       }
       board = {
         tiles: publicBoardTiles(room.board.tiles),
@@ -952,6 +1121,7 @@ export class RoomManager {
       yourItems,
       safeAttempt,
       hakoOnnaState: hakoState,
+      hakobitoState,
       log: [...room.eventLog],
     };
   }
@@ -1053,6 +1223,10 @@ function actionSignature(
       return `${action.type}:${playerId}:${action.shadowId}:${action.numbers.join(",")}`;
     case "hako.move":
       return `${action.type}:${playerId}:${action.roomId}:${action.shadowId}:${[...action.flipFaceDown].sort().join(",")}`;
+    case "hakobito.move":
+      return `${action.type}:${playerId}:${action.roomId}:${action.shadowId}:${[...action.flipFaceDown].sort().join(",")}`;
+    case "hakobito.finish":
+      return `${action.type}:${playerId}`;
     case "shadow.take":
     case "shadow.leave":
     case "turn.endVisitor":
