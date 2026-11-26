@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>箱女 · 故事板块母版</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; background: #100e0c; }
+    body {
+      color: #e8ddc8;
+      font-family: "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(142,32,39,.16), transparent 32rem),
+        linear-gradient(135deg, #181411, #090807 58%, #17100f);
+      padding: 34px 36px 44px;
+    }
+    header { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 22px; }
+    h1 { margin: 0; font: 700 34px/1 Georgia, "Palatino Linotype", serif; letter-spacing: 2px; color: #e8ddc8; }
+    .kicker { margin: 8px 0 0; color: #bfa66f; font-size: 11px; letter-spacing: 3px; text-transform: uppercase; }
+    .status { border: 1px solid #9a7747; padding: 10px 14px; color: #e1b65a; font: 700 11px/1.5 "Arial Narrow", sans-serif; letter-spacing: 2px; text-align: right; }
+    .grid { display: grid; grid-template-columns: repeat(6, 216px); gap: 18px; }
+    .tile { margin: 0; min-width: 0; }
+    .art { width: 216px; height: 216px; background: transparent; }
+    .art img { display: block; width: 100%; height: 100%; }
+    figcaption { padding: 5px 3px 0; display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
+    figcaption b { color: #c4a76b; font: 700 9px/1.3 "Arial Narrow", sans-serif; letter-spacing: .8px; white-space: nowrap; }
+    figcaption span { color: #8e8375; font-size: 9px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .states { margin-top: 26px; border-top: 1px solid rgba(154,119,71,.45); padding-top: 18px; }
+    .section-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+    .section-head span { color: #c4a76b; font: 700 13px/1 "Arial Narrow", sans-serif; letter-spacing: 3px; }
+    .section-head small { color: #76695b; font-size: 9px; letter-spacing: 1.4px; }
+    .state-grid { display: grid; grid-template-columns: repeat(4, 216px); gap: 18px; }
+    .state { margin: 0; }
+    .state-art { width: 216px; height: 216px; transition: filter .2s, box-shadow .2s; }
+    .state-art img { display: block; width: 100%; height: 100%; }
+    .state figcaption { display: flex; flex-direction: column; gap: 2px; }
+    .state figcaption b { color: #e1b65a; }
+    .state figcaption span { color: #8e8375; font-size: 9px; }
+    .state-selected .state-art { box-shadow: 0 0 0 2px #c4a76b, 0 0 24px rgba(196,167,107,.5); border-radius: 22px; filter: brightness(1.08) saturate(1.08); }
+    .state-taken .state-art { filter: grayscale(.78) brightness(.42); opacity: .6; }
+    footer { margin-top: 24px; display: flex; justify-content: space-between; color: #6e6257; font: 10px/1.5 "Arial Narrow", sans-serif; letter-spacing: 1.2px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>故事板块母版 · Archive Afterimage</h1>
+      <p class="kicker">WizKids English 4th Edition reference · all art provisional</p>
+    </div>
+    <div class="status">35 UNIQUE FRONTS<br>1 SHARED BACK<br>58 STABLE IDS</div>
+  </header>
+  <main class="grid"><figure class="tile">
+        <div class="art"><img src="../fronts/empty/ST-EMPTY-01-front.svg" alt="Empty" loading="eager"></div>
+        <figcaption><b>ST-EMPTY-01</b><span>Empty</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/diary/ST-DIARY-01-front.svg" alt="Diary Page 1" loading="eager"></div>
+        <figcaption><b>ST-DIARY-01</b><span>Diary Page 1</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/diary/ST-DIARY-02-front.svg" alt="Diary Page 2" loading="eager"></div>
+        <figcaption><b>ST-DIARY-02</b><span>Diary Page 2</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/diary/ST-DIARY-03-front.svg" alt="Diary Page 3" loading="eager"></div>
+        <figcaption><b>ST-DIARY-03</b><span>Diary Page 3</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/diary/ST-DIARY-04-front.svg" alt="Diary Page 4" loading="eager"></div>
+        <figcaption><b>ST-DIARY-04</b><span>Diary Page 4</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/diary/ST-DIARY-05-front.svg" alt="Diary Page 5" loading="eager"></div>
+        <figcaption><b>ST-DIARY-05</b><span>Diary Page 5</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/diary/ST-DIARY-06-front.svg" alt="Diary Page 6" loading="eager"></div>
+        <figcaption><b>ST-DIARY-06</b><span>Diary Page 6</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/diary/ST-DIARY-07-front.svg" alt="Diary Page 7" loading="eager"></div>
+        <figcaption><b>ST-DIARY-07</b><span>Diary Page 7</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/diary/ST-DIARY-08-front.svg" alt="Diary Page 8" loading="eager"></div>
+        <figcaption><b>ST-DIARY-08</b><span>Diary Page 8</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/diary/ST-DIARY-09-front.svg" alt="Diary Page 9" loading="eager"></div>
+        <figcaption><b>ST-DIARY-09</b><span>Diary Page 9</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/diary/ST-DIARY-10-front.svg" alt="Diary Page 10" loading="eager"></div>
+        <figcaption><b>ST-DIARY-10</b><span>Diary Page 10</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/combination/ST-COMBINATION-01-front.svg" alt="Combination 1" loading="eager"></div>
+        <figcaption><b>ST-COMBINATION-01</b><span>Combination 1</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/combination/ST-COMBINATION-02-front.svg" alt="Combination 2" loading="eager"></div>
+        <figcaption><b>ST-COMBINATION-02</b><span>Combination 2</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/combination/ST-COMBINATION-03-front.svg" alt="Combination 3" loading="eager"></div>
+        <figcaption><b>ST-COMBINATION-03</b><span>Combination 3</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/combination/ST-COMBINATION-04-front.svg" alt="Combination 4" loading="eager"></div>
+        <figcaption><b>ST-COMBINATION-04</b><span>Combination 4</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/combination/ST-COMBINATION-05-front.svg" alt="Combination 5" loading="eager"></div>
+        <figcaption><b>ST-COMBINATION-05</b><span>Combination 5</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/combination/ST-COMBINATION-06-front.svg" alt="Combination 6" loading="eager"></div>
+        <figcaption><b>ST-COMBINATION-06</b><span>Combination 6</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/hakobito/ST-HAKOBITO-01-front.svg" alt="Hakobito Color Slot 01" loading="eager"></div>
+        <figcaption><b>ST-HAKOBITO-01</b><span>Hakobito Color Slot 01</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/hakobito/ST-HAKOBITO-02-front.svg" alt="Hakobito Color Slot 02" loading="eager"></div>
+        <figcaption><b>ST-HAKOBITO-02</b><span>Hakobito Color Slot 02</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/hakobito/ST-HAKOBITO-03-front.svg" alt="Hakobito Color Slot 03" loading="eager"></div>
+        <figcaption><b>ST-HAKOBITO-03</b><span>Hakobito Color Slot 03</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/hakobito/ST-HAKOBITO-04-front.svg" alt="Hakobito Color Slot 04" loading="eager"></div>
+        <figcaption><b>ST-HAKOBITO-04</b><span>Hakobito Color Slot 04</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/item/ST-ITEM-01-front.svg" alt="Bones" loading="eager"></div>
+        <figcaption><b>ST-ITEM-01</b><span>Bones</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/item/ST-ITEM-02-front.svg" alt="Secret Exit" loading="eager"></div>
+        <figcaption><b>ST-ITEM-02</b><span>Secret Exit</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/item/ST-ITEM-03-front.svg" alt="Safe" loading="eager"></div>
+        <figcaption><b>ST-ITEM-03</b><span>Safe</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/item/ST-ITEM-04-front.svg" alt="Key Ring" loading="eager"></div>
+        <figcaption><b>ST-ITEM-04</b><span>Key Ring</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/item/ST-ITEM-05-front.svg" alt="Doll Mary" loading="eager"></div>
+        <figcaption><b>ST-ITEM-05</b><span>Doll Mary</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/item/ST-ITEM-06-front.svg" alt="Fire Extinguisher" loading="eager"></div>
+        <figcaption><b>ST-ITEM-06</b><span>Fire Extinguisher</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/item/ST-ITEM-07-front.svg" alt="Strange Charm" loading="eager"></div>
+        <figcaption><b>ST-ITEM-07</b><span>Strange Charm</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/item/ST-ITEM-08-front.svg" alt="Wooden Stake" loading="eager"></div>
+        <figcaption><b>ST-ITEM-08</b><span>Wooden Stake</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/item/ST-ITEM-09-front.svg" alt="Rusty Chain" loading="eager"></div>
+        <figcaption><b>ST-ITEM-09</b><span>Rusty Chain</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/item/ST-ITEM-10-front.svg" alt="Gasoline" loading="eager"></div>
+        <figcaption><b>ST-ITEM-10</b><span>Gasoline</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/weakness/ST-WEAKNESS-01-front.svg" alt="Wooden Stake" loading="eager"></div>
+        <figcaption><b>ST-WEAKNESS-01</b><span>Wooden Stake</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/weakness/ST-WEAKNESS-02-front.svg" alt="Rusty Chain" loading="eager"></div>
+        <figcaption><b>ST-WEAKNESS-02</b><span>Rusty Chain</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/weakness/ST-WEAKNESS-03-front.svg" alt="Gasoline" loading="eager"></div>
+        <figcaption><b>ST-WEAKNESS-03</b><span>Gasoline</span></figcaption>
+      </figure><figure class="tile">
+        <div class="art"><img src="../fronts/hako-onna/ST-HAKO-01-front.svg" alt="Hako Onna" loading="eager"></div>
+        <figcaption><b>ST-HAKO-01</b><span>Hako Onna</span></figcaption>
+      </figure>
+    <figure class="tile">
+      <div class="art"><img src="../backs/story-tile-back.svg" alt="Unified provisional story tile back"></div>
+      <figcaption><b>BACK</b><span>统一背面母版</span></figcaption>
+    </figure>
+  </main>
+  <section class="states">
+      <div class="section-head">
+        <span>UI STATE CONTRACT</span>
+        <small>Identical dimensions · no hidden identity on back</small>
+      </div>
+      <div class="state-grid">
+        <figure class="state">
+          <div class="state-art"><img src="../backs/story-tile-back.svg" alt=""></div>
+          <figcaption><b>FACE DOWN</b><span>统一背面</span></figcaption>
+        </figure>
+        <figure class="state">
+          <div class="state-art"><img src="../fronts/diary/ST-DIARY-03-front.svg" alt=""></div>
+          <figcaption><b>FACE UP</b><span>正面，已揭示</span></figcaption>
+        </figure>
+        <figure class="state state-selected">
+          <div class="state-art"><img src="../fronts/combination/ST-COMBINATION-03-front.svg" alt=""></div>
+          <figcaption><b>SELECTED</b><span>黄铜细光</span></figcaption>
+        </figure>
+        <figure class="state state-taken">
+          <div class="state-art"><img src="../fronts/item/ST-ITEM-03-front.svg" alt=""></div>
+          <figcaption><b>TAKEN</b><span>离场 / 弱化</span></figcaption>
+        </figure>
+      </div>
+    </section>
+  <footer>
+    <span>720 × 720 DESIGN / 1440 × 1440 EXPORT</span>
+    <span>NO CATEGORY, NUMBER, OR NAME ON BACK</span>
+  </footer>
+</body>
+</html>

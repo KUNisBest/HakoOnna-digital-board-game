@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 720 720" role="img" aria-label="STORY TILE / FRONT MASTER">
+  <defs>
+    <filter id="shadow" x="-18%" y="-18%" width="136%" height="142%">
+      <feDropShadow dx="0" dy="12" stdDeviation="13" flood-color="#050403" flood-opacity=".78"/>
+    </filter>
+    <filter id="rough" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="999" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.3" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3A332C"/>
+      <stop offset=".54" stop-color="#1E1A17"/>
+      <stop offset="1" stop-color="#171412"/>
+    </linearGradient>
+    <radialGradient id="halo" cx=".48" cy=".36" r=".72">
+      <stop offset="0" stop-color="#9A7747" stop-opacity=".2"/>
+      <stop offset=".55" stop-color="#9A7747" stop-opacity=".05"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".38"/>
+    </radialGradient>
+    <pattern id="wood" width="54" height="28" patternUnits="userSpaceOnUse">
+      <path d="M0 8C12 5 19 10 31 7S47 5 54 9M0 20C11 17 22 22 35 19S49 17 54 21" fill="none" stroke="#B9A083" stroke-width=".8" opacity=".08"/>
+      <path d="M0 14H54" stroke="#000" stroke-width=".7" opacity=".09"/>
+    </pattern>
+    <clipPath id="tileClip">
+      <rect x="24" y="24" width="672" height="672" rx="42"/>
+    </clipPath>
+  </defs>
+  <g filter="url(#shadow)">
+    <rect x="24" y="24" width="672" height="672" rx="42" fill="#080706" stroke="#050404" stroke-width="4"/>
+    <g clip-path="url(#tileClip)">
+      <rect x="28" y="28" width="664" height="664" rx="39" fill="url(#body)"/>
+      <rect x="28" y="28" width="664" height="664" rx="39" fill="url(#wood)"/>
+      <rect x="28" y="28" width="664" height="664" rx="39" fill="url(#halo)"/>
+      <path d="M435.9 601.2 L487.4 614.5" fill="none" stroke="#F0E5CF" stroke-width="0.66" opacity="0.088"/><path d="M637.0 592.1 L669.2 634.7" fill="none" stroke="#F0E5CF" stroke-width="0.53" opacity="0.109"/><path d="M358.9 514.6 L299.7 482.5" fill="none" stroke="#F0E5CF" stroke-width="1.27" opacity="0.081"/><path d="M464.5 383.8 L527.6 411.5" fill="none" stroke="#F0E5CF" stroke-width="1.56" opacity="0.111"/><path d="M232.3 443.0 L264.0 480.8" fill="none" stroke="#F0E5CF" stroke-width="1.02" opacity="0.107"/><path d="M273.3 661.4 L306.3 631.1" fill="none" stroke="#F0E5CF" stroke-width="1.56" opacity="0.077"/><path d="M253.4 268.7 L257.2 307.9" fill="none" stroke="#F0E5CF" stroke-width="1.59" opacity="0.106"/><path d="M434.2 562.0 L420.7 541.6" fill="none" stroke="#F0E5CF" stroke-width="1.24" opacity="0.092"/><path d="M583.6 206.6 L548.5 172.9" fill="none" stroke="#F0E5CF" stroke-width="0.78" opacity="0.066"/><path d="M660.8 267.1 L670.0 262.8" fill="none" stroke="#F0E5CF" stroke-width="0.73" opacity="0.119"/><path d="M370.3 658.4 L401.9 670.0" fill="none" stroke="#F0E5CF" stroke-width="1.31" opacity="0.109"/><path d="M208.9 603.3 L273.0 582.1" fill="none" stroke="#F0E5CF" stroke-width="1.39" opacity="0.076"/><path d="M237.0 642.4 L212.5 637.2" fill="none" stroke="#F0E5CF" stroke-width="1.29" opacity="0.092"/><path d="M556.0 97.7 L510.8 90.1" fill="none" stroke="#F0E5CF" stroke-width="0.56" opacity="0.101"/><path d="M300.2 603.8 L361.9 606.8" fill="none" stroke="#F0E5CF" stroke-width="0.75" opacity="0.109"/><path d="M235.7 604.2 L222.6 586.2" fill="none" stroke="#F0E5CF" stroke-width="1.01" opacity="0.088"/><path d="M95.4 162.3 L131.6 153.8" fill="none" stroke="#F0E5CF" stroke-width="1.30" opacity="0.081"/><path d="M604.1 125.1 L630.2 110.9" fill="none" stroke="#F0E5CF" stroke-width="0.98" opacity="0.106"/>
+      <rect x="42" y="42" width="636" height="636" rx="29" fill="none" stroke="#9A7747" stroke-width="2" opacity=".72"/>
+      <rect x="53" y="53" width="614" height="614" rx="22" fill="none" stroke="#9A7747" stroke-width="1.1" opacity=".55"/>
+      <g transform="translate(62 62) rotate(0)" fill="none" stroke="#9A7747" stroke-width="2.2" opacity=".88">
+    <path d="M0 28V0H28"/>
+    <path d="M7 21V7H21" opacity=".55"/>
+    <circle cx="9" cy="9" r="2.2" fill="#9A7747" stroke="none"/>
+  </g>
+      <g transform="translate(658 62) rotate(90)" fill="none" stroke="#9A7747" stroke-width="2.2" opacity=".88">
+    <path d="M0 28V0H28"/>
+    <path d="M7 21V7H21" opacity=".55"/>
+    <circle cx="9" cy="9" r="2.2" fill="#9A7747" stroke="none"/>
+  </g>
+      <g transform="translate(658 658) rotate(180)" fill="none" stroke="#9A7747" stroke-width="2.2" opacity=".88">
+    <path d="M0 28V0H28"/>
+    <path d="M7 21V7H21" opacity=".55"/>
+    <circle cx="9" cy="9" r="2.2" fill="#9A7747" stroke="none"/>
+  </g>
+      <g transform="translate(62 658) rotate(270)" fill="none" stroke="#9A7747" stroke-width="2.2" opacity=".88">
+    <path d="M0 28V0H28"/>
+    <path d="M7 21V7H21" opacity=".55"/>
+    <circle cx="9" cy="9" r="2.2" fill="#9A7747" stroke="none"/>
+  </g>
+      <g>
+        <text x="80" y="80" fill="#C4A76B" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="15" font-weight="700" letter-spacing="4">STORY TILE / FRONT MASTER</text>
+        <rect x="526" y="64" width="110" height="28" rx="14" fill="#171514" stroke="#E1B65A" stroke-width="1.2"/>
+        <circle cx="544" cy="78" r="3.2" fill="#E1B65A"/>
+        <text x="555" y="83" fill="#E1B65A" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="11" font-weight="700" letter-spacing="1.7">MASTER</text>
+      </g>
+      <g transform="translate(80 118)">
+        <g>
+      <rect x="8" y="8" width="548" height="448" rx="5" fill="#0C0A09" opacity=".48" stroke="#D7C9B0" stroke-width="1.2" stroke-dasharray="7 7"/>
+      <path d="M274 8V456M8 232H556" stroke="#9A7747" stroke-width="1" stroke-dasharray="3 7" opacity=".55"/>
+      <text x="16" y="35" fill="#E1B65A" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="11" letter-spacing="2">SAFE CONTENT AREA</text>
+      <text x="16" y="248" fill="#D7C9B0" opacity=".6" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="10" letter-spacing="2">EVIDENCE / ICON LAYER</text>
+      <text x="288" y="38" fill="#D7C9B0" opacity=".6" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="10" letter-spacing="2">CATEGORY MARK</text>
+      <text x="288" y="248" fill="#D7C9B0" opacity=".6" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="10" letter-spacing="2">TYPE / NUMBER LAYER</text>
+    </g>
+      </g>
+      <g>
+        <path d="M74 619H646" stroke="#9A7747" stroke-width="1.2" opacity=".6"/>
+        <rect x="74" y="632" width="572" height="22" rx="11" fill="#0D0B0A" opacity=".72"/>
+        <text x="91" y="648" fill="#E1B65A" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.5">SAFE AREA 56 PX · DIGITAL CANVAS 720 · EXPORT 1440</text>
+        <text x="625" y="648" text-anchor="end" fill="#D7C9B0" opacity=".58" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="9" letter-spacing="1">720 / 1440</text>
+      </g>
+    </g>
+    <rect x="24" y="24" width="672" height="672" rx="42" fill="none" stroke="#9A7747" stroke-width="2"/>
+  </g>
+  <!-- layer: frame -->
+  <!-- layer: material -->
+  <!-- layer: evidence -->
+  <!-- layer: typography -->
+  <!-- layer: status -->
+  <rect x="0" y="0" width="560" height="0" fill="none"/>
+</svg>

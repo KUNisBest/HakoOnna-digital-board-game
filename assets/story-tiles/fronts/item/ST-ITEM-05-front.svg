@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 720 720" role="img" aria-label="STORY ITEM / PROVISIONAL ICON">
+  <defs>
+    <filter id="shadow" x="-18%" y="-18%" width="136%" height="142%">
+      <feDropShadow dx="0" dy="12" stdDeviation="13" flood-color="#050403" flood-opacity=".78"/>
+    </filter>
+    <filter id="rough" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="504" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.3" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#57483B"/>
+      <stop offset=".54" stop-color="#2D2823"/>
+      <stop offset="1" stop-color="#171412"/>
+    </linearGradient>
+    <radialGradient id="halo" cx=".48" cy=".36" r=".72">
+      <stop offset="0" stop-color="#C4A76B" stop-opacity=".2"/>
+      <stop offset=".55" stop-color="#C4A76B" stop-opacity=".05"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".38"/>
+    </radialGradient>
+    <pattern id="wood" width="54" height="28" patternUnits="userSpaceOnUse">
+      <path d="M0 8C12 5 19 10 31 7S47 5 54 9M0 20C11 17 22 22 35 19S49 17 54 21" fill="none" stroke="#B9A083" stroke-width=".8" opacity=".08"/>
+      <path d="M0 14H54" stroke="#000" stroke-width=".7" opacity=".09"/>
+    </pattern>
+    <clipPath id="tileClip">
+      <rect x="24" y="24" width="672" height="672" rx="42"/>
+    </clipPath>
+  </defs>
+  <g filter="url(#shadow)">
+    <rect x="24" y="24" width="672" height="672" rx="42" fill="#080706" stroke="#050404" stroke-width="4"/>
+    <g clip-path="url(#tileClip)">
+      <rect x="28" y="28" width="664" height="664" rx="39" fill="url(#body)"/>
+      <rect x="28" y="28" width="664" height="664" rx="39" fill="url(#wood)"/>
+      <rect x="28" y="28" width="664" height="664" rx="39" fill="url(#halo)"/>
+      <path d="M317.7 663.9 L379.6 648.0" fill="none" stroke="#F0E5CF" stroke-width="0.78" opacity="0.079"/><path d="M413.2 286.8 L473.2 290.0" fill="none" stroke="#F0E5CF" stroke-width="1.00" opacity="0.111"/><path d="M638.4 422.3 L575.9 415.7" fill="none" stroke="#F0E5CF" stroke-width="1.48" opacity="0.118"/><path d="M588.2 410.6 L638.1 384.3" fill="none" stroke="#F0E5CF" stroke-width="0.68" opacity="0.072"/><path d="M163.4 629.9 L95.1 604.6" fill="none" stroke="#F0E5CF" stroke-width="1.16" opacity="0.062"/><path d="M357.2 177.5 L414.2 222.4" fill="none" stroke="#F0E5CF" stroke-width="0.76" opacity="0.096"/><path d="M250.9 336.0 L294.9 327.9" fill="none" stroke="#F0E5CF" stroke-width="0.92" opacity="0.078"/><path d="M437.6 253.0 L432.2 272.4" fill="none" stroke="#F0E5CF" stroke-width="0.65" opacity="0.071"/><path d="M310.1 654.3 L245.3 655.4" fill="none" stroke="#F0E5CF" stroke-width="0.82" opacity="0.073"/><path d="M409.8 564.6 L464.6 520.3" fill="none" stroke="#F0E5CF" stroke-width="0.47" opacity="0.092"/><path d="M206.7 317.4 L270.8 339.7" fill="none" stroke="#F0E5CF" stroke-width="0.53" opacity="0.045"/><path d="M384.5 286.2 L317.9 260.7" fill="none" stroke="#F0E5CF" stroke-width="1.41" opacity="0.079"/><path d="M603.6 435.9 L542.9 411.5" fill="none" stroke="#F0E5CF" stroke-width="0.95" opacity="0.067"/><path d="M601.4 189.1 L670.0 172.2" fill="none" stroke="#F0E5CF" stroke-width="1.39" opacity="0.075"/><path d="M342.3 664.6 L337.9 670.0" fill="none" stroke="#F0E5CF" stroke-width="1.54" opacity="0.063"/><path d="M297.6 110.5 L254.9 114.8" fill="none" stroke="#F0E5CF" stroke-width="0.61" opacity="0.049"/><path d="M597.2 551.2 L594.1 582.2" fill="none" stroke="#F0E5CF" stroke-width="0.79" opacity="0.078"/><path d="M416.6 463.4 L436.7 479.0" fill="none" stroke="#F0E5CF" stroke-width="1.22" opacity="0.081"/>
+      <rect x="42" y="42" width="636" height="636" rx="29" fill="none" stroke="#9A7747" stroke-width="2" opacity=".72"/>
+      <rect x="53" y="53" width="614" height="614" rx="22" fill="none" stroke="#C4A76B" stroke-width="1.1" opacity=".55"/>
+      <g transform="translate(62 62) rotate(0)" fill="none" stroke="#C4A76B" stroke-width="2.2" opacity=".88">
+    <path d="M0 28V0H28"/>
+    <path d="M7 21V7H21" opacity=".55"/>
+    <circle cx="9" cy="9" r="2.2" fill="#C4A76B" stroke="none"/>
+  </g>
+      <g transform="translate(658 62) rotate(90)" fill="none" stroke="#C4A76B" stroke-width="2.2" opacity=".88">
+    <path d="M0 28V0H28"/>
+    <path d="M7 21V7H21" opacity=".55"/>
+    <circle cx="9" cy="9" r="2.2" fill="#C4A76B" stroke="none"/>
+  </g>
+      <g transform="translate(658 658) rotate(180)" fill="none" stroke="#C4A76B" stroke-width="2.2" opacity=".88">
+    <path d="M0 28V0H28"/>
+    <path d="M7 21V7H21" opacity=".55"/>
+    <circle cx="9" cy="9" r="2.2" fill="#C4A76B" stroke="none"/>
+  </g>
+      <g transform="translate(62 658) rotate(270)" fill="none" stroke="#C4A76B" stroke-width="2.2" opacity=".88">
+    <path d="M0 28V0H28"/>
+    <path d="M7 21V7H21" opacity=".55"/>
+    <circle cx="9" cy="9" r="2.2" fill="#C4A76B" stroke="none"/>
+  </g>
+      <g>
+        <text x="80" y="80" fill="#C4A76B" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="15" font-weight="700" letter-spacing="4">STORY ITEM / PROVISIONAL ICON</text>
+        <rect x="526" y="64" width="110" height="28" rx="14" fill="#171514" stroke="#E1B65A" stroke-width="1.2"/>
+        <circle cx="544" cy="78" r="3.2" fill="#E1B65A"/>
+        <text x="555" y="83" fill="#E1B65A" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="11" font-weight="700" letter-spacing="1.7">PENDING</text>
+      </g>
+      <g transform="translate(80 118)">
+        <g>
+      <circle cx="278" cy="220" r="172" fill="#161311" stroke="#9A7747" stroke-width="3"/>
+      <circle cx="278" cy="220" r="156" fill="none" stroke="#C4A76B" stroke-width="1.2" stroke-dasharray="4 6" opacity=".65"/>
+      <g transform="translate(278 220) scale(.78)"><g fill="none" stroke="#E8DDC8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="0" cy="-104" r="55"/>
+        <path d="M-72-37H72L101 115H-101Z"/>
+        <path d="M-72-1L-135 87M72-1L135 87M-62 116V148M62 116V148"/>
+        <circle cx="-20" cy="-112" r="7" fill="#E8DDC8" stroke="none"/>
+        <circle cx="20" cy="-112" r="7" fill="#E8DDC8" stroke="none"/>
+      </g></g>
+      <rect x="42" y="408" width="472" height="58" rx="8" fill="#D7C9B0" opacity=".93"/>
+      <text x="278" y="448" text-anchor="middle" fill="#31251F" font-family="Georgia, 'Palatino Linotype', 'Times New Roman', serif" font-size="31" font-weight="700" letter-spacing="1.2">Doll Mary</text>
+      <text x="278" y="488" text-anchor="middle" fill="#C4A76B" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="10" letter-spacing="3">ORIGINAL PLACEHOLDER · ICON SOURCE PENDING</text>
+    </g>
+      </g>
+      <g>
+        <path d="M74 619H646" stroke="#9A7747" stroke-width="1.2" opacity=".6"/>
+        <rect x="74" y="632" width="572" height="22" rx="11" fill="#0D0B0A" opacity=".72"/>
+        <text x="91" y="648" fill="#E1B65A" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.5">DIGITAL PROTOTYPE · OFFICIAL REFERENCE PENDING</text>
+        <text x="625" y="648" text-anchor="end" fill="#D7C9B0" opacity=".58" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="9" letter-spacing="1">720 / 1440</text>
+      </g>
+    </g>
+    <rect x="24" y="24" width="672" height="672" rx="42" fill="none" stroke="#9A7747" stroke-width="2"/>
+  </g>
+  <!-- layer: frame -->
+  <!-- layer: material -->
+  <!-- layer: evidence -->
+  <!-- layer: typography -->
+  <!-- layer: status -->
+  <rect x="0" y="0" width="560" height="0" fill="none"/>
+</svg>

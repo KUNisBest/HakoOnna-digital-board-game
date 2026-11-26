@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 720 720" role="img" aria-label="Story tile back">
+  <defs>
+    <filter id="shadow" x="-18%" y="-18%" width="136%" height="142%">
+      <feDropShadow dx="0" dy="12" stdDeviation="13" flood-color="#030202" flood-opacity=".82"/>
+    </filter>
+    <radialGradient id="backBody" cx=".5" cy=".43" r=".72">
+      <stop offset="0" stop-color="#453B32"/>
+      <stop offset=".48" stop-color="#221E1A"/>
+      <stop offset="1" stop-color="#0C0A09"/>
+    </radialGradient>
+    <radialGradient id="iris" cx=".42" cy=".38" r=".65">
+      <stop offset="0" stop-color="#E0D3B8"/>
+      <stop offset=".34" stop-color="#9E8967"/>
+      <stop offset=".6" stop-color="#3A3027"/>
+      <stop offset="1" stop-color="#080706"/>
+    </radialGradient>
+    <clipPath id="tileClip">
+      <rect x="24" y="24" width="672" height="672" rx="42"/>
+    </clipPath>
+  </defs>
+  <g filter="url(#shadow)">
+    <rect x="24" y="24" width="672" height="672" rx="42" fill="#070606" stroke="#040303" stroke-width="4"/>
+    <g clip-path="url(#tileClip)">
+      <rect x="28" y="28" width="664" height="664" rx="39" fill="url(#backBody)"/>
+      <g transform="translate(360 336)">
+        <circle r="224" fill="none" stroke="#9A7747" stroke-width="2" opacity=".33"/>
+        <circle r="193" fill="none" stroke="#9A7747" stroke-width="1" stroke-dasharray="3 9" opacity=".4"/>
+        <path d="M0-184C97-184 178-109 184 0C190 112 101 190 0 190C-105 190-184 98-184 0C-184-100-104-184 0-184Z" fill="url(#iris)" opacity=".54"/>
+        <ellipse rx="57" ry="91" fill="#090807"/>
+        <circle cx="-17" cy="-31" r="19" fill="#E8DDC8" opacity=".46"/>
+        <path d="M76.0 0.0L166.0 0.0" stroke="#C3A56E" stroke-width="1.2" opacity="0.34"/><path d="M82.2 17.5L169.2 36.0" stroke="#C3A56E" stroke-width="0.55" opacity="0.2"/><path d="M84.0 37.4L164.4 73.2" stroke="#C3A56E" stroke-width="0.55" opacity="0.2"/><path d="M61.5 44.7L151.3 109.9" stroke="#C3A56E" stroke-width="0.55" opacity="0.2"/><path d="M56.2 62.4L111.1 123.4" stroke="#C3A56E" stroke-width="1.2" opacity="0.34"/><path d="M46.0 79.7L86.5 149.8" stroke="#C3A56E" stroke-width="0.55" opacity="0.2"/><path d="M23.5 72.3L55.6 171.2" stroke="#C3A56E" stroke-width="0.55" opacity="0.2"/><path d="M8.8 83.5L19.5 186.0" stroke="#C3A56E" stroke-width="0.55" opacity="0.2"/><path d="M-9.6 91.5L-17.4 165.1" stroke="#C3A56E" stroke-width="1.2" opacity="0.34"/><path d="M-23.5 72.3L-53.5 164.5" stroke="#C3A56E" stroke-width="0.55" opacity="0.2"/><path d="M-42.0 72.7L-90.0 155.9" stroke="#C3A56E" stroke-width="0.55" opacity="0.2"/><path d="M-61.6 68.4L-125.1 139.0" stroke="#C3A56E" stroke-width="0.55" opacity="0.2"/><path d="M-61.5 44.7L-134.3 97.6" stroke="#C3A56E" stroke-width="1.2" opacity="0.34"/><path d="M-76.7 34.2L-158.0 70.4" stroke="#C3A56E" stroke-width="0.55" opacity="0.2"/><path d="M-90.0 19.1L-176.1 37.4" stroke="#C3A56E" stroke-width="0.55" opacity="0.2"/><path d="M-76.0 0.0L-187.0 0.0" stroke="#C3A56E" stroke-width="0.55" opacity="0.2"/><path d="M-82.2 -17.5L-162.4 -34.5" stroke="#C3A56E" stroke-width="1.2" opacity="0.34"/><path d="M-84.0 -37.4L-158.0 -70.4" stroke="#C3A56E" stroke-width="0.55" opacity="0.2"/><path d="M-61.5 -44.7L-145.6 -105.8" stroke="#C3A56E" stroke-width="0.55" opacity="0.2"/><path d="M-56.2 -62.4L-125.1 -139.0" stroke="#C3A56E" stroke-width="0.55" opacity="0.2"/><path d="M-46.0 -79.7L-83.0 -143.8" stroke="#C3A56E" stroke-width="1.2" opacity="0.34"/><path d="M-23.5 -72.3L-53.5 -164.5" stroke="#C3A56E" stroke-width="0.55" opacity="0.2"/><path d="M-8.8 -83.5L-18.8 -179.0" stroke="#C3A56E" stroke-width="0.55" opacity="0.2"/><path d="M9.6 -91.5L19.5 -186.0" stroke="#C3A56E" stroke-width="0.55" opacity="0.2"/><path d="M23.5 -72.3L51.3 -157.9" stroke="#C3A56E" stroke-width="1.2" opacity="0.34"/><path d="M42.0 -72.7L86.5 -149.8" stroke="#C3A56E" stroke-width="0.55" opacity="0.2"/><path d="M61.6 -68.4L120.4 -133.8" stroke="#C3A56E" stroke-width="0.55" opacity="0.2"/><path d="M61.5 -44.7L151.3 -109.9" stroke="#C3A56E" stroke-width="0.55" opacity="0.2"/><path d="M76.7 -34.2L151.6 -67.5" stroke="#C3A56E" stroke-width="1.2" opacity="0.34"/><path d="M90.0 -19.1L169.2 -36.0" stroke="#C3A56E" stroke-width="0.55" opacity="0.2"/>
+      </g>
+      <rect x="45" y="45" width="630" height="630" rx="27" fill="none" stroke="#9A7747" stroke-width="2" opacity=".54"/>
+      <g transform="translate(62 62) rotate(0)" fill="none" stroke="#9A7747" stroke-width="2.2" opacity=".88">
+    <path d="M0 28V0H28"/>
+    <path d="M7 21V7H21" opacity=".55"/>
+    <circle cx="9" cy="9" r="2.2" fill="#9A7747" stroke="none"/>
+  </g>
+      <g transform="translate(658 62) rotate(90)" fill="none" stroke="#9A7747" stroke-width="2.2" opacity=".88">
+    <path d="M0 28V0H28"/>
+    <path d="M7 21V7H21" opacity=".55"/>
+    <circle cx="9" cy="9" r="2.2" fill="#9A7747" stroke="none"/>
+  </g>
+      <g transform="translate(658 658) rotate(180)" fill="none" stroke="#9A7747" stroke-width="2.2" opacity=".88">
+    <path d="M0 28V0H28"/>
+    <path d="M7 21V7H21" opacity=".55"/>
+    <circle cx="9" cy="9" r="2.2" fill="#9A7747" stroke="none"/>
+  </g>
+      <g transform="translate(62 658) rotate(270)" fill="none" stroke="#9A7747" stroke-width="2.2" opacity=".88">
+    <path d="M0 28V0H28"/>
+    <path d="M7 21V7H21" opacity=".55"/>
+    <circle cx="9" cy="9" r="2.2" fill="#9A7747" stroke="none"/>
+  </g>
+      <text x="360" y="642" text-anchor="middle" fill="#E1B65A" opacity=".72" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="10" font-weight="700" letter-spacing="2.4">BACK MASTER · ART PENDING</text>
+    </g>
+    <rect x="24" y="24" width="672" height="672" rx="42" fill="none" stroke="#9A7747" stroke-width="2"/>
+  </g>
+  <!-- layer: unified anonymous back -->
+</svg>

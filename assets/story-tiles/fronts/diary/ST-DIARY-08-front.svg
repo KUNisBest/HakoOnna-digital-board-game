@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 720 720" role="img" aria-label="DIARY PAGE / NO. 8">
+  <defs>
+    <filter id="shadow" x="-18%" y="-18%" width="136%" height="142%">
+      <feDropShadow dx="0" dy="12" stdDeviation="13" flood-color="#050403" flood-opacity=".78"/>
+    </filter>
+    <filter id="rough" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="208" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.3" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#D9C9A8"/>
+      <stop offset=".54" stop-color="#B29C78"/>
+      <stop offset="1" stop-color="#171412"/>
+    </linearGradient>
+    <radialGradient id="halo" cx=".48" cy=".36" r=".72">
+      <stop offset="0" stop-color="#8E2027" stop-opacity=".2"/>
+      <stop offset=".55" stop-color="#8E2027" stop-opacity=".05"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".38"/>
+    </radialGradient>
+    <pattern id="wood" width="54" height="28" patternUnits="userSpaceOnUse">
+      <path d="M0 8C12 5 19 10 31 7S47 5 54 9M0 20C11 17 22 22 35 19S49 17 54 21" fill="none" stroke="#B9A083" stroke-width=".8" opacity=".08"/>
+      <path d="M0 14H54" stroke="#000" stroke-width=".7" opacity=".09"/>
+    </pattern>
+    <clipPath id="tileClip">
+      <rect x="24" y="24" width="672" height="672" rx="42"/>
+    </clipPath>
+  </defs>
+  <g filter="url(#shadow)">
+    <rect x="24" y="24" width="672" height="672" rx="42" fill="#080706" stroke="#050404" stroke-width="4"/>
+    <g clip-path="url(#tileClip)">
+      <rect x="28" y="28" width="664" height="664" rx="39" fill="url(#body)"/>
+      <rect x="28" y="28" width="664" height="664" rx="39" fill="url(#wood)"/>
+      <rect x="28" y="28" width="664" height="664" rx="39" fill="url(#halo)"/>
+      <path d="M247.1 141.3 L207.9 129.3" fill="none" stroke="#F0E5CF" stroke-width="0.46" opacity="0.053"/><path d="M667.6 175.1 L640.7 177.9" fill="none" stroke="#F0E5CF" stroke-width="0.65" opacity="0.056"/><path d="M545.4 583.7 L545.2 580.3" fill="none" stroke="#F0E5CF" stroke-width="1.10" opacity="0.079"/><path d="M353.6 110.6 L319.2 120.5" fill="none" stroke="#F0E5CF" stroke-width="1.38" opacity="0.055"/><path d="M317.6 151.9 L339.1 121.6" fill="none" stroke="#F0E5CF" stroke-width="1.49" opacity="0.084"/><path d="M399.8 229.2 L435.8 229.7" fill="none" stroke="#F0E5CF" stroke-width="1.19" opacity="0.085"/><path d="M530.6 143.6 L583.6 102.2" fill="none" stroke="#F0E5CF" stroke-width="1.12" opacity="0.052"/><path d="M661.2 410.5 L670.0 453.6" fill="none" stroke="#F0E5CF" stroke-width="1.22" opacity="0.101"/><path d="M206.3 155.4 L152.4 110.7" fill="none" stroke="#F0E5CF" stroke-width="0.90" opacity="0.044"/><path d="M624.4 133.9 L575.5 170.4" fill="none" stroke="#F0E5CF" stroke-width="1.12" opacity="0.095"/><path d="M507.1 87.4 L440.6 111.4" fill="none" stroke="#F0E5CF" stroke-width="1.58" opacity="0.057"/><path d="M321.5 360.3 L262.5 374.7" fill="none" stroke="#F0E5CF" stroke-width="0.59" opacity="0.043"/><path d="M424.5 475.4 L441.9 490.5" fill="none" stroke="#F0E5CF" stroke-width="1.28" opacity="0.056"/><path d="M387.1 137.9 L370.3 176.6" fill="none" stroke="#F0E5CF" stroke-width="1.12" opacity="0.061"/><path d="M114.8 295.2 L94.9 324.6" fill="none" stroke="#F0E5CF" stroke-width="0.87" opacity="0.057"/><path d="M441.7 87.9 L452.1 51.1" fill="none" stroke="#F0E5CF" stroke-width="0.54" opacity="0.115"/><path d="M362.2 160.3 L402.6 194.5" fill="none" stroke="#F0E5CF" stroke-width="1.38" opacity="0.070"/><path d="M64.2 440.5 L46.0 439.4" fill="none" stroke="#F0E5CF" stroke-width="0.58" opacity="0.116"/>
+      <rect x="42" y="42" width="636" height="636" rx="29" fill="none" stroke="#9A7747" stroke-width="2" opacity=".72"/>
+      <rect x="53" y="53" width="614" height="614" rx="22" fill="none" stroke="#8E2027" stroke-width="1.1" opacity=".55"/>
+      <g transform="translate(62 62) rotate(0)" fill="none" stroke="#8E2027" stroke-width="2.2" opacity=".88">
+    <path d="M0 28V0H28"/>
+    <path d="M7 21V7H21" opacity=".55"/>
+    <circle cx="9" cy="9" r="2.2" fill="#8E2027" stroke="none"/>
+  </g>
+      <g transform="translate(658 62) rotate(90)" fill="none" stroke="#8E2027" stroke-width="2.2" opacity=".88">
+    <path d="M0 28V0H28"/>
+    <path d="M7 21V7H21" opacity=".55"/>
+    <circle cx="9" cy="9" r="2.2" fill="#8E2027" stroke="none"/>
+  </g>
+      <g transform="translate(658 658) rotate(180)" fill="none" stroke="#8E2027" stroke-width="2.2" opacity=".88">
+    <path d="M0 28V0H28"/>
+    <path d="M7 21V7H21" opacity=".55"/>
+    <circle cx="9" cy="9" r="2.2" fill="#8E2027" stroke="none"/>
+  </g>
+      <g transform="translate(62 658) rotate(270)" fill="none" stroke="#8E2027" stroke-width="2.2" opacity=".88">
+    <path d="M0 28V0H28"/>
+    <path d="M7 21V7H21" opacity=".55"/>
+    <circle cx="9" cy="9" r="2.2" fill="#8E2027" stroke="none"/>
+  </g>
+      <g>
+        <text x="80" y="80" fill="#C4A76B" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="15" font-weight="700" letter-spacing="4">DIARY PAGE / NO. 8</text>
+        <rect x="526" y="64" width="110" height="28" rx="14" fill="#171514" stroke="#E1B65A" stroke-width="1.2"/>
+        <circle cx="544" cy="78" r="3.2" fill="#E1B65A"/>
+        <text x="555" y="83" fill="#E1B65A" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="11" font-weight="700" letter-spacing="1.7">PENDING</text>
+      </g>
+      <g transform="translate(80 118)">
+        <g>
+      <path d="M12 12H490L526 54V446L12 486Z" fill="#E4D7BE" opacity=".96"/>
+      <path d="M12 12H490L526 54V446L12 486Z" fill="none" stroke="#6B5942" stroke-width="2"/>
+      <path d="M35 146H482" stroke="#765F43" stroke-width="1.1" opacity="0.12"/><path d="M35 188H482" stroke="#765F43" stroke-width="1.1" opacity="0.145"/><path d="M35 230H482" stroke="#765F43" stroke-width="1.1" opacity="0.16999999999999998"/><path d="M35 272H482" stroke="#765F43" stroke-width="1.1" opacity="0.195"/><path d="M35 314H482" stroke="#765F43" stroke-width="1.1" opacity="0.22"/><path d="M35 356H482" stroke="#765F43" stroke-width="1.1" opacity="0.245"/><path d="M35 398H482" stroke="#765F43" stroke-width="1.1" opacity="0.27"/><path d="M35 440H482" stroke="#765F43" stroke-width="1.1" opacity="0.29500000000000004"/>
+      <path d="M450 12L526 54L489 77L403 17Z" fill="#A48E6B" opacity=".48"/>
+      <path d="M12 456L526 416V446L12 486Z" fill="#7C6448" opacity=".18"/>
+      <text x="53" y="100" fill="#5A171B" font-family="'Segoe Print', 'Bradley Hand', 'Microsoft YaHei', cursive" font-size="24" opacity=".8" transform="rotate(-3 53 100)">recovered record</text>
+      <text x="245" y="340" text-anchor="middle" fill="#5C2A27" font-family="'Segoe Print', 'Bradley Hand', 'Microsoft YaHei', cursive" font-size="250" font-weight="700" opacity=".83" transform="rotate(-4 245 340)">08</text>
+      <text x="53" y="434" fill="#5A4938" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="13" letter-spacing="3">CATALOGUE / DIARY 8 OF 10</text>
+      <path d="M390.3 401.4 L324.9 408.3" fill="none" stroke="#60472F" stroke-width="1.47" opacity="0.136"/><path d="M434.9 601.2 L442.4 556.3" fill="none" stroke="#60472F" stroke-width="0.92" opacity="0.063"/><path d="M617.3 639.5 L616.5 605.3" fill="none" stroke="#60472F" stroke-width="0.97" opacity="0.118"/><path d="M446.3 152.7 L509.7 135.4" fill="none" stroke="#60472F" stroke-width="1.54" opacity="0.076"/><path d="M587.8 205.3 L548.7 197.1" fill="none" stroke="#60472F" stroke-width="1.39" opacity="0.152"/><path d="M130.2 274.4 L164.3 260.1" fill="none" stroke="#60472F" stroke-width="0.53" opacity="0.077"/><path d="M496.3 267.3 L559.6 307.9" fill="none" stroke="#60472F" stroke-width="0.55" opacity="0.150"/><path d="M507.7 374.3 L441.6 369.3" fill="none" stroke="#60472F" stroke-width="1.44" opacity="0.152"/><path d="M649.8 434.1 L654.8 470.0" fill="none" stroke="#60472F" stroke-width="1.20" opacity="0.057"/><path d="M405.9 557.3 L372.5 568.7" fill="none" stroke="#60472F" stroke-width="1.47" opacity="0.136"/>
+    </g>
+      </g>
+      <g>
+        <path d="M74 619H646" stroke="#9A7747" stroke-width="1.2" opacity=".6"/>
+        <rect x="74" y="632" width="572" height="22" rx="11" fill="#0D0B0A" opacity=".72"/>
+        <text x="91" y="648" fill="#E1B65A" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.5">DIGITAL PROTOTYPE · OFFICIAL REFERENCE PENDING</text>
+        <text x="625" y="648" text-anchor="end" fill="#D7C9B0" opacity=".58" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="9" letter-spacing="1">720 / 1440</text>
+      </g>
+    </g>
+    <rect x="24" y="24" width="672" height="672" rx="42" fill="none" stroke="#9A7747" stroke-width="2"/>
+  </g>
+  <!-- layer: frame -->
+  <!-- layer: material -->
+  <!-- layer: evidence -->
+  <!-- layer: typography -->
+  <!-- layer: status -->
+  <rect x="0" y="0" width="560" height="0" fill="none"/>
+</svg>

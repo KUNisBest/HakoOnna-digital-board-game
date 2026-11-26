@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 720 720" role="img" aria-label="WEAKNESS / PROVISIONAL ICON">
+  <defs>
+    <filter id="shadow" x="-18%" y="-18%" width="136%" height="142%">
+      <feDropShadow dx="0" dy="12" stdDeviation="13" flood-color="#050403" flood-opacity=".78"/>
+    </filter>
+    <filter id="rough" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="600" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.3" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3A2422"/>
+      <stop offset=".54" stop-color="#211716"/>
+      <stop offset="1" stop-color="#171412"/>
+    </linearGradient>
+    <radialGradient id="halo" cx=".48" cy=".36" r=".72">
+      <stop offset="0" stop-color="#8E2027" stop-opacity=".2"/>
+      <stop offset=".55" stop-color="#8E2027" stop-opacity=".05"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".38"/>
+    </radialGradient>
+    <pattern id="wood" width="54" height="28" patternUnits="userSpaceOnUse">
+      <path d="M0 8C12 5 19 10 31 7S47 5 54 9M0 20C11 17 22 22 35 19S49 17 54 21" fill="none" stroke="#B9A083" stroke-width=".8" opacity=".08"/>
+      <path d="M0 14H54" stroke="#000" stroke-width=".7" opacity=".09"/>
+    </pattern>
+    <clipPath id="tileClip">
+      <rect x="24" y="24" width="672" height="672" rx="42"/>
+    </clipPath>
+  </defs>
+  <g filter="url(#shadow)">
+    <rect x="24" y="24" width="672" height="672" rx="42" fill="#080706" stroke="#050404" stroke-width="4"/>
+    <g clip-path="url(#tileClip)">
+      <rect x="28" y="28" width="664" height="664" rx="39" fill="url(#body)"/>
+      <rect x="28" y="28" width="664" height="664" rx="39" fill="url(#wood)"/>
+      <rect x="28" y="28" width="664" height="664" rx="39" fill="url(#halo)"/>
+      <path d="M340.7 483.7 L362.3 517.7" fill="none" stroke="#F0E5CF" stroke-width="0.75" opacity="0.061"/><path d="M647.0 256.4 L670.0 216.0" fill="none" stroke="#F0E5CF" stroke-width="0.49" opacity="0.091"/><path d="M502.0 653.0 L427.4 623.5" fill="none" stroke="#F0E5CF" stroke-width="1.14" opacity="0.076"/><path d="M381.3 491.3 L332.8 467.8" fill="none" stroke="#F0E5CF" stroke-width="1.07" opacity="0.063"/><path d="M329.8 268.9 L341.8 301.0" fill="none" stroke="#F0E5CF" stroke-width="0.87" opacity="0.083"/><path d="M609.7 110.9 L588.4 85.0" fill="none" stroke="#F0E5CF" stroke-width="0.93" opacity="0.063"/><path d="M393.2 281.9 L324.9 279.7" fill="none" stroke="#F0E5CF" stroke-width="1.28" opacity="0.109"/><path d="M265.2 518.3 L256.4 530.0" fill="none" stroke="#F0E5CF" stroke-width="0.78" opacity="0.089"/><path d="M60.7 649.6 L65.3 609.6" fill="none" stroke="#F0E5CF" stroke-width="0.64" opacity="0.076"/><path d="M473.5 238.1 L476.7 211.4" fill="none" stroke="#F0E5CF" stroke-width="0.85" opacity="0.087"/><path d="M275.8 92.4 L333.6 106.8" fill="none" stroke="#F0E5CF" stroke-width="0.72" opacity="0.059"/><path d="M238.4 295.4 L209.9 305.7" fill="none" stroke="#F0E5CF" stroke-width="1.15" opacity="0.114"/><path d="M495.1 356.5 L502.4 363.1" fill="none" stroke="#F0E5CF" stroke-width="0.56" opacity="0.075"/><path d="M454.4 488.7 L398.3 524.3" fill="none" stroke="#F0E5CF" stroke-width="1.48" opacity="0.104"/><path d="M599.2 268.3 L595.8 277.4" fill="none" stroke="#F0E5CF" stroke-width="0.67" opacity="0.055"/><path d="M334.2 251.1 L294.4 288.1" fill="none" stroke="#F0E5CF" stroke-width="0.84" opacity="0.116"/><path d="M257.2 128.6 L300.9 105.0" fill="none" stroke="#F0E5CF" stroke-width="0.97" opacity="0.051"/><path d="M64.7 87.9 L115.9 111.4" fill="none" stroke="#F0E5CF" stroke-width="1.21" opacity="0.044"/>
+      <rect x="42" y="42" width="636" height="636" rx="29" fill="none" stroke="#9A7747" stroke-width="2" opacity=".72"/>
+      <rect x="53" y="53" width="614" height="614" rx="22" fill="none" stroke="#8E2027" stroke-width="1.1" opacity=".55"/>
+      <g transform="translate(62 62) rotate(0)" fill="none" stroke="#8E2027" stroke-width="2.2" opacity=".88">
+    <path d="M0 28V0H28"/>
+    <path d="M7 21V7H21" opacity=".55"/>
+    <circle cx="9" cy="9" r="2.2" fill="#8E2027" stroke="none"/>
+  </g>
+      <g transform="translate(658 62) rotate(90)" fill="none" stroke="#8E2027" stroke-width="2.2" opacity=".88">
+    <path d="M0 28V0H28"/>
+    <path d="M7 21V7H21" opacity=".55"/>
+    <circle cx="9" cy="9" r="2.2" fill="#8E2027" stroke="none"/>
+  </g>
+      <g transform="translate(658 658) rotate(180)" fill="none" stroke="#8E2027" stroke-width="2.2" opacity=".88">
+    <path d="M0 28V0H28"/>
+    <path d="M7 21V7H21" opacity=".55"/>
+    <circle cx="9" cy="9" r="2.2" fill="#8E2027" stroke="none"/>
+  </g>
+      <g transform="translate(62 658) rotate(270)" fill="none" stroke="#8E2027" stroke-width="2.2" opacity=".88">
+    <path d="M0 28V0H28"/>
+    <path d="M7 21V7H21" opacity=".55"/>
+    <circle cx="9" cy="9" r="2.2" fill="#8E2027" stroke="none"/>
+  </g>
+      <g>
+        <text x="80" y="80" fill="#C4A76B" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="15" font-weight="700" letter-spacing="4">WEAKNESS / PROVISIONAL ICON</text>
+        <rect x="526" y="64" width="110" height="28" rx="14" fill="#171514" stroke="#E1B65A" stroke-width="1.2"/>
+        <circle cx="544" cy="78" r="3.2" fill="#E1B65A"/>
+        <text x="555" y="83" fill="#E1B65A" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="11" font-weight="700" letter-spacing="1.7">PENDING</text>
+      </g>
+      <g transform="translate(80 118)">
+        <g>
+      <g opacity=".36">
+        <path d="M-20 25L552 500M552 25L-20 500" stroke="#5A171B" stroke-width="90" stroke-linecap="round"/>
+      </g>
+      <circle cx="278" cy="220" r="170" fill="#140E0D" stroke="#8E2027" stroke-width="5"/>
+      <g transform="translate(278 220) scale(.72)" filter="url(#rough)"><g fill="none" stroke="#D8C4AD" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M-28-140H28L54 85L0 140L-54 85Z"/>
+        <path d="M-9-115C-22-55 30-41 8 20C-13 76 21 94 0 118"/>
+      </g></g>
+      <path d="M74 54L482 454M482 54L74 454" stroke="#B53932" stroke-width="12" stroke-linecap="round" opacity=".9"/>
+      <rect x="42" y="408" width="472" height="58" rx="8" fill="#E0D2B9" opacity=".95"/>
+      <text x="278" y="448" text-anchor="middle" fill="#421D1B" font-family="Georgia, 'Palatino Linotype', 'Times New Roman', serif" font-size="29" font-weight="700" letter-spacing="1.2">Wooden Stake</text>
+      <text x="278" y="488" text-anchor="middle" fill="#D39A7F" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="10" letter-spacing="3.5">WEAKNESS CLUE · ICON PENDING</text>
+    </g>
+      </g>
+      <g>
+        <path d="M74 619H646" stroke="#9A7747" stroke-width="1.2" opacity=".6"/>
+        <rect x="74" y="632" width="572" height="22" rx="11" fill="#0D0B0A" opacity=".72"/>
+        <text x="91" y="648" fill="#E1B65A" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.5">DIGITAL PROTOTYPE · OFFICIAL REFERENCE PENDING</text>
+        <text x="625" y="648" text-anchor="end" fill="#D7C9B0" opacity=".58" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="9" letter-spacing="1">720 / 1440</text>
+      </g>
+    </g>
+    <rect x="24" y="24" width="672" height="672" rx="42" fill="none" stroke="#9A7747" stroke-width="2"/>
+  </g>
+  <!-- layer: frame -->
+  <!-- layer: material -->
+  <!-- layer: evidence -->
+  <!-- layer: typography -->
+  <!-- layer: status -->
+  <rect x="0" y="0" width="560" height="0" fill="none"/>
+</svg>
