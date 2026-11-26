@@ -1,0 +1,11 @@
+# Evidence Table
+
+Evidence Table imagines a player's table as a forensic surface where every rule, card, and hidden object has been arranged by someone who knows the house too well. The boards are not decorative panels placed beneath play; they are instruments of observation. Dark borders hold the evidence in place, brass registration lines divide testimony from consequence, and each empty slot reads as an intentional absence rather than unfinished space. The result must feel meticulously crafted through many hours of measuring, weighing, and quiet revision.
+
+The material language is compressed paper, smoked wood, oxidized brass, dust lodged in shallow engraving, and dried blood used only where the system needs to warn. Surfaces should carry restrained use: a rubbed corner, a faint cup ring caught in the varnish, a hairline scratch that follows the grain. These traces are acts of master-level execution, not random distress. Nothing should feel glossy, neon, synthetic, or mass-produced.
+
+Composition follows the logic of a private investigation board. Large quiet fields preserve legibility; named slots interrupt those fields with exact internal shadows and tiny registration ticks. The Hako Onna board is an enclosure of dangerous evidence. The summary boards are ledgers. The Safe board is a mechanical lock reduced to a calm graphic language. The Visitor Summaries are four copies of one disciplined form, distinguished by a narrow chromatic signature rather than four separate identities.
+
+Typography is sparse, narrow, and clinical where the system speaks, with a display serif reserved for the board's name or primary warning. No unverified prose fills the silence. Empty ruled areas and placeholder compartments must communicate that content can be added later without pretending the missing words already exist. Every margin, baseline, and slot alignment should show painstaking attention and survive both a 100-pixel glance and a full-screen examination.
+
+The finished family should feel like a set of objects recovered together from the same archive: severe, tactile, exact, and deeply coherent. Variation is subordinate to kinship. Even when the four Visitor Summaries differ in color, the eye should read them as one instrument reproduced four times, with each copy subtly assigned to a hand that once used it.

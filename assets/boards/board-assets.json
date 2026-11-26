@@ -1,0 +1,641 @@
+{
+  "schemaVersion": 1,
+  "baseline": "WizKids English 4th Edition (2019)",
+  "generatedAt": "2026-11-26",
+  "purpose": "Private digital masters and stable mappings for the seven rectangular boards",
+  "specificationStatus": "project-internal-provisional",
+  "officialDimensions": null,
+  "officialBleed": null,
+  "safeMargin": "project-internal-provisional",
+  "boardCount": 7,
+  "pendingNotes": {
+    "dimensions": "Official physical dimensions, bleed, thickness, and print radius are not available.",
+    "copy": "Hako Onna Summary and Visitor Summary complete instruction copy is not available.",
+    "color": "Visitor Summary exact official colors remain pending; white/yellow/green/blue are internal variants.",
+    "artwork": "All visual artwork is an original provisional interpretation, not an official flat-art reproduction."
+  },
+  "assets": [
+    {
+      "id": "B01",
+      "officialName": "Hako Onna board",
+      "orientation": "portrait",
+      "visitorVariant": null,
+      "canvas": {
+        "dimensions": {
+          "width": 1200,
+          "height": 1800
+        },
+        "aspectRatio": 0.6667,
+        "status": "project-internal-provisional",
+        "export": {
+          "width": 1800,
+          "height": 2700
+        },
+        "cornerRadius": 42,
+        "safeMargin": 64,
+        "transparentOuterGutter": 24
+      },
+      "svgPath": "assets/boards/boards/B01-hako-onna-board.svg",
+      "pngPath": "assets/boards/exports/B01-hako-onna-board-front.png",
+      "rectPngPath": "assets/boards/exports/B01-hako-onna-board-front-rect.png",
+      "verification": "pending",
+      "officialDimensions": null,
+      "bleed": "pending",
+      "colorVerification": "not-applicable",
+      "copyVerification": "partial",
+      "slots": [
+        {
+          "id": "slot-weakness",
+          "x": 295,
+          "y": 258,
+          "width": 260,
+          "height": 260,
+          "coordinateSystem": "design-px",
+          "percent": {
+            "x": 24.583,
+            "y": 14.333,
+            "width": 21.667,
+            "height": 14.444
+          },
+          "purpose": "One facedown Weakness tile.",
+          "verification": "confirmed",
+          "geometryVerification": "pending"
+        },
+        {
+          "id": "slot-stolen-items",
+          "x": 645,
+          "y": 258,
+          "width": 260,
+          "height": 260,
+          "coordinateSystem": "design-px",
+          "percent": {
+            "x": 53.75,
+            "y": 14.333,
+            "width": 21.667,
+            "height": 14.444
+          },
+          "purpose": "A tile stolen or temporarily held by the Hako Onna.",
+          "verification": "confirmed",
+          "geometryVerification": "pending"
+        },
+        {
+          "id": "slot-location",
+          "x": 470,
+          "y": 1195,
+          "width": 260,
+          "height": 260,
+          "coordinateSystem": "design-px",
+          "percent": {
+            "x": 39.167,
+            "y": 66.389,
+            "width": 21.667,
+            "height": 14.444
+          },
+          "purpose": "Displaced tile returned to/from the Hako Onna board; stack-capable.",
+          "verification": "confirmed",
+          "geometryVerification": "pending"
+        },
+        {
+          "id": "slot-set-power-left",
+          "x": 62,
+          "y": 802,
+          "width": 126,
+          "height": 196,
+          "coordinateSystem": "design-px",
+          "percent": {
+            "x": 5.167,
+            "y": 44.556,
+            "width": 10.5,
+            "height": 10.889
+          },
+          "purpose": "Display space outside the printed board for one set Power card.",
+          "verification": "confirmed",
+          "geometryVerification": "pending"
+        },
+        {
+          "id": "slot-set-power-right",
+          "x": 1012,
+          "y": 802,
+          "width": 126,
+          "height": 196,
+          "coordinateSystem": "design-px",
+          "percent": {
+            "x": 84.333,
+            "y": 44.556,
+            "width": 10.5,
+            "height": 10.889
+          },
+          "purpose": "Display space outside the printed board for one set Power card.",
+          "verification": "confirmed",
+          "geometryVerification": "pending"
+        }
+      ],
+      "notes": "Internal digital layout from official component direction. Exact official dimensions, bleed, safe margin, and full unconfirmed copy remain pending.",
+      "source": "RULEBOOK pp.2,3,4-6,16-19; local WizKids component photographs"
+    },
+    {
+      "id": "B02",
+      "officialName": "Hako Onna Summary",
+      "orientation": "landscape",
+      "visitorVariant": null,
+      "canvas": {
+        "dimensions": {
+          "width": 1600,
+          "height": 1000
+        },
+        "aspectRatio": 1.6,
+        "status": "project-internal-provisional",
+        "export": {
+          "width": 2400,
+          "height": 1500
+        },
+        "cornerRadius": 42,
+        "safeMargin": 64,
+        "transparentOuterGutter": 24
+      },
+      "svgPath": "assets/boards/boards/B02-hako-onna-summary.svg",
+      "pngPath": "assets/boards/exports/B02-hako-onna-summary-front.png",
+      "rectPngPath": "assets/boards/exports/B02-hako-onna-summary-front-rect.png",
+      "verification": "pending",
+      "officialDimensions": null,
+      "bleed": "pending",
+      "colorVerification": "not-applicable",
+      "copyVerification": "pending",
+      "slots": [
+        {
+          "id": "slot-important-items",
+          "x": 70,
+          "y": 150,
+          "width": 690,
+          "height": 780,
+          "coordinateSystem": "design-px",
+          "percent": {
+            "x": 4.375,
+            "y": 15,
+            "width": 43.125,
+            "height": 78
+          },
+          "purpose": "IMPORTANT ITEMS reference area.",
+          "verification": "confirmed",
+          "geometryVerification": "pending"
+        },
+        {
+          "id": "slot-hako-turn",
+          "x": 784,
+          "y": 150,
+          "width": 746,
+          "height": 780,
+          "coordinateSystem": "design-px",
+          "percent": {
+            "x": 49,
+            "y": 15,
+            "width": 46.625,
+            "height": 78
+          },
+          "purpose": "HAKO ONNA TURN reference area.",
+          "verification": "confirmed",
+          "geometryVerification": "pending"
+        }
+      ],
+      "notes": "Internal digital layout from official component direction. Exact official dimensions, bleed, safe margin, and full unconfirmed copy remain pending.",
+      "source": "RULEBOOK pp.2,3,4-6,16-19; local WizKids component photographs"
+    },
+    {
+      "id": "B03",
+      "officialName": "Safe board",
+      "orientation": "landscape",
+      "visitorVariant": null,
+      "canvas": {
+        "dimensions": {
+          "width": 1600,
+          "height": 1000
+        },
+        "aspectRatio": 1.6,
+        "status": "project-internal-provisional",
+        "export": {
+          "width": 2400,
+          "height": 1500
+        },
+        "cornerRadius": 42,
+        "safeMargin": 64,
+        "transparentOuterGutter": 24
+      },
+      "svgPath": "assets/boards/boards/B03-safe-board.svg",
+      "pngPath": "assets/boards/exports/B03-safe-board-front.png",
+      "rectPngPath": "assets/boards/exports/B03-safe-board-front-rect.png",
+      "verification": "pending",
+      "officialDimensions": null,
+      "bleed": "pending",
+      "colorVerification": "not-applicable",
+      "copyVerification": "partial",
+      "slots": [
+        {
+          "id": "slot-combination-1",
+          "x": 438,
+          "y": 330,
+          "width": 214,
+          "height": 214,
+          "coordinateSystem": "design-px",
+          "percent": {
+            "x": 27.375,
+            "y": 33,
+            "width": 13.375,
+            "height": 21.4
+          },
+          "purpose": "First Safe combination tile.",
+          "verification": "confirmed",
+          "geometryVerification": "pending"
+        },
+        {
+          "id": "slot-combination-2",
+          "x": 693,
+          "y": 330,
+          "width": 214,
+          "height": 214,
+          "coordinateSystem": "design-px",
+          "percent": {
+            "x": 43.313,
+            "y": 33,
+            "width": 13.375,
+            "height": 21.4
+          },
+          "purpose": "Second Safe combination tile.",
+          "verification": "confirmed",
+          "geometryVerification": "pending"
+        },
+        {
+          "id": "slot-combination-3",
+          "x": 948,
+          "y": 330,
+          "width": 214,
+          "height": 214,
+          "coordinateSystem": "design-px",
+          "percent": {
+            "x": 59.25,
+            "y": 33,
+            "width": 13.375,
+            "height": 21.4
+          },
+          "purpose": "Third Safe combination tile.",
+          "verification": "confirmed",
+          "geometryVerification": "pending"
+        },
+        {
+          "id": "slot-key-ring",
+          "x": 642,
+          "y": 626,
+          "width": 316,
+          "height": 204,
+          "coordinateSystem": "design-px",
+          "percent": {
+            "x": 40.125,
+            "y": 62.6,
+            "width": 19.75,
+            "height": 20.4
+          },
+          "purpose": "Key Ring tile storage below the combination row.",
+          "verification": "confirmed",
+          "geometryVerification": "pending"
+        }
+      ],
+      "notes": "Internal digital layout from official component direction. Exact official dimensions, bleed, safe margin, and full unconfirmed copy remain pending.",
+      "source": "RULEBOOK pp.2,3,4-6,16-19; local WizKids component photographs"
+    },
+    {
+      "id": "B04",
+      "officialName": "Visitor Summary",
+      "orientation": "landscape",
+      "visitorVariant": "white",
+      "canvas": {
+        "dimensions": {
+          "width": 1600,
+          "height": 1000
+        },
+        "aspectRatio": 1.6,
+        "status": "project-internal-provisional",
+        "export": {
+          "width": 2400,
+          "height": 1500
+        },
+        "cornerRadius": 42,
+        "safeMargin": 64,
+        "transparentOuterGutter": 24
+      },
+      "svgPath": "assets/boards/boards/B04-visitor-summary-white.svg",
+      "pngPath": "assets/boards/exports/B04-visitor-summary-white-front.png",
+      "rectPngPath": "assets/boards/exports/B04-visitor-summary-white-front-rect.png",
+      "verification": "pending",
+      "officialDimensions": null,
+      "bleed": "pending",
+      "colorVerification": "pending",
+      "copyVerification": "pending",
+      "slots": [
+        {
+          "id": "slot-visitor-noises",
+          "x": 102,
+          "y": 200,
+          "width": 640,
+          "height": 242,
+          "coordinateSystem": "design-px",
+          "percent": {
+            "x": 6.375,
+            "y": 20,
+            "width": 40,
+            "height": 24.2
+          },
+          "purpose": "Noise rules reference area.",
+          "verification": "confirmed",
+          "geometryVerification": "pending"
+        },
+        {
+          "id": "slot-visitor-actions",
+          "x": 102,
+          "y": 496,
+          "width": 640,
+          "height": 371,
+          "coordinateSystem": "design-px",
+          "percent": {
+            "x": 6.375,
+            "y": 49.6,
+            "width": 40,
+            "height": 37.1
+          },
+          "purpose": "Visitor action rules reference area.",
+          "verification": "confirmed",
+          "geometryVerification": "pending"
+        },
+        {
+          "id": "slot-victory-conditions",
+          "x": 840,
+          "y": 265,
+          "width": 648,
+          "height": 586,
+          "coordinateSystem": "design-px",
+          "percent": {
+            "x": 52.5,
+            "y": 26.5,
+            "width": 40.5,
+            "height": 58.6
+          },
+          "purpose": "A/B/C Visitor victory-condition reference area.",
+          "verification": "confirmed",
+          "geometryVerification": "pending"
+        }
+      ],
+      "notes": "Internal digital layout. Exact official visitor color and complete instruction copy remain pending.",
+      "source": "RULEBOOK pp.2,3,4-6,16-19; local WizKids component photographs"
+    },
+    {
+      "id": "B05",
+      "officialName": "Visitor Summary",
+      "orientation": "landscape",
+      "visitorVariant": "yellow",
+      "canvas": {
+        "dimensions": {
+          "width": 1600,
+          "height": 1000
+        },
+        "aspectRatio": 1.6,
+        "status": "project-internal-provisional",
+        "export": {
+          "width": 2400,
+          "height": 1500
+        },
+        "cornerRadius": 42,
+        "safeMargin": 64,
+        "transparentOuterGutter": 24
+      },
+      "svgPath": "assets/boards/boards/B05-visitor-summary-yellow.svg",
+      "pngPath": "assets/boards/exports/B05-visitor-summary-yellow-front.png",
+      "rectPngPath": "assets/boards/exports/B05-visitor-summary-yellow-front-rect.png",
+      "verification": "pending",
+      "officialDimensions": null,
+      "bleed": "pending",
+      "colorVerification": "pending",
+      "copyVerification": "pending",
+      "slots": [
+        {
+          "id": "slot-visitor-noises",
+          "x": 102,
+          "y": 200,
+          "width": 640,
+          "height": 242,
+          "coordinateSystem": "design-px",
+          "percent": {
+            "x": 6.375,
+            "y": 20,
+            "width": 40,
+            "height": 24.2
+          },
+          "purpose": "Noise rules reference area.",
+          "verification": "confirmed",
+          "geometryVerification": "pending"
+        },
+        {
+          "id": "slot-visitor-actions",
+          "x": 102,
+          "y": 496,
+          "width": 640,
+          "height": 371,
+          "coordinateSystem": "design-px",
+          "percent": {
+            "x": 6.375,
+            "y": 49.6,
+            "width": 40,
+            "height": 37.1
+          },
+          "purpose": "Visitor action rules reference area.",
+          "verification": "confirmed",
+          "geometryVerification": "pending"
+        },
+        {
+          "id": "slot-victory-conditions",
+          "x": 840,
+          "y": 265,
+          "width": 648,
+          "height": 586,
+          "coordinateSystem": "design-px",
+          "percent": {
+            "x": 52.5,
+            "y": 26.5,
+            "width": 40.5,
+            "height": 58.6
+          },
+          "purpose": "A/B/C Visitor victory-condition reference area.",
+          "verification": "confirmed",
+          "geometryVerification": "pending"
+        }
+      ],
+      "notes": "Internal digital layout. Exact official visitor color and complete instruction copy remain pending.",
+      "source": "RULEBOOK pp.2,3,4-6,16-19; local WizKids component photographs"
+    },
+    {
+      "id": "B06",
+      "officialName": "Visitor Summary",
+      "orientation": "landscape",
+      "visitorVariant": "green",
+      "canvas": {
+        "dimensions": {
+          "width": 1600,
+          "height": 1000
+        },
+        "aspectRatio": 1.6,
+        "status": "project-internal-provisional",
+        "export": {
+          "width": 2400,
+          "height": 1500
+        },
+        "cornerRadius": 42,
+        "safeMargin": 64,
+        "transparentOuterGutter": 24
+      },
+      "svgPath": "assets/boards/boards/B06-visitor-summary-green.svg",
+      "pngPath": "assets/boards/exports/B06-visitor-summary-green-front.png",
+      "rectPngPath": "assets/boards/exports/B06-visitor-summary-green-front-rect.png",
+      "verification": "pending",
+      "officialDimensions": null,
+      "bleed": "pending",
+      "colorVerification": "pending",
+      "copyVerification": "pending",
+      "slots": [
+        {
+          "id": "slot-visitor-noises",
+          "x": 102,
+          "y": 200,
+          "width": 640,
+          "height": 242,
+          "coordinateSystem": "design-px",
+          "percent": {
+            "x": 6.375,
+            "y": 20,
+            "width": 40,
+            "height": 24.2
+          },
+          "purpose": "Noise rules reference area.",
+          "verification": "confirmed",
+          "geometryVerification": "pending"
+        },
+        {
+          "id": "slot-visitor-actions",
+          "x": 102,
+          "y": 496,
+          "width": 640,
+          "height": 371,
+          "coordinateSystem": "design-px",
+          "percent": {
+            "x": 6.375,
+            "y": 49.6,
+            "width": 40,
+            "height": 37.1
+          },
+          "purpose": "Visitor action rules reference area.",
+          "verification": "confirmed",
+          "geometryVerification": "pending"
+        },
+        {
+          "id": "slot-victory-conditions",
+          "x": 840,
+          "y": 265,
+          "width": 648,
+          "height": 586,
+          "coordinateSystem": "design-px",
+          "percent": {
+            "x": 52.5,
+            "y": 26.5,
+            "width": 40.5,
+            "height": 58.6
+          },
+          "purpose": "A/B/C Visitor victory-condition reference area.",
+          "verification": "confirmed",
+          "geometryVerification": "pending"
+        }
+      ],
+      "notes": "Internal digital layout. Exact official visitor color and complete instruction copy remain pending.",
+      "source": "RULEBOOK pp.2,3,4-6,16-19; local WizKids component photographs"
+    },
+    {
+      "id": "B07",
+      "officialName": "Visitor Summary",
+      "orientation": "landscape",
+      "visitorVariant": "blue",
+      "canvas": {
+        "dimensions": {
+          "width": 1600,
+          "height": 1000
+        },
+        "aspectRatio": 1.6,
+        "status": "project-internal-provisional",
+        "export": {
+          "width": 2400,
+          "height": 1500
+        },
+        "cornerRadius": 42,
+        "safeMargin": 64,
+        "transparentOuterGutter": 24
+      },
+      "svgPath": "assets/boards/boards/B07-visitor-summary-blue.svg",
+      "pngPath": "assets/boards/exports/B07-visitor-summary-blue-front.png",
+      "rectPngPath": "assets/boards/exports/B07-visitor-summary-blue-front-rect.png",
+      "verification": "pending",
+      "officialDimensions": null,
+      "bleed": "pending",
+      "colorVerification": "pending",
+      "copyVerification": "pending",
+      "slots": [
+        {
+          "id": "slot-visitor-noises",
+          "x": 102,
+          "y": 200,
+          "width": 640,
+          "height": 242,
+          "coordinateSystem": "design-px",
+          "percent": {
+            "x": 6.375,
+            "y": 20,
+            "width": 40,
+            "height": 24.2
+          },
+          "purpose": "Noise rules reference area.",
+          "verification": "confirmed",
+          "geometryVerification": "pending"
+        },
+        {
+          "id": "slot-visitor-actions",
+          "x": 102,
+          "y": 496,
+          "width": 640,
+          "height": 371,
+          "coordinateSystem": "design-px",
+          "percent": {
+            "x": 6.375,
+            "y": 49.6,
+            "width": 40,
+            "height": 37.1
+          },
+          "purpose": "Visitor action rules reference area.",
+          "verification": "confirmed",
+          "geometryVerification": "pending"
+        },
+        {
+          "id": "slot-victory-conditions",
+          "x": 840,
+          "y": 265,
+          "width": 648,
+          "height": 586,
+          "coordinateSystem": "design-px",
+          "percent": {
+            "x": 52.5,
+            "y": 26.5,
+            "width": 40.5,
+            "height": 58.6
+          },
+          "purpose": "A/B/C Visitor victory-condition reference area.",
+          "verification": "confirmed",
+          "geometryVerification": "pending"
+        }
+      ],
+      "notes": "Internal digital layout. Exact official visitor color and complete instruction copy remain pending.",
+      "source": "RULEBOOK pp.2,3,4-6,16-19; local WizKids component photographs"
+    }
+  ]
+}

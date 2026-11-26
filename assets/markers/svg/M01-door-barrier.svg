@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 720 260">
+    <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#030202" flood-opacity=".72"/>
+    </filter>
+    <filter id="soft" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+    <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#594532"/>
+      <stop offset=".45" stop-color="#30251C"/>
+      <stop offset="1" stop-color="#17110D"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E8DDC8"/>
+      <stop offset=".52" stop-color="#D7C9B0"/>
+      <stop offset="1" stop-color="#A99576"/>
+    </linearGradient>
+    <radialGradient id="pawnBody" cx=".38" cy=".24" r=".82">
+      <stop offset="0" stop-color="#8E2027" stop-opacity=".94"/>
+      <stop offset=".6" stop-color="#8E2027" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#171310"/>
+    </radialGradient>
+    <pattern id="grain" width="48" height="28" patternUnits="userSpaceOnUse">
+      <path d="M0 7C9 4 15 10 24 7S39 5 48 9M0 19C11 16 18 22 30 19S42 17 48 21" fill="none" stroke="#E8DDC8" stroke-width=".6" opacity=".07"/>
+    </pattern>
+    <filter id="rough" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="111" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale=".55" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+    <g filter="url(#shadow)">
+      <rect x="28" y="72" width="664" height="116" rx="15" fill="#0D0A08" stroke="#9A7747" stroke-width="3"/>
+      <rect x="38" y="82" width="644" height="96" rx="10" fill="url(#wood)" stroke="#5A171B" stroke-width="2"/>
+      <rect x="38" y="82" width="644" height="96" rx="10" fill="url(#grain)"/>
+      <path d="M206.5 115.2L207.1 126.5" stroke="#E8DDC8" stroke-width="0.43" opacity="0.077"/><path d="M443.4 70.8L442.1 53.4" stroke="#E8DDC8" stroke-width="1.01" opacity="0.084"/><path d="M27.5 127.3L33.9 135.2" stroke="#E8DDC8" stroke-width="1.26" opacity="0.041"/><path d="M586.5 239.5L620.6 242.4" stroke="#E8DDC8" stroke-width="0.87" opacity="0.068"/><path d="M124.0 188.6L92.7 189.5" stroke="#E8DDC8" stroke-width="0.56" opacity="0.067"/><path d="M119.7 105.4L100.6 98.0" stroke="#E8DDC8" stroke-width="0.90" opacity="0.137"/><path d="M391.9 67.8L400.1 84.9" stroke="#E8DDC8" stroke-width="0.67" opacity="0.112"/><path d="M199.1 47.7L216.9 32.1" stroke="#E8DDC8" stroke-width="0.96" opacity="0.093"/><path d="M468.1 53.4L482.3 52.0" stroke="#E8DDC8" stroke-width="0.95" opacity="0.139"/><path d="M586.8 168.5L588.3 176.0" stroke="#E8DDC8" stroke-width="0.66" opacity="0.114"/><path d="M448.2 111.8L416.1 124.5" stroke="#E8DDC8" stroke-width="1.23" opacity="0.140"/><path d="M481.5 126.6L509.7 118.1" stroke="#E8DDC8" stroke-width="0.75" opacity="0.096"/><path d="M555.4 204.6L528.4 198.3" stroke="#E8DDC8" stroke-width="0.46" opacity="0.047"/><path d="M556.6 166.1L534.9 160.6" stroke="#E8DDC8" stroke-width="0.90" opacity="0.127"/><path d="M488.7 21.0L477.5 6.9" stroke="#E8DDC8" stroke-width="0.52" opacity="0.070"/><path d="M411.1 207.9L415.0 216.1" stroke="#E8DDC8" stroke-width="1.27" opacity="0.048"/><path d="M50.6 215.4L47.2 214.9" stroke="#E8DDC8" stroke-width="1.05" opacity="0.110"/><path d="M423.4 68.7L453.0 65.1" stroke="#E8DDC8" stroke-width="0.53" opacity="0.082"/><path d="M40.9 220.9L37.7 219.2" stroke="#E8DDC8" stroke-width="0.70" opacity="0.046"/><path d="M476.0 155.6L499.0 167.1" stroke="#E8DDC8" stroke-width="1.27" opacity="0.115"/><path d="M493.1 38.6L459.7 49.1" stroke="#E8DDC8" stroke-width="1.35" opacity="0.106"/><path d="M17.0 153.5L41.4 140.5" stroke="#E8DDC8" stroke-width="1.06" opacity="0.059"/><path d="M460.3 247.6L476.6 249.5" stroke="#E8DDC8" stroke-width="1.04" opacity="0.044"/><path d="M623.9 127.4L600.2 129.8" stroke="#E8DDC8" stroke-width="1.33" opacity="0.053"/>
+      <path d="M72 92L124 170M154 90L206 170M236 91L288 171M556 91L608 171M628 90L680 170" stroke="#080605" stroke-width="5" opacity=".56"/>
+      <g fill="#B6925C" stroke="#4A3826" stroke-width="2">
+        <circle cx="64" cy="100" r="6"/><circle cx="64" cy="160" r="6"/>
+        <circle cx="656" cy="100" r="6"/><circle cx="656" cy="160" r="6"/>
+      </g>
+      <rect x="246" y="91" width="228" height="78" rx="8" fill="#17120E" stroke="#C4A76B" stroke-width="1.5"/>
+      <text x="360" y="126" text-anchor="middle" fill="#E8DDC8" font-family="Georgia, 'Palatino Linotype', 'Times New Roman', serif" font-size="25" font-weight="700" letter-spacing="3">DOOR BARRIER</text>
+      <text x="360" y="151" text-anchor="middle" fill="#C4A76B" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="10" letter-spacing="3">BLOCKED PASSAGE</text>
+      <path d="M40 208H680" stroke="#9A7747" stroke-width="1.2" opacity=".55"/>
+      <text x="360" y="233" text-anchor="middle" fill="#C4A76B" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="11" letter-spacing="4">PLACE ACROSS A DOOR</text>
+    </g>
+  </svg>

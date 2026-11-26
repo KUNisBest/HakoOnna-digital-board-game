@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 1,
+  "baseline": "WizKids English 4th Edition (2019)",
+  "generatedAt": "2026-11-26",
+  "purpose": "Private digital marker and pawn masters for the Hako Onna web edition",
+  "specificationStatus": "project-internal-provisional",
+  "markerCount": 7,
+  "pendingNotes": {
+    "dimensions": "Official marker dimensions and manufacturing specifications are not available.",
+    "colors": "Visitor exact brand colors and their official relationship to the four names remain pending.",
+    "artwork": "All marker artwork is original provisional interpretation, not official component art.",
+    "statusMarkers": "Current-player and LOCATION status markers are project UI aids rather than confirmed physical components."
+  },
+  "assets": [
+    {
+      "id": "M01",
+      "kind": "door-barrier",
+      "officialName": "Door Barrier",
+      "internalVariant": null,
+      "canvas": {
+        "width": 720,
+        "height": 260,
+        "exportWidth": 1440,
+        "exportHeight": 520,
+        "status": "project-internal-provisional"
+      },
+      "svgPath": "assets/markers/svg/M01-door-barrier.svg",
+      "pngPath": "assets/markers/exports/M01-door-barrier.png",
+      "verification": "pending",
+      "officialDimensions": null,
+      "colorVerification": "not-applicable",
+      "notes": "Official Door Barrier role is confirmed; this visual form and its dimensions remain provisional.",
+      "source": "RULEBOOK pp.5,16-19; local WizKids component photographs"
+    },
+    {
+      "id": "M02",
+      "kind": "visitor-pawn",
+      "officialName": "Visitor Pawn",
+      "internalVariant": "white",
+      "canvas": {
+        "width": 320,
+        "height": 420,
+        "exportWidth": 640,
+        "exportHeight": 840,
+        "status": "project-internal-provisional"
+      },
+      "svgPath": "assets/markers/svg/M02-visitor-pawn-white.svg",
+      "pngPath": "assets/markers/exports/M02-visitor-pawn-white.png",
+      "verification": "pending",
+      "officialDimensions": null,
+      "colorVerification": "pending",
+      "notes": "Internal white/yellow/green/blue variant. Exact official hue and visitor mapping remain pending.",
+      "source": "RULEBOOK p.2; local WizKids component photographs; exact visitor colors remain pending"
+    },
+    {
+      "id": "M03",
+      "kind": "visitor-pawn",
+      "officialName": "Visitor Pawn",
+      "internalVariant": "yellow",
+      "canvas": {
+        "width": 320,
+        "height": 420,
+        "exportWidth": 640,
+        "exportHeight": 840,
+        "status": "project-internal-provisional"
+      },
+      "svgPath": "assets/markers/svg/M03-visitor-pawn-yellow.svg",
+      "pngPath": "assets/markers/exports/M03-visitor-pawn-yellow.png",
+      "verification": "pending",
+      "officialDimensions": null,
+      "colorVerification": "pending",
+      "notes": "Internal white/yellow/green/blue variant. Exact official hue and visitor mapping remain pending.",
+      "source": "RULEBOOK p.2; local WizKids component photographs; exact visitor colors remain pending"
+    },
+    {
+      "id": "M04",
+      "kind": "visitor-pawn",
+      "officialName": "Visitor Pawn",
+      "internalVariant": "green",
+      "canvas": {
+        "width": 320,
+        "height": 420,
+        "exportWidth": 640,
+        "exportHeight": 840,
+        "status": "project-internal-provisional"
+      },
+      "svgPath": "assets/markers/svg/M04-visitor-pawn-green.svg",
+      "pngPath": "assets/markers/exports/M04-visitor-pawn-green.png",
+      "verification": "pending",
+      "officialDimensions": null,
+      "colorVerification": "pending",
+      "notes": "Internal white/yellow/green/blue variant. Exact official hue and visitor mapping remain pending.",
+      "source": "RULEBOOK p.2; local WizKids component photographs; exact visitor colors remain pending"
+    },
+    {
+      "id": "M05",
+      "kind": "visitor-pawn",
+      "officialName": "Visitor Pawn",
+      "internalVariant": "blue",
+      "canvas": {
+        "width": 320,
+        "height": 420,
+        "exportWidth": 640,
+        "exportHeight": 840,
+        "status": "project-internal-provisional"
+      },
+      "svgPath": "assets/markers/svg/M05-visitor-pawn-blue.svg",
+      "pngPath": "assets/markers/exports/M05-visitor-pawn-blue.png",
+      "verification": "pending",
+      "officialDimensions": null,
+      "colorVerification": "pending",
+      "notes": "Internal white/yellow/green/blue variant. Exact official hue and visitor mapping remain pending.",
+      "source": "RULEBOOK p.2; local WizKids component photographs; exact visitor colors remain pending"
+    },
+    {
+      "id": "M06",
+      "kind": "active-player-marker",
+      "officialName": "Current Player Marker",
+      "internalVariant": null,
+      "canvas": {
+        "width": 320,
+        "height": 320,
+        "exportWidth": 640,
+        "exportHeight": 640,
+        "status": "project-internal-provisional"
+      },
+      "svgPath": "assets/markers/svg/M06-current-player-marker.svg",
+      "pngPath": "assets/markers/exports/M06-current-player-marker.png",
+      "verification": "pending",
+      "officialDimensions": null,
+      "colorVerification": "not-applicable",
+      "notes": "Project UI status marker derived from confirmed game state; this is not claimed as a physical component.",
+      "source": "Project UI requirement; official physical asset and exact print specification pending"
+    },
+    {
+      "id": "M07",
+      "kind": "location-status",
+      "officialName": "LOCATION Status Marker",
+      "internalVariant": null,
+      "canvas": {
+        "width": 420,
+        "height": 420,
+        "exportWidth": 840,
+        "exportHeight": 840,
+        "status": "project-internal-provisional"
+      },
+      "svgPath": "assets/markers/svg/M07-location-status-marker.svg",
+      "pngPath": "assets/markers/exports/M07-location-status-marker.png",
+      "verification": "pending",
+      "officialDimensions": null,
+      "colorVerification": "not-applicable",
+      "notes": "Project UI status marker derived from confirmed game state; this is not claimed as a physical component.",
+      "source": "Project UI requirement; official physical asset and exact print specification pending"
+    }
+  ]
+}

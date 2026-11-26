@@ -40,6 +40,12 @@ import {
   storyTileBackAsset,
   storyTileFrontAsset,
 } from "./storyTileAssets.ts";
+import {
+  BOARD_ASSET_REFERENCES,
+  CURRENT_PLAYER_MARKER_ASSET,
+  MARKER_ASSET_REFERENCES,
+  visitorPawnAssetFor,
+} from "./tableAssets.ts";
 
 const SESSION_KEY = "hako-onna-session-v1";
 
@@ -152,6 +158,13 @@ export function App() {
     return snapshot?.players.find((player) => player.playerId === actorId)
       ?.displayName;
   }, [snapshot]);
+  const visitorIds = useMemo(
+    () =>
+      snapshot?.players
+        .filter((player) => player.role === "visitor")
+        .map((player) => player.playerId) ?? [],
+    [snapshot?.players],
+  );
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -473,6 +486,14 @@ export function App() {
               </div>
             ) : null}
             <div className="turn-heading">
+              {game.phase !== "GAME_OVER" ? (
+                <img
+                  className="turn-heading-marker"
+                  src={CURRENT_PLAYER_MARKER_ASSET}
+                  alt=""
+                  aria-hidden="true"
+                />
+              ) : null}
               <p className="eyebrow">{phaseLabel(game.phase)}</p>
               <h2>
                 {game.phase === "GAME_OVER"
@@ -640,6 +661,7 @@ export function App() {
                   board={snapshot.board}
                   canMove={snapshot.you.canAct}
                   busy={busy}
+                  visitorIds={visitorIds}
                   onMove={(roomId) => {
                     void handleAction({
                       type: "visitor.move",
@@ -655,6 +677,7 @@ export function App() {
                     });
                   }}
                 />
+                <TableAssetReference />
               </>
             ) : null}
 
@@ -1216,12 +1239,14 @@ function MapBoard({
   board,
   canMove,
   busy,
+  visitorIds,
   onMove,
   onPeek,
 }: {
   board: PublicBoardView;
   canMove: boolean;
   busy: boolean;
+  visitorIds: readonly string[];
   onMove: (roomId: string) => void;
   onPeek: (shadowId: string) => void;
 }) {
@@ -1266,6 +1291,7 @@ function MapBoard({
               board={board}
               canMove={canMove}
               busy={busy}
+              visitorIds={visitorIds}
               onMove={onMove}
               onPeek={onPeek}
               style={{
@@ -1285,6 +1311,7 @@ function MapBoard({
             board={board}
             canMove={canMove}
             busy={busy}
+            visitorIds={visitorIds}
             onMove={onMove}
             onPeek={onPeek}
           />
@@ -1299,6 +1326,7 @@ function MapTileCard({
   board,
   canMove,
   busy,
+  visitorIds,
   onMove,
   onPeek,
   style,
@@ -1307,6 +1335,7 @@ function MapTileCard({
   board: PublicBoardView;
   canMove: boolean;
   busy: boolean;
+  visitorIds: readonly string[];
   onMove: (roomId: string) => void;
   onPeek: (shadowId: string) => void;
   style?: CSSProperties;
@@ -1339,6 +1368,7 @@ function MapTileCard({
             board={board}
             canMove={canMove}
             busy={busy}
+            visitorIds={visitorIds}
             onMove={onMove}
           />
         ))}
@@ -1440,12 +1470,14 @@ function MapRoomZone({
   board,
   canMove,
   busy,
+  visitorIds,
   onMove,
 }: {
   room: MapRoomSnapshot;
   board: PublicBoardView;
   canMove: boolean;
   busy: boolean;
+  visitorIds: readonly string[];
   onMove: (roomId: string) => void;
 }) {
   const occupants = board.occupants.filter(
@@ -1453,6 +1485,8 @@ function MapRoomZone({
   );
   const available = canMove && board.availableMoves.includes(room.roomId);
   const current = board.currentRoomId === room.roomId;
+  const pawnAssetFor = (playerId: string) =>
+    visitorPawnAssetFor(playerId, visitorIds);
 
   return (
     <button
@@ -1478,14 +1512,66 @@ function MapRoomZone({
       {occupants.length > 0 ? (
         <span className="map-occupants">
           {occupants.map((occupant) => (
-            <span className="map-pawn" key={occupant.playerId}>
-              {occupant.displayName.slice(0, 1)}
+            <span
+              className={`map-pawn${
+                pawnAssetFor(occupant.playerId) ? " with-asset" : ""
+              }`}
+              key={occupant.playerId}
+            >
+              {pawnAssetFor(occupant.playerId) ? (
+                <img
+                  src={pawnAssetFor(occupant.playerId)}
+                  alt=""
+                  aria-hidden="true"
+                />
+              ) : (
+                occupant.displayName.slice(0, 1)
+              )}
               <em>{occupant.displayName}</em>
             </span>
           ))}
         </span>
       ) : null}
     </button>
+  );
+}
+
+function TableAssetReference() {
+  return (
+    <details className="table-asset-reference">
+      <summary>
+        <span>桌面板块与标记</span>
+        <small>内部 provisional 母版 · 不含隐藏状态</small>
+      </summary>
+      <section aria-labelledby="board-reference-title">
+        <h3 id="board-reference-title">长方形板块</h3>
+        <div className="board-reference-grid">
+          {BOARD_ASSET_REFERENCES.map((asset) => (
+            <figure key={asset.id} className={`board-reference ${asset.id}`}>
+              <img src={asset.src} alt={`${asset.label} 电子母版`} loading="lazy" />
+              <figcaption>
+                <strong>{asset.label}</strong>
+                <span>{asset.note}</span>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      </section>
+      <section aria-labelledby="marker-reference-title">
+        <h3 id="marker-reference-title">棋子与状态标记</h3>
+        <div className="marker-reference-grid">
+          {MARKER_ASSET_REFERENCES.map((asset) => (
+            <figure key={asset.id} className="marker-reference">
+              <img src={asset.src} alt={`${asset.label} 电子母版`} loading="lazy" />
+              <figcaption>
+                <strong>{asset.label}</strong>
+                <span>{asset.note}</span>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      </section>
+    </details>
   );
 }
 

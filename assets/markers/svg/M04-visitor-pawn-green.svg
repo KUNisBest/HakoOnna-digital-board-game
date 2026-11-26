@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 320 420">
+    <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#030202" flood-opacity=".72"/>
+    </filter>
+    <filter id="soft" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+    <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#594532"/>
+      <stop offset=".45" stop-color="#30251C"/>
+      <stop offset="1" stop-color="#17110D"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E8DDC8"/>
+      <stop offset=".52" stop-color="#D7C9B0"/>
+      <stop offset="1" stop-color="#A99576"/>
+    </linearGradient>
+    <radialGradient id="pawnBody" cx=".38" cy=".24" r=".82">
+      <stop offset="0" stop-color="#6F8B70" stop-opacity=".94"/>
+      <stop offset=".6" stop-color="#6F8B70" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#171310"/>
+    </radialGradient>
+    <pattern id="grain" width="48" height="28" patternUnits="userSpaceOnUse">
+      <path d="M0 7C9 4 15 10 24 7S39 5 48 9M0 19C11 16 18 22 30 19S42 17 48 21" fill="none" stroke="#E8DDC8" stroke-width=".6" opacity=".07"/>
+    </pattern>
+    <filter id="rough" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="204" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale=".55" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+    <g filter="url(#shadow)">
+      <ellipse cx="160" cy="384" rx="94" ry="18" fill="#050403" opacity=".62" filter="url(#soft)"/>
+      <path d="M92 360C104 304 124 267 139 238C107 218 91 187 96 151C102 107 128 79 160 78C192 79 218 107 224 151C229 187 213 218 181 238C196 267 216 304 228 360C231 373 221 383 208 385H112C99 383 89 373 92 360Z"
+        fill="#0B0908" stroke="#C4A76B" stroke-width="3"/>
+      <path d="M105 351C117 299 135 263 149 236C119 216 104 188 108 153C113 116 134 92 160 91C186 92 207 116 212 153C216 188 201 216 171 236C185 263 203 299 215 351C217 360 211 366 202 368H118C109 366 103 360 105 351Z"
+        fill="url(#pawnBody)" stroke="#415943" stroke-width="1.3"/>
+      <path d="M122 332C133 286 147 254 160 232C173 254 187 286 198 332Z" fill="#171514" opacity=".58"/>
+      <circle cx="160" cy="157" r="28" fill="#0C0908" stroke="#6F8B70" stroke-width="3"/>
+      <circle cx="160" cy="157" r="17" fill="none" stroke="#9A7747" stroke-width="1" opacity=".7"/>
+      <path d="M160 132V182M135 157H185" stroke="#6F8B70" stroke-width="1" opacity=".56"/>
+      <path d="M101 365H219" stroke="#9A7747" stroke-width="1.3" opacity=".58"/>
+      <text x="160" y="357" text-anchor="middle" fill="#E8DDC8" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="11" font-weight="700" letter-spacing="3">VISITOR</text>
+      <path d="M142 390H178" stroke="#6F8B70" stroke-width="5" opacity=".72"/>
+    </g>
+  </svg>

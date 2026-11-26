@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "purpose": "《箱女》私人电子版的卡牌、故事板块和长板美术数据基线",
   "baseline": "WizKids English 4th Edition (2019)",
-  "updatedAt": "2026-11-25",
+  "updatedAt": "2026-11-26",
   "statusValues": [
     "confirmed",
     "pending",
@@ -26,7 +26,9 @@
       "hakoOnnaBoard": 1,
       "hakoOnnaSummary": 1,
       "safeBoard": 1,
-      "visitorSummary": 4
+      "visitorSummary": 4,
+      "artStatus": "provisional-master-complete",
+      "assetManifest": "assets/boards/board-assets.json"
     },
     "cards": {
       "total": 38,
@@ -46,6 +48,15 @@
       "item": 10,
       "weakness": 3,
       "hakoOnna": 1
+    },
+    "markers": {
+      "total": 7,
+      "doorBarrier": 1,
+      "visitorPawns": 4,
+      "currentPlayer": 1,
+      "locationStatus": 1,
+      "artStatus": "provisional-master-complete",
+      "assetManifest": "assets/markers/marker-assets.json"
     },
     "noiseCards": 6
   },
@@ -1280,7 +1291,8 @@
     "全部普通卡和杂音卡的官方实体卡背归属",
     "58 张故事板块的官方正面美术、文字与实体尺寸",
     "4 张 Hakobito 的准确颜色映射",
-    "7 块长方形板块的官方尺寸、出血、四色细节和完整提示文案",
+    "7 块长方形板块的官方尺寸、出血、四色细节和完整提示文案；当前内部电子母版已完成",
+    "Door Barrier 与 Visitor Pawn 的官方尺寸、精确颜色和平面图稿；当前内部电子母版已完成",
     "V04-V06 与 V09 的官方名称和效果",
     "P11 与 V12 的官方文本冲突复核"
   ]

@@ -23,7 +23,7 @@
 
 body {
   margin: 0;
-  min-width: 320px;
+  min-width: 280px;
   min-height: 100vh;
   background:
     radial-gradient(circle at 20% 0%, rgba(142, 32, 39, 0.16), transparent 28rem),
@@ -420,6 +420,15 @@ input:focus {
   margin-bottom: 0.5rem;
   color: var(--paper);
   font-size: clamp(1.8rem, 4vw, 3rem);
+}
+
+.turn-heading-marker {
+  display: block;
+  width: 3.6rem;
+  height: 3.6rem;
+  margin: 0 auto 0.45rem;
+  object-fit: contain;
+  filter: drop-shadow(0 0.45rem 0.7rem rgba(0, 0, 0, 0.52));
 }
 
 .turn-heading > p:last-child {
@@ -942,6 +951,23 @@ input:focus {
   text-shadow: none;
 }
 
+.map-pawn.with-asset {
+  width: 1.55rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.map-pawn.with-asset img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0.18rem 0.24rem rgba(0, 0, 0, 0.72));
+}
+
 .map-pawn em {
   position: absolute;
   bottom: calc(100% + 0.28rem);
@@ -979,6 +1005,103 @@ input:focus {
   color: var(--muted);
   font-size: 0.65rem;
   text-align: center;
+}
+
+.table-asset-reference {
+  position: relative;
+  z-index: 1;
+  max-width: 48rem;
+  border: 1px solid var(--line);
+  margin: 1rem auto 0;
+  padding: 0.8rem 0.9rem;
+  background: rgba(12, 10, 9, 0.46);
+}
+
+.table-asset-reference summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: baseline;
+  color: var(--brass);
+  cursor: pointer;
+  font-size: 0.76rem;
+  letter-spacing: 0.08em;
+  list-style-position: inside;
+}
+
+.table-asset-reference summary small {
+  color: var(--muted);
+  font-size: 0.64rem;
+  letter-spacing: 0.02em;
+}
+
+.table-asset-reference h3 {
+  margin: 1rem 0 0.6rem;
+  color: var(--paper);
+  font-family: Georgia, "Palatino Linotype", serif;
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+.board-reference-grid,
+.marker-reference-grid {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.board-reference-grid {
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+}
+
+.marker-reference-grid {
+  grid-template-columns: repeat(auto-fit, minmax(6.4rem, 1fr));
+}
+
+.board-reference,
+.marker-reference {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  border: 1px solid rgba(216, 201, 174, 0.1);
+  margin: 0;
+  padding: 0.35rem;
+  background: rgba(17, 14, 12, 0.68);
+}
+
+.board-reference img,
+.marker-reference img {
+  display: block;
+  width: 100%;
+  object-fit: contain;
+}
+
+.board-reference img {
+  height: 9rem;
+}
+
+.marker-reference img {
+  height: 6rem;
+}
+
+.board-reference figcaption,
+.marker-reference figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  margin-top: 0.35rem;
+}
+
+.board-reference figcaption strong,
+.marker-reference figcaption strong {
+  color: var(--paper-deep);
+  font-size: 0.68rem;
+}
+
+.board-reference figcaption span,
+.marker-reference figcaption span {
+  color: var(--muted);
+  font-size: 0.58rem;
+  line-height: 1.45;
 }
 
 .peek-result {

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>箱女 · 标记与棋子母版</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; background: #0b0908; }
+    body {
+      height: 100vh;
+      overflow: hidden;
+      padding: 46px 52px;
+      color: #e8ddc8;
+      font-family: "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+      background:
+        radial-gradient(circle at 50% 18%, rgba(142,32,39,.16), transparent 35rem),
+        linear-gradient(135deg, #1c1713, #090807 62%, #160c0d);
+    }
+    header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 28px; }
+    h1 { margin: 0; font: 700 38px/1 Georgia, "Palatino Linotype", serif; letter-spacing: 3px; }
+    .kicker { margin: 10px 0 0; color: #bfa66f; font: 11px/1.4 "Arial Narrow", sans-serif; letter-spacing: 3px; }
+    .status { color: #c4a76b; border: 1px solid #9a7747; padding: 10px 14px; font: 700 10px/1.6 "Arial Narrow", sans-serif; letter-spacing: 2px; text-align: right; }
+    .door-row { display: grid; grid-template-columns: 1fr 1fr; gap: 34px; align-items: center; }
+    .pawn-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; margin-top: 26px; padding-top: 26px; border-top: 1px solid rgba(154,119,71,.42); }
+    .marker { margin: 0; min-width: 0; }
+    .art { display: flex; align-items: center; justify-content: center; min-height: 260px; }
+    .door .art { min-height: 220px; }
+    .pawn .art { min-height: 330px; }
+    .art img { display: block; max-width: 100%; max-height: 100%; }
+    .door .art img { width: 100%; }
+    .pawn .art img { height: 320px; }
+    .status .art img { height: 260px; }
+    figcaption { display: flex; justify-content: space-between; gap: 8px; padding: 7px 4px 0; border-top: 1px solid rgba(154,119,71,.28); }
+    figcaption b { color: #d2b375; font: 700 9px/1.3 "Arial Narrow", sans-serif; letter-spacing: 1.4px; text-transform: uppercase; }
+    figcaption span { color: #8e8375; font-size: 9px; }
+    footer { margin-top: 30px; color: #6f6256; font: 9px/1.5 "Arial Narrow", sans-serif; letter-spacing: 1.3px; display: flex; justify-content: space-between; }
+  </style>
+</head>
+<body>
+  <header>
+    <div><h1>标记与棋子 · Evidence Table</h1><p class="kicker">WIZKIDS ENGLISH 4TH EDITION · PROJECT INTERNAL PROVISIONAL</p></div>
+    <div class="status">DOOR BARRIER<br>4 INTERNAL PAWNS<br>2 UI STATUS MARKERS</div>
+  </header>
+  <main>
+    <section class="door-row"><figure class="marker door">
+        <div class="art"><img src="../svg/M01-door-barrier.svg" alt="Door Barrier"></div>
+        <figcaption><b>DOOR BARRIER</b><span>Door Barrier</span></figcaption>
+      </figure><figure class="marker status">
+        <div class="art"><img src="../svg/M06-current-player-marker.svg" alt="Current Player Marker"></div>
+        <figcaption><b>ACTIVE PLAYER MARKER</b><span>Current Player Marker</span></figcaption>
+      </figure></section>
+    <section class="pawn-row"><figure class="marker pawn">
+        <div class="art"><img src="../svg/M02-visitor-pawn-white.svg" alt="Visitor Pawn"></div>
+        <figcaption><b>white</b><span>Visitor Pawn</span></figcaption>
+      </figure><figure class="marker pawn">
+        <div class="art"><img src="../svg/M03-visitor-pawn-yellow.svg" alt="Visitor Pawn"></div>
+        <figcaption><b>yellow</b><span>Visitor Pawn</span></figcaption>
+      </figure><figure class="marker pawn">
+        <div class="art"><img src="../svg/M04-visitor-pawn-green.svg" alt="Visitor Pawn"></div>
+        <figcaption><b>green</b><span>Visitor Pawn</span></figcaption>
+      </figure><figure class="marker pawn">
+        <div class="art"><img src="../svg/M05-visitor-pawn-blue.svg" alt="Visitor Pawn"></div>
+        <figcaption><b>blue</b><span>Visitor Pawn</span></figcaption>
+      </figure></section>
+    <section class="door-row" style="margin-top:26px;padding-top:26px;border-top:1px solid rgba(154,119,71,.42)"><figure class="marker status">
+        <div class="art"><img src="../svg/M07-location-status-marker.svg" alt="LOCATION Status Marker"></div>
+        <figcaption><b>LOCATION STATUS</b><span>LOCATION Status Marker</span></figcaption>
+      </figure></section>
+  </main>
+  <footer><span>INTERNAL IDS APPEAR ONLY IN THIS PREVIEW</span><span>FORMAL ASSETS: NO ID · NO PENDING MARK</span></footer>
+</body>
+</html>
