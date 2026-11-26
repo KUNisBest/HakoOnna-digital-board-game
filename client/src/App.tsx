@@ -22,14 +22,18 @@ import {
 import type {
   ClientSession,
   DangerousItemId,
+  DoorBarrierCandidate,
+  DoorBarrierView,
   GameActionPayload,
   HakoMovePreview,
+  HakoTurnSubPhase,
   HakoTurnView,
   HakobitoTurnView,
   MapRoomSnapshot,
   MapShadowSnapshot,
   MapTileSnapshot,
   PeekResultView,
+  PowerCardSnapshot,
   PublicBoardView,
   RoomSnapshot,
   StoryTileSnapshot,
@@ -531,6 +535,16 @@ export function App() {
               </p>
             </div>
 
+            {game.phase === "HAKO_TURN" &&
+            snapshot.powerTable &&
+            !snapshot.hakoOnnaState ? (
+              <HakoPublicProgress
+                table={snapshot.powerTable}
+                scream={snapshot.lastScream}
+                rooms={snapshot.board?.rooms ?? []}
+              />
+            ) : null}
+
             {game.phase === "VISITOR_NOISE_STEP" ? (
               <div className="noise-board" aria-label="三列两行杂音卡">
                 {game.noise.cards.map((card) => {
@@ -614,6 +628,47 @@ export function App() {
                     state={snapshot.hakoOnnaState}
                     board={snapshot.board}
                     busy={busy}
+                    onScream={() =>
+                      void handleAction({
+                        type: "hako.scream",
+                        actionId: newActionId(),
+                      })
+                    }
+                    onAdvance={() =>
+                      void handleAction({
+                        type: "hako.advanceSubPhase",
+                        actionId: newActionId(),
+                      })
+                    }
+                    onSet={(cardId, slot) =>
+                      void handleAction({
+                        type: "power.set",
+                        cardId,
+                        slot,
+                        actionId: newActionId(),
+                      })
+                    }
+                    onTakeBack={(cardId) =>
+                      void handleAction({
+                        type: "power.takeBack",
+                        cardId,
+                        actionId: newActionId(),
+                      })
+                    }
+                    onActivate={(cardId, doorLinkId) =>
+                      void handleAction({
+                        type: "power.activate",
+                        cardId,
+                        ...(doorLinkId ? { doorLinkId } : {}),
+                        actionId: newActionId(),
+                      })
+                    }
+                    onEnd={() =>
+                      void handleAction({
+                        type: "turn.endHakoOnna",
+                        actionId: newActionId(),
+                      })
+                    }
                     onPreview={(roomId) => void handleHakoPreview(roomId)}
                     onCancelPreview={() =>
                       void handleHakoPreviewCancel()
@@ -633,6 +688,7 @@ export function App() {
                   <HakobitoTurnPanel
                     state={snapshot.hakobitoState}
                     board={snapshot.board}
+                    subPhase={snapshot.powerTable?.currentSubPhase ?? null}
                     busy={busy}
                     onPreview={(roomId) =>
                       void handleHakobitoPreview(roomId)
@@ -662,6 +718,7 @@ export function App() {
                   canMove={snapshot.you.canAct}
                   busy={busy}
                   visitorIds={visitorIds}
+                  doorBarrier={snapshot.powerTable?.doorBarrier ?? null}
                   onMove={(roomId) => {
                     void handleAction({
                       type: "visitor.move",
@@ -867,26 +924,9 @@ export function App() {
                 )
               ) : snapshot.you.canAct && game.phase === "HAKO_TURN" ? (
                 snapshot.hakoOnnaState ? (
-                  <button
-                    className="danger-button compact"
-                    disabled={
-                      busy ||
-                      !game.allowedActions.includes("turn.endHakoOnna")
-                    }
-                    title={
-                      game.allowedActions.includes("turn.endHakoOnna")
-                        ? "结束箱女回合并重置杂音"
-                        : "等待所有 Hakobito 完成本回合行动"
-                    }
-                    onClick={() =>
-                      void handleAction({
-                        type: "turn.endHakoOnna",
-                        actionId: newActionId(),
-                      })
-                    }
-                  >
-                    结束箱女回合
-                  </button>
+                  <span className="waiting-chip">
+                    当前：{hakoSubPhaseLabel(snapshot.hakoOnnaState.power.currentSubPhase)}
+                  </span>
                 ) : (
                   <span className="waiting-chip">
                     在上方完成移动或选择本轮不移动
@@ -935,6 +975,12 @@ function HakoTurnPanel({
   state,
   board,
   busy,
+  onScream,
+  onAdvance,
+  onSet,
+  onTakeBack,
+  onActivate,
+  onEnd,
   onPreview,
   onCancelPreview,
   onMove,
@@ -942,6 +988,12 @@ function HakoTurnPanel({
   state: HakoTurnView;
   board: PublicBoardView;
   busy: boolean;
+  onScream: () => void;
+  onAdvance: () => void;
+  onSet: (cardId: string, slot: "left" | "right") => void;
+  onTakeBack: (cardId: string) => void;
+  onActivate: (cardId: string, doorLinkId?: string) => void;
+  onEnd: () => void;
   onPreview: (roomId: string) => void;
   onCancelPreview: () => void;
   onMove: (
@@ -950,34 +1002,501 @@ function HakoTurnPanel({
     flipFaceDown: string[],
   ) => void;
 }) {
+  const power = state.power;
+  const [barrierPower, setBarrierPower] =
+    useState<PowerCardSnapshot | null>(null);
+  const roomLabel = (roomId: string) =>
+    board.rooms.find((room) => room.roomId === roomId)?.name ?? roomId;
+
   return (
-    <SecretMovePanel
-      roleLabel="HAKO ONNA ONLY"
-      currentRoomId={state.currentRoomId}
-      currentShadowId={state.currentShadowId}
-      legalRoomIds={state.legalRoomIds}
-      canMove={state.canMove}
-      moveUsed={state.moveUsed}
-      ready={false}
-      preview={state.preview}
-      board={board}
-      busy={busy}
-      completedText="本次移动已完成"
-      notice={
-        state.allHakobitoReady
-          ? null
-          : "等待所有 Hakobito 完成本回合行动后，才能结束箱女回合。"
-      }
-      onPreview={onPreview}
-      onCancelPreview={onCancelPreview}
-      onMove={onMove}
-    />
+    <section className="hako-console power-console" aria-label="箱女 Power 回合控制台">
+      <div className="hako-console-head">
+        <div>
+          <p className="eyebrow">HAKO ONNA ONLY · TURN {power.turnNumber}</p>
+          <h3>{hakoSubPhaseLabel(power.currentSubPhase)}</h3>
+          <strong>
+            {roomLabel(state.currentRoomId)} · {power.unlockedPowerIds.length} 个已解锁 Power
+          </strong>
+        </div>
+        <span>
+          牌堆 {power.drawPileCount} · 手牌 {power.hand.length}
+        </span>
+      </div>
+
+      <HakoSubPhaseTrack current={power.currentSubPhase} />
+
+      {power.currentSubPhase === "SCREAM" ? (
+        <div className="power-phase-card">
+          <p>
+            按规则书第 16 页，Scream 会向所有访客公开你所在的具体房间，
+            但不会公开 Shadow。随后抽取一张 Power，并按 Diary 解锁情况处理。
+          </p>
+          <div className="power-phase-actions">
+            <button
+              className="danger-button compact"
+              type="button"
+              disabled={busy || power.screamUsed}
+              onClick={onScream}
+            >
+              {busy ? "处理中…" : "Scream 并抽 Power"}
+            </button>
+            <button
+              className="secondary-button compact"
+              type="button"
+              disabled={busy}
+              onClick={onAdvance}
+            >
+              跳过 Scream
+            </button>
+          </div>
+          {power.lastScream ? (
+            <div className="power-private-result">
+              <strong>{roomLabel(power.lastScream.roomId)}</strong>
+              <span>
+                {power.lastScream.drawnCard
+                  ? `抽到 ${power.lastScream.drawnCard.officialName} · ${screamOutcomeLabel(power.lastScream.outcome)}`
+                  : screamOutcomeLabel(power.lastScream.outcome)}
+              </span>
+              {power.lastScream.bonusCards.length > 0 ? (
+                <small>
+                  Time of Despair 额外入手：
+                  {power.lastScream.bonusCards
+                    .map((card) => card.officialName)
+                    .join("、")}
+                </small>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {power.currentSubPhase === "POWER_SET" ? (
+        <div className="power-phase-card">
+          <p>
+            本次子阶段只能二选一：从手牌设置一张 Power，或收回一张已设置
+            Power。完成后自动进入 Activate。
+          </p>
+          <PowerSetSlots
+            slots={power.setPowers}
+            busy={busy}
+            mode="take-back"
+            unlockedPowerCount={power.unlockedPowerIds.length}
+            onTakeBack={onTakeBack}
+          />
+          <div className="power-hand">
+            <p className="power-section-title">私有手牌</p>
+            {power.hand.length > 0 ? (
+              power.hand.map((card) => (
+                <article className="power-card" key={card.id}>
+                  <PowerCardHeading
+                    card={card}
+                    unlockedPowerCount={power.unlockedPowerIds.length}
+                  />
+                  <p>{card.officialText}</p>
+                  <div className="power-card-actions">
+                    <button
+                      type="button"
+                      disabled={busy || power.setPowers.left !== null}
+                      onClick={() => onSet(card.id, "left")}
+                    >
+                      设置到左槽
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy || power.setPowers.right !== null}
+                      onClick={() => onSet(card.id, "right")}
+                    >
+                      设置到右槽
+                    </button>
+                  </div>
+                </article>
+              ))
+            ) : (
+              <p className="power-empty">手牌为空。</p>
+            )}
+          </div>
+          <div className="power-phase-actions">
+            <button
+              className="secondary-button compact"
+              type="button"
+              disabled={busy}
+              onClick={onAdvance}
+            >
+              不设置，进入 Activate
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {power.currentSubPhase === "POWER_ACTIVATE" ? (
+        <div className="power-phase-card">
+          <p>
+            规则书第 18 页允许本回合激活已设置的两张 Power 1–4；P04–P10
+            在本阶段会明确返回未实现错误，不会产生虚假效果。
+          </p>
+          <PowerSetSlots
+            slots={power.setPowers}
+            busy={busy}
+            mode="activate"
+            unlockedPowerCount={power.unlockedPowerIds.length}
+            onActivate={(cardId) => {
+              const card =
+                power.setPowers.left?.id === cardId
+                  ? power.setPowers.left
+                  : power.setPowers.right;
+              if (card?.id === "P03") {
+                if (power.p03BlockedThisTurn || !power.doorBarrierOptions.length) {
+                  return;
+                }
+                setBarrierPower(card);
+                return;
+              }
+              onActivate(cardId);
+            }}
+            p03Blocked={power.p03BlockedThisTurn}
+          />
+          {power.activatedPowerIds.length > 0 ? (
+            <p className="power-activation-note">
+              已激活：
+              {power.activatedPowerIds
+                .map((cardId) =>
+                  cardId === "P01"
+                    ? "Close to You"
+                    : cardId === "P02"
+                      ? "I Will Reach You"
+                      : "Locked Door",
+                )
+                .join("、")}
+            </p>
+          ) : null}
+          <div className="power-phase-actions">
+            <button
+              className="secondary-button compact"
+              type="button"
+              disabled={busy}
+              onClick={onAdvance}
+            >
+              进入 Move
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {power.currentSubPhase === "MOVE" ? (
+        <div className="power-phase-card power-move-phase">
+          <div className="power-movement-summary">
+            <strong>
+              移动 {state.movesUsed} / {state.moveLimit}
+            </strong>
+            <span>
+              {power.activatedPowerIds.includes("P01")
+                ? "Close to You：可选择同楼层任意房间。"
+                : "只能选择同房间或门、内部门、楼梯相连的房间。"}
+            </span>
+          </div>
+          <SecretMovePanel
+            roleLabel="HAKO ONNA ONLY"
+            currentRoomId={state.currentRoomId}
+            currentShadowId={state.currentShadowId}
+            legalRoomIds={state.legalRoomIds}
+            canMove={state.canMove}
+            moveUsed={state.moveUsed}
+            movesUsed={state.movesUsed}
+            moveLimit={state.moveLimit}
+            ready={false}
+            preview={state.preview}
+            board={board}
+            busy={busy}
+            completedText={
+              state.movesUsed >= state.moveLimit
+                ? "本次移动次数已用完"
+                : "本回合仍可继续移动"
+            }
+            notice={
+              state.allHakobitoReady
+                ? null
+                : "等待所有 Hakobito 完成本回合行动后，才能结束箱女回合。"
+            }
+            onPreview={onPreview}
+            onCancelPreview={onCancelPreview}
+            onMove={onMove}
+          />
+          <div className="power-phase-actions">
+            <button
+              className="secondary-button compact"
+              type="button"
+              disabled={busy || state.hakoMoveFinished}
+              onClick={onAdvance}
+            >
+              {state.hakoMoveFinished ? "移动阶段已完成" : "完成移动阶段"}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {power.currentSubPhase === "HAKO_TURN_END" ? (
+        <div className="power-phase-card">
+          <p>
+            {state.allHakobitoReady
+              ? "所有 Hakobito 已完成行动，可以结束箱女回合。"
+              : "仍在等待 Hakobito 完成或声明本轮不移动。"}
+          </p>
+          <button
+            className="danger-button compact"
+            type="button"
+            disabled={busy || !state.allHakobitoReady}
+            onClick={onEnd}
+          >
+            结束箱女回合并重置杂音
+          </button>
+        </div>
+      ) : null}
+
+      {barrierPower ? (
+        <DoorBarrierSheet
+          options={power.doorBarrierOptions}
+          rooms={board.rooms}
+          busy={busy}
+          onClose={() => setBarrierPower(null)}
+          onConfirm={(linkId) => {
+            onActivate(barrierPower.id, linkId);
+            setBarrierPower(null);
+          }}
+        />
+      ) : null}
+    </section>
+  );
+}
+
+function PowerSetSlots({
+  slots,
+  busy,
+  mode,
+  p03Blocked = false,
+  unlockedPowerCount,
+  onTakeBack,
+  onActivate,
+}: {
+  slots: HakoTurnView["power"]["setPowers"];
+  busy: boolean;
+  mode: "take-back" | "activate";
+  p03Blocked?: boolean;
+  unlockedPowerCount: number;
+  onTakeBack?: (cardId: string) => void;
+  onActivate?: (cardId: string) => void;
+}) {
+  return (
+    <div className="power-slot-row">
+      {(["left", "right"] as const).map((slot) => {
+        const card = slots[slot];
+        return (
+          <article className="power-slot" key={slot}>
+            <span className="power-slot-label">
+              SET POWER · {slot === "left" ? "左" : "右"}
+            </span>
+            {card ? (
+              <>
+                <PowerCardHeading
+                  card={card}
+                  unlockedPowerCount={unlockedPowerCount}
+                />
+                <p>{card.officialText}</p>
+                <button
+                  type="button"
+                  disabled={
+                    busy ||
+                    (mode === "activate" &&
+                      card.id === "P03" &&
+                      p03Blocked)
+                  }
+                  onClick={() =>
+                    mode === "take-back"
+                      ? onTakeBack?.(card.id)
+                      : onActivate?.(card.id)
+                  }
+                >
+                  {mode === "take-back"
+                    ? "收回手牌"
+                    : card.id === "P03" && p03Blocked
+                      ? "连续回合禁用"
+                      : card.effectStatus !== "implemented"
+                        ? "尝试激活（待实现）"
+                        : "激活 Power"}
+                </button>
+              </>
+            ) : (
+              <span className="power-slot-empty">空槽</span>
+            )}
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+function PowerCardHeading({
+  card,
+  unlockedPowerCount,
+}: {
+  card: PowerCardSnapshot;
+  unlockedPowerCount: number;
+}) {
+  return (
+    <div className="power-card-heading">
+      <div>
+        <span>
+          {card.officialNumber} · PRINT {card.printedNumber}
+        </span>
+        <strong>{card.officialName}</strong>
+      </div>
+      <em
+        className={`power-status status-${card.effectStatus}`}
+        title={card.unlocked ? "对应 Diary 已解锁" : "对应 Diary 尚未解锁"}
+      >
+        {card.effectStatus === "implemented"
+          ? unlockedPowerCount >= card.requiredUnlockedPowers
+            ? "READY"
+            : `NEEDS ${card.requiredUnlockedPowers}`
+          : card.effectStatus.toUpperCase()}
+      </em>
+    </div>
+  );
+}
+
+function DoorBarrierSheet({
+  options,
+  rooms,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  options: DoorBarrierCandidate[];
+  rooms: MapRoomSnapshot[];
+  busy: boolean;
+  onClose: () => void;
+  onConfirm: (linkId: string) => void;
+}) {
+  const [selectedLinkId, setSelectedLinkId] = useState<string | null>(
+    options[0]?.linkId ?? null,
+  );
+  const roomLabel = (roomId: string) =>
+    rooms.find((room) => room.roomId === roomId)?.name ?? roomId;
+  return (
+    <div className="power-sheet-backdrop">
+      <section className="power-sheet" role="dialog" aria-modal="true">
+        <div className="power-sheet-head">
+          <div>
+            <p className="eyebrow">LOCKED DOOR · 仅箱女可见</p>
+            <h3>选择放置 Door Barrier 的门</h3>
+            <p>楼梯不能放置 Door Barrier。具体连接由服务器重新校验。</p>
+          </div>
+          <button className="text-button" type="button" onClick={onClose}>
+            取消
+          </button>
+        </div>
+        <div className="door-barrier-options">
+          {options.map((option) => (
+            <button
+              key={option.linkId}
+              type="button"
+              className={selectedLinkId === option.linkId ? "selected" : ""}
+              aria-pressed={selectedLinkId === option.linkId}
+              onClick={() => setSelectedLinkId(option.linkId)}
+            >
+              <span>
+                {roomLabel(option.fromRoomId)} ↔ {roomLabel(option.toRoomId)}
+              </span>
+              <small>
+                {option.kind === "internal" ? "房间内部门" : "房间间门"}
+              </small>
+            </button>
+          ))}
+        </div>
+        <button
+          className="danger-button compact"
+          type="button"
+          disabled={busy || !selectedLinkId}
+          onClick={() => selectedLinkId && onConfirm(selectedLinkId)}
+        >
+          放置 Door Barrier
+        </button>
+      </section>
+    </div>
+  );
+}
+
+function HakoPublicProgress({
+  table,
+  scream,
+  rooms,
+}: {
+  table: NonNullable<RoomSnapshot["powerTable"]>;
+  scream: RoomSnapshot["lastScream"];
+  rooms: MapRoomSnapshot[];
+}) {
+  const roomLabel = (roomId: string) =>
+    rooms.find((room) => room.roomId === roomId)?.name ?? roomId;
+  return (
+    <section className="hako-public-progress" aria-label="箱女公开回合进度">
+      <HakoSubPhaseTrack
+        current={table.currentSubPhase ?? "SCREAM"}
+        compact
+      />
+      <div className="hako-public-meta">
+        <span>SET POWER 槽：{table.filledSetPowerSlots} / 2</span>
+        {scream ? <span>Scream：{scream.roomName}</span> : null}
+        {table.doorBarrier ? (
+          <span className="door-barrier-public">
+            Door Barrier：
+            {roomLabel(table.doorBarrier.fromRoomId)} ↔{" "}
+            {roomLabel(table.doorBarrier.toRoomId)}
+          </span>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+function HakoSubPhaseTrack({
+  current,
+  compact = false,
+}: {
+  current: HakoTurnSubPhase;
+  compact?: boolean;
+}) {
+  const phases: HakoTurnSubPhase[] = [
+    "SCREAM",
+    "POWER_SET",
+    "POWER_ACTIVATE",
+    "MOVE",
+    "HAKO_TURN_END",
+  ];
+  const currentIndex = phases.indexOf(current);
+  return (
+    <ol className={`hako-subphase-track${compact ? " compact" : ""}`}>
+      {phases.map((phase, index) => (
+        <li
+          key={phase}
+          className={
+            index < currentIndex
+              ? "complete"
+              : index === currentIndex
+                ? "current"
+                : "future"
+          }
+        >
+          <span>{index + 1}</span>
+          <strong>{hakoSubPhaseLabel(phase)}</strong>
+        </li>
+      ))}
+    </ol>
   );
 }
 
 function HakobitoTurnPanel({
   state,
   board,
+  subPhase,
   busy,
   onPreview,
   onCancelPreview,
@@ -986,6 +1505,7 @@ function HakobitoTurnPanel({
 }: {
   state: HakobitoTurnView;
   board: PublicBoardView;
+  subPhase: HakoTurnSubPhase | null;
   busy: boolean;
   onPreview: (roomId: string) => void;
   onCancelPreview: () => void;
@@ -1011,6 +1531,11 @@ function HakobitoTurnPanel({
       completedText={
         state.moveUsed ? "本次移动已完成" : "本轮选择不移动"
       }
+      notice={
+        subPhase === "MOVE"
+          ? null
+          : "等待箱女完成 Scream、Set Power 与 Activate Power。"
+      }
       onPreview={onPreview}
       onCancelPreview={onCancelPreview}
       onMove={onMove}
@@ -1026,6 +1551,8 @@ function SecretMovePanel({
   legalRoomIds,
   canMove,
   moveUsed,
+  movesUsed = moveUsed ? 1 : 0,
+  moveLimit = 1,
   ready,
   preview,
   board,
@@ -1043,6 +1570,8 @@ function SecretMovePanel({
   legalRoomIds: string[];
   canMove: boolean;
   moveUsed: boolean;
+  movesUsed?: number;
+  moveLimit?: number;
   ready: boolean;
   preview: HakoMovePreview | null;
   board: PublicBoardView;
@@ -1091,7 +1620,11 @@ function SecretMovePanel({
           </strong>
         </div>
         <span className={moveUsed || ready ? "hako-move-used" : ""}>
-          {moveUsed || ready ? completedText : "本回合可移动一次"}
+          {ready
+            ? completedText
+            : moveUsed
+              ? `${completedText} · ${movesUsed}/${moveLimit}`
+              : `本回合可移动 ${moveLimit} 次`}
         </span>
       </div>
 
@@ -1240,6 +1773,7 @@ function MapBoard({
   canMove,
   busy,
   visitorIds,
+  doorBarrier,
   onMove,
   onPeek,
 }: {
@@ -1247,6 +1781,7 @@ function MapBoard({
   canMove: boolean;
   busy: boolean;
   visitorIds: readonly string[];
+  doorBarrier: DoorBarrierView | null;
   onMove: (roomId: string) => void;
   onPeek: (shadowId: string) => void;
 }) {
@@ -1292,6 +1827,7 @@ function MapBoard({
               canMove={canMove}
               busy={busy}
               visitorIds={visitorIds}
+              doorBarrier={doorBarrier}
               onMove={onMove}
               onPeek={onPeek}
               style={{
@@ -1312,6 +1848,7 @@ function MapBoard({
             canMove={canMove}
             busy={busy}
             visitorIds={visitorIds}
+            doorBarrier={doorBarrier}
             onMove={onMove}
             onPeek={onPeek}
           />
@@ -1327,6 +1864,7 @@ function MapTileCard({
   canMove,
   busy,
   visitorIds,
+  doorBarrier,
   onMove,
   onPeek,
   style,
@@ -1336,6 +1874,7 @@ function MapTileCard({
   canMove: boolean;
   busy: boolean;
   visitorIds: readonly string[];
+  doorBarrier: DoorBarrierView | null;
   onMove: (roomId: string) => void;
   onPeek: (shadowId: string) => void;
   style?: CSSProperties;
@@ -1369,6 +1908,7 @@ function MapTileCard({
             canMove={canMove}
             busy={busy}
             visitorIds={visitorIds}
+            doorBarrier={doorBarrier}
             onMove={onMove}
           />
         ))}
@@ -1471,6 +2011,7 @@ function MapRoomZone({
   canMove,
   busy,
   visitorIds,
+  doorBarrier,
   onMove,
 }: {
   room: MapRoomSnapshot;
@@ -1478,6 +2019,7 @@ function MapRoomZone({
   canMove: boolean;
   busy: boolean;
   visitorIds: readonly string[];
+  doorBarrier: DoorBarrierView | null;
   onMove: (roomId: string) => void;
 }) {
   const occupants = board.occupants.filter(
@@ -1485,6 +2027,9 @@ function MapRoomZone({
   );
   const available = canMove && board.availableMoves.includes(room.roomId);
   const current = board.currentRoomId === room.roomId;
+  const barrierHere =
+    doorBarrier?.fromRoomId === room.roomId ||
+    doorBarrier?.toRoomId === room.roomId;
   const pawnAssetFor = (playerId: string) =>
     visitorPawnAssetFor(playerId, visitorIds);
 
@@ -1530,6 +2075,18 @@ function MapRoomZone({
               <em>{occupant.displayName}</em>
             </span>
           ))}
+        </span>
+      ) : null}
+      {barrierHere ? (
+        <span className="map-door-barrier-chip">
+          <img
+            src={
+              MARKER_ASSET_REFERENCES.find((asset) => asset.id === "M01")?.src
+            }
+            alt=""
+            aria-hidden="true"
+          />
+          Door sealed
         </span>
       ) : null}
     </button>
@@ -2167,6 +2724,36 @@ function phaseLabel(phase: string): string {
       return "游戏结束";
     default:
       return phase;
+  }
+}
+
+function hakoSubPhaseLabel(phase: HakoTurnSubPhase): string {
+  switch (phase) {
+    case "SCREAM":
+      return "Scream";
+    case "POWER_SET":
+      return "Set / Take back Power";
+    case "POWER_ACTIVATE":
+      return "Activate a Power";
+    case "MOVE":
+      return "Move";
+    case "HAKO_TURN_END":
+      return "Hako Turn End";
+  }
+}
+
+function screamOutcomeLabel(
+  outcome: NonNullable<HakoTurnView["power"]["lastScream"]>["outcome"],
+): string {
+  switch (outcome) {
+    case "kept":
+      return "对应 Diary 已解锁，已加入手牌";
+    case "returned-to-bottom":
+      return "对应 Diary 未解锁，已放回牌堆底部";
+    case "time-of-despair":
+      return "Time of Despair：放回底部并抽两张";
+    case "empty-deck":
+      return "牌堆为空";
   }
 }
 

@@ -38,7 +38,8 @@ interface PlacedTile {
   row: number;
 }
 
-interface BoardLink {
+export interface BoardLink {
+  linkId: string;
   fromRoomId: string;
   toRoomId: string;
   kind: MapLinkKind;
@@ -355,11 +356,13 @@ export function createBoard(options: CreateBoardOptions = {}): BoardState {
   const links = buildBoardLinks(firstFloor);
   links.push(
     {
+      linkId: linkId("stairs", "1f-hall", "2f-hall"),
       fromRoomId: "1f-hall",
       toRoomId: "2f-hall",
       kind: "stairs",
     },
     {
+      linkId: linkId("stairs", "storage-room", "basement"),
       fromRoomId: "storage-room",
       toRoomId: "basement",
       kind: "stairs",
@@ -421,12 +424,13 @@ export function placeVisitors(
 export function availableMoves(
   board: BoardState,
   playerId: string,
+  blockedLinkIds: readonly string[] = [],
 ): string[] {
   const currentRoomId = board.positions[playerId];
   if (!currentRoomId) {
     return [];
   }
-  return connectedRoomIds(board, currentRoomId).filter(
+  return connectedRoomIds(board, currentRoomId, blockedLinkIds).filter(
     (roomId) => roomId !== currentRoomId,
   );
 }
@@ -435,9 +439,14 @@ export function availableMoves(
 export function connectedRoomIds(
   board: BoardState,
   currentRoomId: string,
+  blockedLinkIds: readonly string[] = [],
 ): string[] {
+  const blocked = new Set(blockedLinkIds);
   return board.links
     .flatMap((link) => {
+      if (blocked.has(link.linkId)) {
+        return [];
+      }
       if (link.fromRoomId === currentRoomId) {
         return [link.toRoomId];
       }
@@ -456,6 +465,7 @@ export function moveVisitor(
   board: BoardState,
   playerId: string,
   roomId: string,
+  blockedLinkIds: readonly string[] = [],
 ): void {
   if (board.mainActionUsed) {
     throw new RuleError(
@@ -463,7 +473,7 @@ export function moveVisitor(
       "本回合的主动作已经使用。",
     );
   }
-  const moves = availableMoves(board, playerId);
+  const moves = availableMoves(board, playerId, blockedLinkIds);
   if (!moves.includes(roomId)) {
     throw new RuleError(
       "ROOM_NOT_ADJACENT",
@@ -472,6 +482,32 @@ export function moveVisitor(
   }
   board.positions[playerId] = roomId;
   board.mainActionUsed = true;
+}
+
+export function roomIdsForFloor(
+  board: BoardState,
+  roomId: string,
+): string[] {
+  const floor = roomFloor(board, roomId);
+  return publicBoardRooms()
+    .filter((room) => {
+      const tile = board.tiles.find((candidate) => candidate.tileId === room.tileId);
+      return tile ? requireTile(tile.tileId).floor === floor : false;
+    })
+    .map((room) => room.roomId)
+    .sort();
+}
+
+export function roomFloor(
+  board: BoardState,
+  roomId: string,
+): MapFloor | null {
+  const room = publicBoardRooms().find((candidate) => candidate.roomId === roomId);
+  if (!room) {
+    return null;
+  }
+  const tile = board.tiles.find((candidate) => candidate.tileId === room.tileId);
+  return tile ? requireTile(tile.tileId).floor : null;
 }
 
 export function publicBoardRooms(): MapRoomSnapshot[] {
@@ -604,19 +640,42 @@ function buildBoardLinks(firstFloor: PlacedTile[]): BoardLink[] {
       );
       // 只有双方在共享边上都有门，才建立可移动连接。
       if (oppositeDoor) {
-        links.push({
-          fromRoomId: door.roomId,
-          toRoomId: oppositeDoor.roomId,
-          kind: "door",
-        });
+        links.push(
+          createBoardLink(
+            "door",
+            door.roomId,
+            oppositeDoor.roomId,
+          ),
+        );
       }
     }
     for (const [fromRoomId, toRoomId] of tile.internalLinks) {
       // 同一板块内的双房间通过内部房门相连。
-      links.push({ fromRoomId, toRoomId, kind: "internal" });
+      links.push(createBoardLink("internal", fromRoomId, toRoomId));
     }
   }
   return deduplicateLinks(links);
+}
+
+function createBoardLink(
+  kind: MapLinkKind,
+  fromRoomId: string,
+  toRoomId: string,
+): BoardLink {
+  return {
+    linkId: linkId(kind, fromRoomId, toRoomId),
+    fromRoomId,
+    toRoomId,
+    kind,
+  };
+}
+
+function linkId(
+  kind: MapLinkKind,
+  fromRoomId: string,
+  toRoomId: string,
+): string {
+  return `${kind}:${[fromRoomId, toRoomId].sort().join("__")}`;
 }
 
 function deduplicateLinks(links: BoardLink[]): BoardLink[] {

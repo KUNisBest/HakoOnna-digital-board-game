@@ -106,6 +106,31 @@ test("all supported game actions require a usable actionId", () => {
       type: "hakobito.finish",
       actionId: "action-012",
     },
+    {
+      type: "hako.scream",
+      actionId: "action-013",
+    },
+    {
+      type: "power.set",
+      cardId: "P01",
+      slot: "left",
+      actionId: "action-014",
+    },
+    {
+      type: "power.takeBack",
+      cardId: "P01",
+      actionId: "action-015",
+    },
+    {
+      type: "power.activate",
+      cardId: "P03",
+      doorLinkId: "door:study__red-bedroom",
+      actionId: "action-016",
+    },
+    {
+      type: "hako.advanceSubPhase",
+      actionId: "action-017",
+    },
   ];
 
   for (const action of actions) {
@@ -116,6 +141,39 @@ test("all supported game actions require a usable actionId", () => {
       type: "noise.flip",
       cardPosition: 6,
       actionId: "action-009",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "power.set",
+      cardId: "P13",
+      slot: "left",
+      actionId: "action-018",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "power.set",
+      cardId: "P01",
+      slot: "middle",
+      actionId: "action-019",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "power.set",
+      cardId: "P01",
+      slot: "left",
+      actionId: "action-020",
+      roomId: "1f-hall",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "power.activate",
+      cardId: "P03",
+      doorLinkId: "https://example.invalid/door",
+      actionId: "action-021",
     }),
   );
   assert.throws(() =>

@@ -1,0 +1,803 @@
+import type {
+  DoorBarrierCandidate,
+  DoorBarrierView,
+  HakoPowerTurnView,
+  HakoScreamResultView,
+  HakoTurnSubPhase,
+  PowerCardGroup,
+  PowerCardSnapshot,
+  PowerEffectStatus,
+  PowerSetSlotView,
+  PowerVerification,
+  PublicPowerTableView,
+  ScreamResultView,
+} from "@hako/shared";
+
+import {
+  boardLinks,
+  roomName,
+  type BoardState,
+} from "./board.ts";
+import { RuleError } from "../rules/noise.ts";
+
+export type PowerSlot = "left" | "right";
+
+export interface PowerCardDefinition {
+  id: string;
+  officialNumber: string;
+  printedNumber: string;
+  officialName: string;
+  officialText: string;
+  group: PowerCardGroup;
+  verification: PowerVerification;
+  effectStatus: PowerEffectStatus;
+  unlockDiaryId: string | null;
+  requiredUnlockedPowers: number;
+}
+
+export interface PowerSetSlots {
+  left: string | null;
+  right: string | null;
+}
+
+export interface HakoPowerTurnState {
+  currentSubPhase: HakoTurnSubPhase;
+  turnNumber: number;
+  screamUsed: boolean;
+  powerSetActionUsed: boolean;
+  activatedPowerIds: string[];
+  lastScream: HakoScreamResultView | null;
+  hakoMoveFinished: boolean;
+}
+
+export interface PowerState {
+  drawPile: string[];
+  hand: string[];
+  setPowers: PowerSetSlots;
+  currentTurn: HakoPowerTurnState | null;
+  turnCount: number;
+  lastP03ActivationTurn: number | null;
+  doorBarrier: DoorBarrierView | null;
+}
+
+export interface CreatePowerStateOptions {
+  shuffle?: <T>(values: T[]) => T[];
+  /** 测试或专题恢复可注入初始手牌；正式开局初始三选一仍待后续设置流程。 */
+  initialHand?: string[];
+}
+
+export interface ScreamResolution {
+  state: PowerState;
+  result: HakoScreamResultView;
+}
+
+export interface PowerActivationResolution {
+  state: PowerState;
+  activatedCardId: string;
+  message: string;
+}
+
+export interface HakoMoveRules {
+  canMoveToAnyRoomOnFloor: boolean;
+  moveLimit: number;
+}
+
+const TIME_OF_DESPAIR_ID = "T01";
+const BASIC_POWER_IDS = [
+  "P01",
+  "P02",
+  "P03",
+  "P04",
+  "P05",
+  "P06",
+  "P07",
+  "P08",
+  "P09",
+  "P10",
+] as const;
+
+/**
+ * 官方文字均来自本地规则书第 3、5、24 页与已核对的美术资料清单。
+ * 本阶段只执行 P01-P03；其余牌保留准确卡文但禁止产生未实现效果。
+ */
+export const POWER_CARD_DEFINITIONS: readonly PowerCardDefinition[] =
+  Object.freeze([
+    power(
+      "P01",
+      "No.1",
+      "26",
+      "Close to You",
+      "During this movement, you may move to ANY room on the same floor.",
+      "basic",
+      "implemented",
+      "ST-DIARY-01",
+    ),
+    power(
+      "P02",
+      "No.2",
+      "27",
+      "I Will Reach You",
+      "During this movement, you may move twice.",
+      "basic",
+      "implemented",
+      "ST-DIARY-02",
+      3,
+    ),
+    power(
+      "P03",
+      "No.3",
+      "28",
+      "Locked Door",
+      "You may not activate this power two turns in a row. Put the Door Barrier on any door. It is unpassable for the Visitors. On your next turn, remove the barrier.",
+      "basic",
+      "implemented",
+      "ST-DIARY-03",
+    ),
+    power(
+      "P04",
+      "No.4",
+      "29",
+      "Moving Things",
+      "This may not be your starting card. Look at all the tiles in a room. You may move them to different Shadows in the same room. You may flip any faceup tiles in that room facedown.",
+      "basic",
+      "pending",
+      "ST-DIARY-04",
+    ),
+    power(
+      "P05",
+      "No.5",
+      "30",
+      "I'm Behind You",
+      "Activates the moment Noise is made, as an interrupt. All Visitors in the same room as you die. If there are 8 unlocked powers, all Visitors in the same room as a Hakobito also die. (Reveal the tile(s) to the Visitors then return them facedown.)",
+      "basic",
+      "pending",
+      "ST-DIARY-05",
+    ),
+    power(
+      "P06",
+      "No.6",
+      "31",
+      "Open This",
+      "Use as an interrupt. The interrupted Visitor must, as their action, Peek at one of the Shadows in their room (faceup tiles can be Peeked).",
+      "basic",
+      "pending",
+      "ST-DIARY-06",
+    ),
+    power(
+      "P07",
+      "No.7",
+      "32",
+      "I Want Her",
+      "Use as an interrupt. Steal either a Visitor's item or a random tile from the interrupted Visitor (may look at it after). Place the stolen item above your board. If something is already there, give that to the interrupted Visitor.",
+      "basic",
+      "pending",
+      "ST-DIARY-07",
+    ),
+    power(
+      "P08",
+      "No.8",
+      "33",
+      "My Dear Mary",
+      "Use as an interrupt. Give this to the Visitor who has Mary. That Visitor must avoid Making Noise twice per turn, and cannot discard or give Mary away. If no one has Mary, nothing happens.",
+      "basic",
+      "pending",
+      "ST-DIARY-08",
+    ),
+    power(
+      "P09",
+      "No.9",
+      "34",
+      "False Answers",
+      "Passive effect: You may lie when giving answers from Visitor item effects (Dowsing Rod, Ouija Board). You do not need to reveal that this power is set when answering.",
+      "basic",
+      "pending",
+      "ST-DIARY-09",
+    ),
+    power(
+      "P10",
+      "No.10",
+      "35",
+      "The Phone Rings",
+      "This power can only be used once per game. Use as an interrupt. Force all Visitors to only use the Move action on their turn to move towards the Living Room until someone reaches it. Other interrupts may still be used.",
+      "basic",
+      "pending",
+      "ST-DIARY-10",
+    ),
+    power(
+      "P11",
+      "Advanced",
+      "37",
+      "Impossible Upside Down",
+      "The Hako Onna can keep this power if drawn, and it does not count as an unlocked power. The Hako Onna activates this power just as a Visitor is required to place the red noise token. The Visitor must place the red noise token with the blip facing downwards. Once used, this card is discarded out of the game.",
+      "advanced",
+      "conflict",
+      null,
+      0,
+      "conflict",
+    ),
+    power(
+      "P12",
+      "Advanced",
+      "38",
+      "A Fake Scream",
+      "The Hako Onna can keep this power if drawn, and it does not count as an unlocked power. During a Scream action, the Hako Onna can point at a room in which she is not present. Once used, the Hako Onna must retake this card to her hand when the Visitors have their eyes closed, and may never set this power again.",
+      "advanced",
+      "pending",
+      null,
+      0,
+      "confirmed",
+    ),
+  ]);
+
+export const TIME_OF_DESPAIR_DEFINITION = Object.freeze({
+  id: TIME_OF_DESPAIR_ID,
+  officialNumber: "Special",
+  printedNumber: "36",
+  officialName: "Time of Despair",
+  officialText:
+    "Put this card at the bottom of the deck, and then draw 2 more cards to your hand. Keep them even if the corresponding Diary tiles are not out yet.",
+  group: "basic" as const,
+  verification: "confirmed" as const,
+});
+
+const POWER_BY_ID = new Map(
+  POWER_CARD_DEFINITIONS.map((definition) => [definition.id, definition]),
+);
+
+export function createPowerState(
+  options: CreatePowerStateOptions = {},
+): PowerState {
+  const shuffle = options.shuffle ?? shuffleValues;
+  const initialHand = [...new Set(options.initialHand ?? [])];
+  for (const cardId of initialHand) {
+    requirePowerCard(cardId);
+    if (cardId === "P11" || cardId === "P12") {
+      throw new RuleError(
+        "ADVANCED_POWER_NOT_IN_DECK",
+        "进阶 Power 不进入本阶段正常牌组。",
+      );
+    }
+  }
+  const shuffled = shuffle([...BASIC_POWER_IDS]);
+  if (
+    shuffled.length !== BASIC_POWER_IDS.length ||
+    new Set(shuffled).size !== BASIC_POWER_IDS.length ||
+    shuffled.some((cardId) => !BASIC_POWER_IDS.includes(cardId as never))
+  ) {
+    throw new RuleError(
+      "INVALID_POWER_DECK",
+      "基础 Power 牌堆必须包含 P01-P10 各一张。",
+    );
+  }
+  return {
+    drawPile: [
+      ...shuffled.filter((cardId) => !initialHand.includes(cardId)),
+      TIME_OF_DESPAIR_ID,
+    ],
+    hand: initialHand,
+    setPowers: { left: null, right: null },
+    currentTurn: null,
+    turnCount: 0,
+    lastP03ActivationTurn: null,
+    doorBarrier: null,
+  };
+}
+
+export function beginHakoPowerTurn(state: PowerState): {
+  state: PowerState;
+  removedBarrier: DoorBarrierView | null;
+} {
+  const turnNumber = state.turnCount + 1;
+  const removedBarrier =
+    state.doorBarrier && state.doorBarrier.removeOnTurn <= turnNumber
+      ? state.doorBarrier
+      : null;
+  return {
+    state: {
+      ...state,
+      turnCount: turnNumber,
+      doorBarrier: removedBarrier ? null : state.doorBarrier,
+      currentTurn: {
+        currentSubPhase: "SCREAM",
+        turnNumber,
+        screamUsed: false,
+        powerSetActionUsed: false,
+        activatedPowerIds: [],
+        lastScream: null,
+        hakoMoveFinished: false,
+      },
+    },
+    removedBarrier,
+  };
+}
+
+export function screamPower(
+  state: PowerState,
+  roomId: string,
+  diaryTileIds: readonly string[],
+): ScreamResolution {
+  const turn = requirePowerTurn(state, "SCREAM");
+  if (turn.screamUsed) {
+    throw new RuleError("SCREAM_ALREADY_USED", "本次箱女回合已经 Scream。");
+  }
+  const drawPile = [...state.drawPile];
+  const hand = [...state.hand];
+  const drawnCardId = drawPile.shift() ?? null;
+  let outcome: HakoScreamResultView["outcome"];
+  const bonusCards: PowerCardSnapshot[] = [];
+
+  if (!drawnCardId) {
+    outcome = "empty-deck";
+  } else if (drawnCardId === TIME_OF_DESPAIR_ID) {
+    for (let index = 0; index < 2; index += 1) {
+      const bonusId = drawPile.shift();
+      if (!bonusId) {
+        break;
+      }
+      hand.push(bonusId);
+      bonusCards.push(powerCardSnapshot(bonusId, diaryTileIds));
+    }
+    drawPile.push(TIME_OF_DESPAIR_ID);
+    outcome = "time-of-despair";
+  } else {
+    const card = requirePowerCard(drawnCardId);
+    if (
+      card.unlockDiaryId &&
+      diaryTileIds.includes(card.unlockDiaryId)
+    ) {
+      hand.push(drawnCardId);
+      outcome = "kept";
+    } else {
+      drawPile.push(drawnCardId);
+      outcome = "returned-to-bottom";
+    }
+  }
+
+  const result: HakoScreamResultView = {
+    roomId,
+    roomName: roomName(roomId),
+    drawnCard: drawnCardId
+      ? powerCardSnapshot(drawnCardId, diaryTileIds)
+      : null,
+    outcome,
+    bonusCards,
+  };
+  return {
+    state: {
+      ...state,
+      drawPile,
+      hand,
+      currentTurn: {
+        ...turn,
+        screamUsed: true,
+        lastScream: result,
+        currentSubPhase: "POWER_SET",
+      },
+    },
+    result,
+  };
+}
+
+export function setPowerCard(
+  state: PowerState,
+  cardId: string,
+  slot: PowerSlot,
+): PowerState {
+  const turn = requirePowerTurn(state, "POWER_SET");
+  if (turn.powerSetActionUsed) {
+    throw new RuleError(
+      "POWER_SET_ACTION_USED",
+      "本次箱女回合已经设置或收回过一张 Power。",
+    );
+  }
+  if (!state.hand.includes(cardId)) {
+    throw new RuleError("POWER_NOT_IN_HAND", "只能设置私有手牌中的 Power。");
+  }
+  if (state.setPowers[slot]) {
+    throw new RuleError("POWER_SLOT_OCCUPIED", "该 Set Power 槽已经有牌。");
+  }
+  return {
+    ...state,
+    hand: state.hand.filter((candidate) => candidate !== cardId),
+    setPowers: { ...state.setPowers, [slot]: cardId },
+    currentTurn: {
+      ...turn,
+      powerSetActionUsed: true,
+      currentSubPhase: "POWER_ACTIVATE",
+    },
+  };
+}
+
+export function takeBackPowerCard(
+  state: PowerState,
+  cardId: string,
+): PowerState {
+  const turn = requirePowerTurn(state, "POWER_SET");
+  if (turn.powerSetActionUsed) {
+    throw new RuleError(
+      "POWER_SET_ACTION_USED",
+      "本次箱女回合已经设置或收回过一张 Power。",
+    );
+  }
+  const slot = (["left", "right"] as const).find(
+    (candidate) => state.setPowers[candidate] === cardId,
+  );
+  if (!slot) {
+    throw new RuleError("POWER_NOT_SET", "该 Power 不在设置区。");
+  }
+  return {
+    ...state,
+    hand: [...state.hand, cardId],
+    setPowers: { ...state.setPowers, [slot]: null },
+    currentTurn: {
+      ...turn,
+      powerSetActionUsed: true,
+      currentSubPhase: "POWER_ACTIVATE",
+    },
+  };
+}
+
+export function activatePowerCard(
+  state: PowerState,
+  board: BoardState,
+  cardId: string,
+  doorLinkId: string | undefined,
+  unlockedPowerCount: number,
+): PowerActivationResolution {
+  const turn = requirePowerTurn(state, "POWER_ACTIVATE");
+  const slot = (["left", "right"] as const).find(
+    (candidate) => state.setPowers[candidate] === cardId,
+  );
+  if (!slot) {
+    throw new RuleError(
+      "POWER_NOT_SET",
+      "只有设置在左侧或右侧的 Power 才能激活。",
+    );
+  }
+  const card = requirePowerCard(cardId);
+  if (card.effectStatus === "pending") {
+    throw new RuleError(
+      "PENDING_POWER_EFFECT",
+      `${card.officialName} 的效果尚未实现，本次激活未消耗。`,
+    );
+  }
+  if (card.effectStatus === "conflict") {
+    throw new RuleError(
+      "POWER_TEXT_CONFLICT",
+      `${card.officialName} 的官方文本存在冲突，不能进入正式引擎。`,
+    );
+  }
+  if (card.effectStatus === "excluded") {
+    throw new RuleError(
+      "POWER_EXCLUDED",
+      `${card.officialName} 不进入本阶段正常牌组。`,
+    );
+  }
+  if (unlockedPowerCount < card.requiredUnlockedPowers) {
+    throw new RuleError(
+      "POWER_NOT_UNLOCKED",
+      `${card.officialName} 需要 ${card.requiredUnlockedPowers} 个已解锁 Power。`,
+    );
+  }
+
+  let doorBarrier = state.doorBarrier;
+  let lastP03ActivationTurn = state.lastP03ActivationTurn;
+  if (cardId === "P03") {
+    if (state.lastP03ActivationTurn === turn.turnNumber - 1) {
+      throw new RuleError(
+        "P03_CONSECUTIVE_TURNS_FORBIDDEN",
+        "Locked Door 不能连续两个箱女回合激活。",
+      );
+    }
+    const options = doorBarrierCandidates(board);
+    const link = options.find((candidate) => candidate.linkId === doorLinkId);
+    if (!link) {
+      throw new RuleError(
+        "INVALID_DOOR_BARRIER_TARGET",
+        "必须选择服务器提供的合法门连接。",
+      );
+    }
+    if (doorBarrier) {
+      throw new RuleError(
+        "DOOR_BARRIER_ALREADY_PLACED",
+        "Door Barrier 已经放置在桌上。",
+      );
+    }
+    doorBarrier = {
+      ...link,
+      barrierId: "M01",
+      placedOnTurn: turn.turnNumber,
+      removeOnTurn: turn.turnNumber + 1,
+    };
+    lastP03ActivationTurn = turn.turnNumber;
+  }
+
+  return {
+    state: {
+      ...state,
+      hand: [...state.hand, cardId],
+      setPowers: { ...state.setPowers, [slot]: null },
+      doorBarrier,
+      lastP03ActivationTurn,
+      currentTurn: {
+        ...turn,
+        activatedPowerIds: [...turn.activatedPowerIds, cardId],
+      },
+    },
+    activatedCardId: cardId,
+    message:
+      cardId === "P01"
+        ? "Close to You 生效：本次移动可前往同楼层任意房间。"
+        : cardId === "P02"
+          ? "I Will Reach You 生效：本次移动可执行两次。"
+          : "Locked Door 生效：Door Barrier 已放置，下一次箱女回合移除。",
+  };
+}
+
+export function advancePowerSubPhase(
+  state: PowerState,
+  allHakobitoReady: boolean,
+): PowerState {
+  const turn = requireCurrentPowerTurn(state);
+  switch (turn.currentSubPhase) {
+    case "SCREAM":
+      return withSubPhase(state, "POWER_SET");
+    case "POWER_SET":
+      return withSubPhase(state, "POWER_ACTIVATE");
+    case "POWER_ACTIVATE":
+      return withSubPhase(state, "MOVE");
+    case "MOVE":
+      return {
+        ...state,
+        currentTurn: {
+          ...turn,
+          hakoMoveFinished: true,
+          currentSubPhase: allHakobitoReady
+            ? "HAKO_TURN_END"
+            : "MOVE",
+        },
+      };
+    case "HAKO_TURN_END":
+      throw new RuleError(
+        "NO_NEXT_SUB_PHASE",
+        "箱女回合已到结束子阶段。",
+      );
+  }
+}
+
+export function syncHakoMoveCompletion(
+  state: PowerState,
+  allHakobitoReady: boolean,
+): PowerState {
+  const turn = state.currentTurn;
+  if (
+    !turn ||
+    turn.currentSubPhase !== "MOVE" ||
+    !turn.hakoMoveFinished ||
+    !allHakobitoReady
+  ) {
+    return state;
+  }
+  return withSubPhase(state, "HAKO_TURN_END");
+}
+
+export function finishPowerTurn(state: PowerState): PowerState {
+  requirePowerTurn(state, "HAKO_TURN_END");
+  return { ...state, currentTurn: null };
+}
+
+export function hakoMoveRules(state: PowerState): HakoMoveRules {
+  const activated = state.currentTurn?.activatedPowerIds ?? [];
+  return {
+    canMoveToAnyRoomOnFloor: activated.includes("P01"),
+    moveLimit: activated.includes("P02") ? 2 : 1,
+  };
+}
+
+export function hakoPowerTurnView(
+  state: PowerState,
+  board: BoardState,
+  diaryTileIds: readonly string[],
+  allHakobitoReady: boolean,
+): HakoPowerTurnView {
+  const turn = requireCurrentPowerTurn(state);
+  const unlockedPowerIds = unlockedPowerIdsFromDiary(diaryTileIds);
+  return {
+    currentSubPhase: turn.currentSubPhase,
+    turnNumber: turn.turnNumber,
+    drawPileCount: state.drawPile.length,
+    hand: state.hand.map((cardId) =>
+      powerCardSnapshot(cardId, diaryTileIds),
+    ),
+    setPowers: {
+      left: state.setPowers.left
+        ? powerCardSnapshot(state.setPowers.left, diaryTileIds)
+        : null,
+      right: state.setPowers.right
+        ? powerCardSnapshot(state.setPowers.right, diaryTileIds)
+        : null,
+    },
+    unlockedPowerIds,
+    screamUsed: turn.screamUsed,
+    powerSetActionUsed: turn.powerSetActionUsed,
+    activatedPowerIds: [...turn.activatedPowerIds],
+    lastScream: turn.lastScream,
+    doorBarrier: state.doorBarrier,
+    doorBarrierOptions:
+      turn.currentSubPhase === "POWER_ACTIVATE" && !state.doorBarrier
+        ? doorBarrierCandidates(board)
+        : [],
+    p03BlockedThisTurn:
+      state.lastP03ActivationTurn === turn.turnNumber - 1,
+    moveLimit: hakoMoveRules(state).moveLimit,
+    hakoMoveFinished:
+      turn.hakoMoveFinished || (turn.currentSubPhase === "HAKO_TURN_END" && allHakobitoReady),
+  };
+}
+
+export function publicPowerTableView(
+  state: PowerState,
+): PublicPowerTableView {
+  return {
+    currentSubPhase: state.currentTurn?.currentSubPhase ?? null,
+    filledSetPowerSlots:
+      Number(state.setPowers.left !== null) +
+      Number(state.setPowers.right !== null),
+    doorBarrier: state.doorBarrier,
+  };
+}
+
+export function publicScreamView(
+  state: PowerState,
+): ScreamResultView | null {
+  const result = state.currentTurn?.lastScream;
+  return result
+    ? {
+        roomId: result.roomId,
+        roomName: result.roomName,
+        message: "箱女发出了 Scream，并公开指出了自己所在的房间。",
+      }
+    : null;
+}
+
+export function blockedVisitorLinkIds(state: PowerState): string[] {
+  return state.doorBarrier ? [state.doorBarrier.linkId] : [];
+}
+
+export function unlockedPowerIdsFromDiary(
+  diaryTileIds: readonly string[],
+): string[] {
+  const diarySet = new Set(diaryTileIds);
+  return BASIC_POWER_IDS.filter((cardId) => {
+    const card = requirePowerCard(cardId);
+    return card.unlockDiaryId !== null && diarySet.has(card.unlockDiaryId);
+  });
+}
+
+export function doorBarrierCandidates(
+  board: BoardState,
+): DoorBarrierCandidate[] {
+  return boardLinks(board)
+    .filter((link) => link.kind === "door" || link.kind === "internal")
+    .map((link) => ({
+      linkId: link.linkId,
+      fromRoomId: link.fromRoomId,
+      toRoomId: link.toRoomId,
+      kind: link.kind,
+    }));
+}
+
+export function powerCardSnapshot(
+  cardId: string,
+  diaryTileIds: readonly string[],
+): PowerCardSnapshot {
+  if (cardId === TIME_OF_DESPAIR_ID) {
+    return {
+      id: TIME_OF_DESPAIR_ID,
+      officialNumber: TIME_OF_DESPAIR_DEFINITION.officialNumber,
+      printedNumber: TIME_OF_DESPAIR_DEFINITION.printedNumber,
+      officialName: TIME_OF_DESPAIR_DEFINITION.officialName,
+      officialText: TIME_OF_DESPAIR_DEFINITION.officialText,
+      group: "basic",
+      verification: "confirmed",
+      effectStatus: "implemented",
+      unlocked: true,
+      requiredUnlockedPowers: 0,
+    };
+  }
+  const card = requirePowerCard(cardId);
+  return {
+    id: card.id,
+    officialNumber: card.officialNumber,
+    printedNumber: card.printedNumber,
+    officialName: card.officialName,
+    officialText: card.officialText,
+    group: card.group,
+    verification: card.verification,
+    effectStatus: card.effectStatus,
+    unlocked:
+      card.unlockDiaryId !== null &&
+      diaryTileIds.includes(card.unlockDiaryId),
+    requiredUnlockedPowers: card.requiredUnlockedPowers,
+  };
+}
+
+export function requirePowerCard(cardId: string): PowerCardDefinition {
+  const card = POWER_BY_ID.get(cardId);
+  if (!card) {
+    throw new RuleError("UNKNOWN_POWER_CARD", `未知 Power 卡：${cardId}`);
+  }
+  return card;
+}
+
+function requireCurrentPowerTurn(state: PowerState): HakoPowerTurnState {
+  if (!state.currentTurn) {
+    throw new RuleError("POWER_TURN_NOT_ACTIVE", "当前没有箱女 Power 回合。");
+  }
+  return state.currentTurn;
+}
+
+function requirePowerTurn(
+  state: PowerState,
+  subPhase: HakoTurnSubPhase,
+): HakoPowerTurnState {
+  const turn = requireCurrentPowerTurn(state);
+  if (turn.currentSubPhase !== subPhase) {
+    throw new RuleError(
+      "INVALID_HAKO_SUB_PHASE",
+      `当前子阶段为 ${turn.currentSubPhase}，不能执行 ${subPhase}。`,
+    );
+  }
+  return turn;
+}
+
+function withSubPhase(
+  state: PowerState,
+  subPhase: HakoTurnSubPhase,
+): PowerState {
+  const turn = requireCurrentPowerTurn(state);
+  return {
+    ...state,
+    currentTurn: { ...turn, currentSubPhase: subPhase },
+  };
+}
+
+function power(
+  id: string,
+  officialNumber: string,
+  printedNumber: string,
+  officialName: string,
+  officialText: string,
+  group: PowerCardGroup,
+  effectStatus: PowerEffectStatus,
+  unlockDiaryId: string | null,
+  requiredUnlockedPowers = 0,
+  verification: PowerVerification = "confirmed",
+): PowerCardDefinition {
+  return {
+    id,
+    officialNumber,
+    printedNumber,
+    officialName,
+    officialText,
+    group,
+    verification,
+    effectStatus,
+    unlockDiaryId,
+    requiredUnlockedPowers,
+  };
+}
+
+function shuffleValues<T>(values: T[]): T[] {
+  for (let index = values.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    const value = values[index];
+    const swapValue = values[swapIndex];
+    if (value === undefined || swapValue === undefined) {
+      continue;
+    }
+    values[index] = swapValue;
+    values[swapIndex] = value;
+  }
+  return values;
+}

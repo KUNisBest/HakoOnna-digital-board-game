@@ -58,6 +58,17 @@ const dangerousItemIdSchema = z.enum([
   "ST-ITEM-09",
   "ST-ITEM-10",
 ]);
+const powerCardIdSchema = z
+  .string()
+  .trim()
+  .regex(/^P(?:0[1-9]|1[0-2])$/, "目标 Power 卡牌无效。");
+const powerSlotSchema = z.enum(["left", "right"]);
+const linkIdSchema = z
+  .string()
+  .trim()
+  .min(3)
+  .max(140)
+  .regex(/^[a-z]+:[a-z0-9_-]+$/, "目标门连接无效。");
 
 export const hakoMovePreviewPayloadSchema = z
   .object({
@@ -149,6 +160,41 @@ export const gameActionPayloadSchema = z.discriminatedUnion("type", [
           (tileIds) => new Set(tileIds).size === tileIds.length,
           "翻回背面的板块不能重复。",
         ),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("hako.scream"),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("power.set"),
+      cardId: powerCardIdSchema,
+      slot: powerSlotSchema,
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("power.takeBack"),
+      cardId: powerCardIdSchema,
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("power.activate"),
+      cardId: powerCardIdSchema,
+      doorLinkId: linkIdSchema.optional(),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("hako.advanceSubPhase"),
       actionId: actionIdSchema,
     })
     .strict(),

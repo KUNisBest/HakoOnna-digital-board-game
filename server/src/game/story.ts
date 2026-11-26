@@ -84,6 +84,8 @@ export interface StoryState {
   /** Hako Onna board LOCATION 槽的私有内容；栈结构为未来切分扩展预留。 */
   locationTiles: LocationTileEntry[];
   hakoMoveUsed: boolean;
+  hakoMovesUsed: number;
+  hakoMoveFinished: boolean;
   hakoPreviewRoomId: string | null;
   hakobitoByPlayer: Record<string, HakobitoState>;
   dangerousItemUseByPlayer: Record<string, DangerousItemUseResultView>;
@@ -371,6 +373,8 @@ export function createStoryState(
     hakoShadowId: hakoSlot.shadowId,
     locationTiles,
     hakoMoveUsed: false,
+    hakoMovesUsed: 0,
+    hakoMoveFinished: false,
     hakoPreviewRoomId: null,
     hakobitoByPlayer: {},
     dangerousItemUseByPlayer: {},
@@ -464,6 +468,7 @@ export function createHakoMovePreview(
   board: BoardState,
   story: StoryState,
   roomId: string,
+  legalRoomIds?: readonly string[],
 ): HakoMovePreview {
   const currentShadow = story.hakoShadowId;
   if (!(story.slots[currentShadow] ?? []).includes(HAKO_TILE_ID)) {
@@ -478,6 +483,7 @@ export function createHakoMovePreview(
     board.hakoRoomId,
     currentShadow,
     roomId,
+    legalRoomIds,
   );
 }
 
@@ -516,8 +522,11 @@ function createEnemyMovePreview(
   currentRoomId: string,
   currentShadowId: string,
   roomId: string,
+  allowedRoomIds?: readonly string[],
 ): HakoMovePreview {
-  const legalRoomIds = connectedRoomIds(board, currentRoomId);
+  const legalRoomIds = allowedRoomIds
+    ? [...allowedRoomIds]
+    : connectedRoomIds(board, currentRoomId);
   if (!legalRoomIds.includes(roomId)) {
     throw new RuleError(
       "ENEMY_ROOM_NOT_CONNECTED",
@@ -547,19 +556,35 @@ function createEnemyMovePreview(
 export function hakoTurnView(
   board: BoardState,
   story: StoryState,
-): HakoTurnView {
-  const legalRoomIds = connectedRoomIds(board, board.hakoRoomId);
-  const canMove = !story.hakoMoveUsed;
+  options: {
+    legalRoomIds?: readonly string[];
+    moveLimit?: number;
+  } = {},
+): Omit<HakoTurnView, "power"> {
+  const legalRoomIds = options.legalRoomIds
+    ? [...options.legalRoomIds]
+    : connectedRoomIds(board, board.hakoRoomId);
+  const moveLimit = options.moveLimit ?? 1;
+  const canMove =
+    !story.hakoMoveFinished && story.hakoMovesUsed < moveLimit;
   const allHakobitoReady = isAllHakobitoReady(story);
   const preview = story.hakoPreviewRoomId
-    ? createHakoMovePreview(board, story, story.hakoPreviewRoomId)
+    ? createHakoMovePreview(
+        board,
+        story,
+        story.hakoPreviewRoomId,
+        legalRoomIds,
+      )
     : null;
   return {
     currentRoomId: board.hakoRoomId,
     currentShadowId: story.hakoShadowId,
     legalRoomIds,
     canMove,
-    moveUsed: story.hakoMoveUsed,
+    moveUsed: story.hakoMovesUsed > 0,
+    movesUsed: story.hakoMovesUsed,
+    moveLimit,
+    hakoMoveFinished: story.hakoMoveFinished,
     allowedActions: [
       ...(canMove
         ? ["hako.move.preview", "hako.move"]
@@ -575,6 +600,7 @@ export function hakobitoTurnView(
   board: BoardState,
   story: StoryState,
   playerId: string,
+  movementOpen = true,
 ): HakobitoTurnView | null {
   const record = story.hakobitoByPlayer[playerId];
   if (!record) {
@@ -582,7 +608,7 @@ export function hakobitoTurnView(
   }
   const currentRoomId = record.roomId;
   const currentShadowId = record.shadowId;
-  const canMove = !record.moveUsed && !record.ready;
+  const canMove = movementOpen && !record.moveUsed && !record.ready;
   const preview = record.previewRoomId
     ? createHakobitoMovePreview(
         board,
@@ -621,11 +647,16 @@ export function moveHakoOnna(
   board: BoardState,
   story: StoryState,
   selection: HakoMoveSelection,
+  options: {
+    legalRoomIds?: readonly string[];
+    moveLimit?: number;
+  } = {},
 ): void {
-  if (story.hakoMoveUsed) {
+  const moveLimit = options.moveLimit ?? 1;
+  if (story.hakoMoveFinished || story.hakoMovesUsed >= moveLimit) {
     throw new RuleError(
       "HAKO_MOVE_ALREADY_USED",
-      "本次箱女回合已经执行过移动。",
+      "本次箱女回合的移动次数已经用完。",
     );
   }
   const result = moveEnemyTile(
@@ -640,11 +671,13 @@ export function moveHakoOnna(
     },
     selection,
     "HAKO",
+    options.legalRoomIds,
   );
   story.locationTiles = result.locationTiles;
   story.hakoShadowId = result.shadowId;
   board.hakoRoomId = result.roomId;
   story.hakoMoveUsed = true;
+  story.hakoMovesUsed += 1;
   story.hakoPreviewRoomId = null;
 }
 
@@ -719,6 +752,8 @@ export function clearHakobitoPreview(
 
 export function resetHakoMoveState(story: StoryState): void {
   story.hakoMoveUsed = false;
+  story.hakoMovesUsed = 0;
+  story.hakoMoveFinished = false;
   story.hakoPreviewRoomId = null;
   for (const record of Object.values(story.hakobitoByPlayer)) {
     record.moveUsed = false;
@@ -733,8 +768,11 @@ function moveEnemyTile(
   context: EnemyMoveContext,
   selection: HakoMoveSelection,
   errorPrefix: "HAKO" | "HAKOBITO",
+  allowedRoomIds?: readonly string[],
 ): EnemyMoveResult {
-  const legalRoomIds = connectedRoomIds(board, context.currentRoomId);
+  const legalRoomIds = allowedRoomIds
+    ? [...allowedRoomIds]
+    : connectedRoomIds(board, context.currentRoomId);
   if (!legalRoomIds.includes(selection.roomId)) {
     throw new RuleError(
       `${errorPrefix}_ROOM_NOT_CONNECTED`,

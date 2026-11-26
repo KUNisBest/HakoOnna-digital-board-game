@@ -24,6 +24,8 @@ export interface MapRoomSnapshot {
 }
 
 export interface MapLinkSnapshot {
+  /** 供服务器校验 Door Barrier 的稳定连接标识。 */
+  linkId: string;
   fromRoomId: string;
   toRoomId: string;
   kind: MapLinkKind;

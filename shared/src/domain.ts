@@ -1,4 +1,4 @@
-import type { PublicBoardView } from "./board.ts";
+import type { MapLinkSnapshot, PublicBoardView } from "./board.ts";
 
 export type RoomStatus = "lobby" | "playing";
 export type PlayerRole =
@@ -14,6 +14,12 @@ export type GamePhase =
   | "GAME_OVER";
 export type PendingTrigger = "none" | "made-noise" | "time-overdue";
 export type NoiseCardStatus = "face-down" | "revealed" | "taken";
+export type HakoTurnSubPhase =
+  | "SCREAM"
+  | "POWER_SET"
+  | "POWER_ACTIVATE"
+  | "MOVE"
+  | "HAKO_TURN_END";
 export type DangerousItemId =
   | "ST-ITEM-08"
   | "ST-ITEM-09"
@@ -147,15 +153,97 @@ export interface HakoMovePreview {
   shadows: HakoMovePreviewShadow[];
 }
 
+export type PowerCardGroup = "basic" | "advanced";
+export type PowerVerification = "confirmed" | "pending" | "conflict";
+export type PowerEffectStatus =
+  | "implemented"
+  | "pending"
+  | "conflict"
+  | "excluded";
+
+/** 能力牌内容只发送给箱女本人。 */
+export interface PowerCardSnapshot {
+  id: string;
+  officialNumber: string;
+  printedNumber: string;
+  officialName: string;
+  officialText: string;
+  group: PowerCardGroup;
+  verification: PowerVerification;
+  effectStatus: PowerEffectStatus;
+  unlocked: boolean;
+  requiredUnlockedPowers: number;
+}
+
+export interface PowerSetSlotView {
+  left: PowerCardSnapshot | null;
+  right: PowerCardSnapshot | null;
+}
+
+export interface DoorBarrierCandidate {
+  linkId: string;
+  fromRoomId: string;
+  toRoomId: string;
+  kind: MapLinkSnapshot["kind"];
+}
+
+export interface DoorBarrierView extends DoorBarrierCandidate {
+  barrierId: "M01";
+  placedOnTurn: number;
+  removeOnTurn: number;
+}
+
+export interface ScreamResultView {
+  roomId: string;
+  roomName: string;
+  message: string;
+}
+
+export interface HakoScreamResultView {
+  roomId: string;
+  roomName: string;
+  drawnCard: PowerCardSnapshot | null;
+  outcome: "kept" | "returned-to-bottom" | "time-of-despair" | "empty-deck";
+  bonusCards: PowerCardSnapshot[];
+}
+
+export interface HakoPowerTurnView {
+  currentSubPhase: HakoTurnSubPhase;
+  turnNumber: number;
+  drawPileCount: number;
+  hand: PowerCardSnapshot[];
+  setPowers: PowerSetSlotView;
+  unlockedPowerIds: string[];
+  screamUsed: boolean;
+  powerSetActionUsed: boolean;
+  activatedPowerIds: string[];
+  lastScream: HakoScreamResultView | null;
+  doorBarrier: DoorBarrierView | null;
+  doorBarrierOptions: DoorBarrierCandidate[];
+  p03BlockedThisTurn: boolean;
+  moveLimit: number;
+  hakoMoveFinished: boolean;
+}
+
+export interface PublicPowerTableView {
+  currentSubPhase: HakoTurnSubPhase | null;
+  filledSetPowerSlots: number;
+  doorBarrier: DoorBarrierView | null;
+}
+
 export interface HakoTurnView {
   currentRoomId: string;
   currentShadowId: string;
   legalRoomIds: string[];
   canMove: boolean;
   moveUsed: boolean;
+  movesUsed: number;
+  moveLimit: number;
+  hakoMoveFinished: boolean;
   allowedActions: string[];
   preview: HakoMovePreview | null;
   allHakobitoReady: boolean;
+  power: HakoPowerTurnView;
 }
 
 export type HakobitoMovePreview = HakoMovePreview;
@@ -210,6 +298,10 @@ export interface RoomSnapshot {
   hakoOnnaState: HakoTurnView | null;
   /** 仅发送给对应死亡玩家本人。 */
   hakobitoState: HakobitoTurnView | null;
+  /** 公开桌面状态：不包含手牌、牌堆顺序或 Set Power 的卡牌 ID。 */
+  powerTable: PublicPowerTableView | null;
+  /** Scream 按官方规则公开箱女所在房间，但不公开 Shadow。 */
+  lastScream: ScreamResultView | null;
   log: string[];
 }
 

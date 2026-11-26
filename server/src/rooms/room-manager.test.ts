@@ -3,11 +3,19 @@ import test from "node:test";
 
 import type { GameActionPayload } from "@hako/shared";
 
-import type { BoardState } from "../game/board.ts";
+import {
+  connectedRoomIds,
+  roomIdsForFloor,
+  type BoardState,
+} from "../game/board.ts";
 import {
   createStoryState,
   type StoryState,
 } from "../game/story.ts";
+import {
+  createPowerState,
+  type PowerState,
+} from "../game/powers.ts";
 import { RuleError } from "../rules/noise.ts";
 import { RoomError, RoomManager } from "./room-manager.ts";
 
@@ -48,9 +56,11 @@ function createManagerWithHallTile(tileId: string) {
 
 function createManagerWithStoryState(
   mutate?: (board: BoardState, story: StoryState) => void,
+  powerStateFactory?: () => PowerState,
 ) {
   let boardState: BoardState | null = null;
   let storyState: StoryState | null = null;
+  let powerState: PowerState | null = null;
   const rooms = new RoomManager({
     roomCodeFactory: () => "TEST24",
     shuffleCards: (values) => [...values],
@@ -67,6 +77,15 @@ function createManagerWithStoryState(
       storyState = story;
       return story;
     },
+    ...(powerStateFactory
+      ? {
+          powerStateFactory: () => {
+            const next = powerStateFactory();
+            powerState = next;
+            return next;
+          },
+        }
+      : {}),
     now: () => 1_800_000_000_000,
   });
   return {
@@ -79,7 +98,23 @@ function createManagerWithStoryState(
       assert.ok(storyState);
       return storyState;
     },
+    getPowers: (): PowerState => {
+      assert.ok(powerState);
+      return powerState;
+    },
   };
+}
+
+function createManagerWithPowers(
+  initialHand: string[] = [],
+  mutate?: (board: BoardState, story: StoryState) => void,
+) {
+  return createManagerWithStoryState(mutate, () =>
+    createPowerState({
+      shuffle: (values) => [...values],
+      initialHand,
+    }),
+  );
 }
 
 function createThreePlayerRoom(rooms = createManager()) {
@@ -132,6 +167,42 @@ function enterHakoTurn(
     cardPosition: 3,
     actionId: "hako-turn-flip-003",
   }).snapshot;
+}
+
+function advanceHakoToMove(
+  rooms: RoomManager,
+  hakoPlayerId: string,
+  prefix: string,
+) {
+  for (const phase of ["scream", "power-set", "power-activate"]) {
+    rooms.performAction("TEST24", hakoPlayerId, {
+      type: "hako.advanceSubPhase",
+      actionId: `${prefix}-${phase}`,
+    });
+  }
+}
+
+function finishHakoMove(
+  rooms: RoomManager,
+  hakoPlayerId: string,
+  prefix: string,
+) {
+  return rooms.performAction("TEST24", hakoPlayerId, {
+    type: "hako.advanceSubPhase",
+    actionId: `${prefix}-finish-move`,
+  });
+}
+
+function endHakoTurnAfterMove(
+  rooms: RoomManager,
+  hakoPlayerId: string,
+  prefix: string,
+) {
+  finishHakoMove(rooms, hakoPlayerId, prefix);
+  return rooms.performAction("TEST24", hakoPlayerId, {
+    type: "turn.endHakoOnna",
+    actionId: `${prefix}-end`,
+  });
 }
 
 function triggerHakoTurnForVisitor(
@@ -467,6 +538,7 @@ test("Hako position and legal targets are exposed only to the Hako player", () =
   const { rooms, host, second, third } = createThreePlayerRoom();
   rooms.startGame("TEST24", host.session.playerId);
   enterHakoTurn(rooms, host, second);
+  advanceHakoToMove(rooms, third.session.playerId, "privacy-hako");
   const hakoView = rooms.getSnapshot("TEST24", third.session.playerId);
   const visitorView = rooms.getSnapshot("TEST24", host.session.playerId);
   const secondVisitorView = rooms.getSnapshot(
@@ -503,6 +575,7 @@ test("Hako preview is private, requires Hako identity, and can be cancelled", ()
   const { rooms, host, second, third } = createThreePlayerRoom();
   rooms.startGame("TEST24", host.session.playerId);
   enterHakoTurn(rooms, host, second);
+  advanceHakoToMove(rooms, third.session.playerId, "preview-hako");
   const hakoView = rooms.getSnapshot("TEST24", third.session.playerId);
   const hakoState = hakoView.hakoOnnaState;
   assert.ok(hakoState);
@@ -557,6 +630,11 @@ test("Hako moves to another Shadow in the same room without deleting LOCATION", 
   const players = createThreePlayerRoom(setup.rooms);
   setup.rooms.startGame("TEST24", players.host.session.playerId);
   enterHakoTurn(setup.rooms, players.host, players.second);
+  advanceHakoToMove(
+    setup.rooms,
+    players.third.session.playerId,
+    "same-room-hako",
+  );
   const hakoState = setup.rooms.getSnapshot(
     "TEST24",
     players.third.session.playerId,
@@ -623,7 +701,7 @@ test("Hako moves to another Shadow in the same room without deleting LOCATION", 
       "TEST24",
       players.third.session.playerId,
     ).hakoOnnaState?.allowedActions,
-    ["turn.endHakoOnna"],
+    ["hako.advanceSubPhase"],
   );
   assert.throws(
     () =>
@@ -654,7 +732,7 @@ test("Hako moves to another Shadow in the same room without deleting LOCATION", 
   assert.equal(reconnected.snapshot.hakoOnnaState?.moveUsed, true);
   assert.deepEqual(
     reconnected.snapshot.hakoOnnaState?.allowedActions,
-    ["turn.endHakoOnna"],
+    ["hako.advanceSubPhase"],
   );
   assert.equal(
     setup.rooms.getSnapshot("TEST24", players.host.session.playerId).log.some(
@@ -700,6 +778,11 @@ test("Hako cannot preview disconnected rooms and can move through fixed stairs",
   story.hakoShadowId = hallSlot.shadowId;
   setup.getBoard().hakoRoomId = "1f-hall";
   enterHakoTurn(setup.rooms, players.host, players.second);
+  advanceHakoToMove(
+    setup.rooms,
+    players.third.session.playerId,
+    "stairs-hako",
+  );
 
   setup.rooms.previewHakoMove(
     "TEST24",
@@ -717,6 +800,8 @@ test("Hako cannot preview disconnected rooms and can move through fixed stairs",
   assert.equal(story.hakoShadowId, targetSlot.shadowId);
 
   story.hakoMoveUsed = false;
+  story.hakoMovesUsed = 0;
+  story.hakoMoveFinished = false;
   assert.throws(
     () =>
       setup.rooms.previewHakoMove(
@@ -751,6 +836,7 @@ test("a visitor cannot move the Hako even during the Hako turn", () => {
   const { rooms, host, second, third } = createThreePlayerRoom();
   rooms.startGame("TEST24", host.session.playerId);
   enterHakoTurn(rooms, host, second);
+  advanceHakoToMove(rooms, third.session.playerId, "decline-hako");
   const hakoState = rooms.getSnapshot(
     "TEST24",
     third.session.playerId,
@@ -774,6 +860,7 @@ test("Hako may decline moving, then the visitor turn and noise reset continue", 
   const { rooms, host, second, third } = createThreePlayerRoom();
   rooms.startGame("TEST24", host.session.playerId);
   enterHakoTurn(rooms, host, second);
+  advanceHakoToMove(rooms, third.session.playerId, "decline-hako");
   const hakoState = rooms.getSnapshot(
     "TEST24",
     third.session.playerId,
@@ -784,10 +871,11 @@ test("Hako may decline moving, then the visitor turn and noise reset continue", 
     third.session.playerId,
     hakoState.currentRoomId,
   );
-  const ended = rooms.performAction("TEST24", third.session.playerId, {
-    type: "turn.endHakoOnna",
-    actionId: "hako-decline-move-end-001",
-  });
+  const ended = endHakoTurnAfterMove(
+    rooms,
+    third.session.playerId,
+    "hako-decline-move",
+  );
 
   assert.equal(ended.snapshot.game?.phase, "VISITOR_NOISE_STEP");
   assert.equal(ended.snapshot.game?.noise.round, 2);
@@ -807,6 +895,11 @@ test("Hako movement synchronizes Safe into LOCATION and preserves Key Ring", () 
   const players = createThreePlayerRoom(setup.rooms);
   setup.rooms.startGame("TEST24", players.host.session.playerId);
   enterHakoTurn(setup.rooms, players.host, players.second);
+  advanceHakoToMove(
+    setup.rooms,
+    players.third.session.playerId,
+    "safe-hako",
+  );
   const story = setup.getStory();
   const safeShadowId = story.safeShadowId;
   assert.ok(safeShadowId);
@@ -1438,6 +1531,11 @@ test("Hakobito moves privately during Hako turn, survives reconnect, and blocks 
     setup.rooms,
     players.second.session.playerId,
   );
+  advanceHakoToMove(
+    setup.rooms,
+    players.third.session.playerId,
+    "hakobito-move-hako",
+  );
 
   const hostView = setup.rooms.getSnapshot(
     "TEST24",
@@ -1570,13 +1668,10 @@ test("Hakobito moves privately during Hako turn, survives reconnect, and blocks 
     ).hakoOnnaState?.allHakobitoReady,
     true,
   );
-  const ended = setup.rooms.performAction(
-    "TEST24",
+  const ended = endHakoTurnAfterMove(
+    setup.rooms,
     players.third.session.playerId,
-    {
-      type: "turn.endHakoOnna",
-      actionId: "hako-end-after-hakobito",
-    },
+    "hako-end-after-hakobito",
   );
   assert.equal(ended.snapshot.game?.phase, "VISITOR_NOISE_STEP");
 });
@@ -1604,6 +1699,11 @@ test("a Hakobito can explicitly decline moving and then Hako can end", () => {
     setup.rooms,
     players.second.session.playerId,
   );
+  advanceHakoToMove(
+    setup.rooms,
+    players.third.session.playerId,
+    "decline-hakobito-hako",
+  );
   const finished = setup.rooms.performAction(
     "TEST24",
     players.host.session.playerId,
@@ -1624,10 +1724,11 @@ test("a Hakobito can explicitly decline moving and then Hako can end", () => {
   assert.equal(duplicate.duplicate, true);
   assert.equal(finished.snapshot.hakobitoState?.ready, true);
   assert.equal(finished.snapshot.hakobitoState?.moveUsed, false);
-  setup.rooms.performAction("TEST24", players.third.session.playerId, {
-    type: "turn.endHakoOnna",
-    actionId: "end-after-decline",
-  });
+  endHakoTurnAfterMove(
+    setup.rooms,
+    players.third.session.playerId,
+    "end-after-decline",
+  );
 });
 
 test("two Hakobito control only their own tile and maintain separate locations", () => {
@@ -1662,6 +1763,11 @@ test("two Hakobito control only their own tile and maintain separate locations",
   triggerHakoTurnForVisitor(
     setup.rooms,
     players.fourth.session.playerId,
+  );
+  advanceHakoToMove(
+    setup.rooms,
+    players.third.session.playerId,
+    "multi-hakobito-hako",
   );
 
   const firstView = setup.rooms.getSnapshot(
@@ -2118,6 +2224,16 @@ test("Made Noise without Fire Extinguisher proceeds directly to the Hako turn", 
   assert.ok(
     rooms.getSnapshot("TEST24", third.session.playerId).hakoOnnaState,
   );
+  assert.equal(
+    rooms.getSnapshot("TEST24", third.session.playerId).hakoOnnaState?.power
+      .currentSubPhase,
+    "SCREAM",
+  );
+  assert.equal(
+    rooms.getSnapshot("TEST24", third.session.playerId).hakoOnnaState?.power
+      .turnNumber,
+    1,
+  );
 });
 
 test("the Fire Extinguisher holder gets a private response while others only see waiting", () => {
@@ -2286,6 +2402,11 @@ test("declining Fire Extinguisher starts the Hako turn and preserves the item", 
     setup.rooms.getSnapshot("TEST24", players.third.session.playerId)
       .hakoOnnaState,
   );
+  assert.equal(
+    setup.rooms.getSnapshot("TEST24", players.third.session.playerId)
+      .hakoOnnaState?.power.currentSubPhase,
+    "SCREAM",
+  );
 });
 
 test("the Fire Extinguisher response survives reconnect and supports deterministic multiple holders", () => {
@@ -2386,6 +2507,605 @@ test("Time Overdue never opens the Fire Extinguisher response", () => {
   assert.equal(fifth.snapshot.game?.phase, "HAKO_TURN");
   assert.equal(fifth.snapshot.fireExtinguisherResponse, null);
   assert.equal(fifth.snapshot.lastFireExtinguisherResult, null);
+});
+
+test("Hako Power subphases enforce order and keep hand/set cards private", () => {
+  const setup = createManagerWithPowers(["P01"]);
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  enterHakoTurn(setup.rooms, players.host, players.second);
+  const hakoId = players.third.session.playerId;
+  const hakoView = setup.rooms.getSnapshot("TEST24", hakoId);
+  assert.equal(hakoView.hakoOnnaState?.power.currentSubPhase, "SCREAM");
+  assert.equal(hakoView.hakoOnnaState?.power.turnNumber, 1);
+  assert.deepEqual(hakoView.hakoOnnaState?.power.hand.map((card) => card.id), [
+    "P01",
+  ]);
+  assert.ok(hakoView.hakoOnnaState?.allowedActions.includes("hako.scream"));
+  assert.throws(
+    () =>
+      setup.rooms.previewHakoMove(
+        "TEST24",
+        hakoId,
+        hakoView.hakoOnnaState?.currentRoomId ?? "",
+      ),
+    (error: unknown) =>
+      error instanceof RuleError && error.code === "INVALID_HAKO_SUB_PHASE",
+  );
+  assert.throws(
+    () =>
+      setup.rooms.performAction("TEST24", hakoId, {
+        type: "power.set",
+        cardId: "P01",
+        slot: "left",
+        actionId: "power-too-early",
+      }),
+    (error: unknown) =>
+      error instanceof RuleError && error.code === "INVALID_HAKO_SUB_PHASE",
+  );
+
+  const visitorView = setup.rooms.getSnapshot(
+    "TEST24",
+    players.host.session.playerId,
+  );
+  assert.equal(visitorView.hakoOnnaState, null);
+  assert.equal(JSON.stringify(visitorView).includes("Close to You"), false);
+  assert.equal(JSON.stringify(visitorView).includes('"P01"'), false);
+
+  setup.rooms.performAction("TEST24", hakoId, {
+    type: "hako.advanceSubPhase",
+    actionId: "power-step-set",
+  });
+  const setAction: GameActionPayload = {
+    type: "power.set",
+    cardId: "P01",
+    slot: "left",
+    actionId: "power-set-once",
+  };
+  const set = setup.rooms.performAction("TEST24", hakoId, setAction);
+  const duplicate = setup.rooms.performAction("TEST24", hakoId, setAction);
+  assert.equal(set.duplicate, false);
+  assert.equal(duplicate.duplicate, true);
+  assert.equal(set.snapshot.hakoOnnaState?.power.setPowers.left?.id, "P01");
+  assert.equal(
+    set.snapshot.hakoOnnaState?.power.currentSubPhase,
+    "POWER_ACTIVATE",
+  );
+  assert.equal(
+    JSON.stringify(
+      setup.rooms.getSnapshot("TEST24", players.host.session.playerId),
+    ).includes('"P01"'),
+    false,
+  );
+
+  const resumed = setup.rooms.reconnect(
+    {
+      roomCode: "TEST24",
+      playerId: hakoId,
+      reconnectToken: players.third.session.reconnectToken,
+    },
+    "socket-3-power-resume",
+  );
+  assert.equal(resumed.snapshot.hakoOnnaState?.power.setPowers.left?.id, "P01");
+  assert.equal(resumed.snapshot.powerTable?.filledSetPowerSlots, 1);
+});
+
+test("Scream publicly identifies the room but not Shadow, drawn card, or hand", () => {
+  const setup = createManagerWithPowers([], (_board, story) => {
+    story.diaryTiles.push("ST-DIARY-01");
+  });
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  enterHakoTurn(setup.rooms, players.host, players.second);
+  const hakoId = players.third.session.playerId;
+  const screamed = setup.rooms.performAction("TEST24", hakoId, {
+    type: "hako.scream",
+    actionId: "hako-scream-once",
+  });
+  assert.equal(screamed.snapshot.lastScream?.roomId, "red-bedroom");
+  assert.equal(
+    screamed.snapshot.hakoOnnaState?.power.currentSubPhase,
+    "POWER_SET",
+  );
+  assert.deepEqual(
+    screamed.snapshot.hakoOnnaState?.power.hand.map((card) => card.id),
+    ["P01"],
+  );
+  assert.equal(
+    screamed.snapshot.hakoOnnaState?.power.lastScream?.drawnCard?.id,
+    "P01",
+  );
+  const visitor = setup.rooms.getSnapshot(
+    "TEST24",
+    players.host.session.playerId,
+  );
+  assert.equal(visitor.lastScream?.roomId, "red-bedroom");
+  assert.equal(JSON.stringify(visitor).includes("ST-DIARY-01"), false);
+  assert.equal(JSON.stringify(visitor).includes("Close to You"), false);
+  assert.equal(visitor.hakoOnnaState, null);
+});
+
+test("P04-P10 activation returns PENDING_POWER_EFFECT and preserves the set card", () => {
+  const setup = createManagerWithPowers(["P04"]);
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  enterHakoTurn(setup.rooms, players.host, players.second);
+  const hakoId = players.third.session.playerId;
+  setup.rooms.performAction("TEST24", hakoId, {
+    type: "hako.advanceSubPhase",
+    actionId: "pending-power-set-step",
+  });
+  setup.rooms.performAction("TEST24", hakoId, {
+    type: "power.set",
+    cardId: "P04",
+    slot: "left",
+    actionId: "pending-power-set",
+  });
+  const before = setup.rooms.getSnapshot("TEST24", hakoId).revision;
+  assert.throws(
+    () =>
+      setup.rooms.performAction("TEST24", hakoId, {
+        type: "power.activate",
+        cardId: "P04",
+        actionId: "pending-power-activate",
+      }),
+    (error: unknown) =>
+      error instanceof RuleError && error.code === "PENDING_POWER_EFFECT",
+  );
+  const after = setup.rooms.getSnapshot("TEST24", hakoId);
+  assert.equal(after.revision, before);
+  assert.equal(after.hakoOnnaState?.power.setPowers.left?.id, "P04");
+  assert.equal(after.hakoOnnaState?.power.currentSubPhase, "POWER_ACTIVATE");
+});
+
+test("P01 allows any room on the same floor but never another floor", () => {
+  const setup = createManagerWithPowers(["P01"]);
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  enterHakoTurn(setup.rooms, players.host, players.second);
+  const hakoId = players.third.session.playerId;
+  setup.rooms.performAction("TEST24", hakoId, {
+    type: "hako.advanceSubPhase",
+    actionId: "p01-set-step",
+  });
+  setup.rooms.performAction("TEST24", hakoId, {
+    type: "power.set",
+    cardId: "P01",
+    slot: "left",
+    actionId: "p01-set",
+  });
+  setup.rooms.performAction("TEST24", hakoId, {
+    type: "power.activate",
+    cardId: "P01",
+    actionId: "p01-activate",
+  });
+  setup.rooms.performAction("TEST24", hakoId, {
+    type: "hako.advanceSubPhase",
+    actionId: "p01-move-step",
+  });
+
+  const currentRoomId = setup.getBoard().hakoRoomId;
+  const connected = new Set(
+    connectedRoomIds(setup.getBoard(), currentRoomId),
+  );
+  const targetRoomId = roomIdsForFloor(
+    setup.getBoard(),
+    currentRoomId,
+  ).find((roomId) => !connected.has(roomId));
+  assert.ok(targetRoomId);
+  const preview = setup.rooms.previewHakoMove(
+    "TEST24",
+    hakoId,
+    targetRoomId,
+  );
+  assert.ok(preview.legalRoomIds.includes(targetRoomId));
+  assert.throws(
+    () => setup.rooms.previewHakoMove("TEST24", hakoId, "basement"),
+    (error: unknown) =>
+      error instanceof RuleError && error.code === "ENEMY_ROOM_NOT_CONNECTED",
+  );
+  const targetShadow = preview.shadows[0];
+  assert.ok(targetShadow);
+  setup.rooms.performAction("TEST24", hakoId, {
+    type: "hako.move",
+    roomId: targetRoomId,
+    shadowId: targetShadow.shadowId,
+    flipFaceDown: [],
+    actionId: "p01-move",
+  });
+  assert.equal(setup.getBoard().hakoRoomId, targetRoomId);
+});
+
+test("P02 performs two complete moves, keeps state consistent, and forbids a third", () => {
+  const setup = createManagerWithPowers(["P02"], (_board, story) => {
+    story.diaryTiles.push(
+      "ST-DIARY-01",
+      "ST-DIARY-02",
+      "ST-DIARY-03",
+    );
+  });
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  enterHakoTurn(setup.rooms, players.host, players.second);
+  const hakoId = players.third.session.playerId;
+  const story = setup.getStory();
+  const hallTarget = setup
+    .getBoard()
+    .shadowSlots.find((slot) => slot.roomId === "1f-hall");
+  const secondTarget = setup
+    .getBoard()
+    .shadowSlots.find((slot) => slot.roomId === "2f-hall");
+  assert.ok(hallTarget);
+  assert.ok(secondTarget);
+  story.slots[hallTarget.shadowId] = ["ST-DIARY-07"];
+  if (story.safeShadowId && story.safeShadowId !== secondTarget.shadowId) {
+    story.slots[story.safeShadowId] = [];
+  }
+  story.slots[secondTarget.shadowId] = ["ST-ITEM-03"];
+  story.safeShadowId = secondTarget.shadowId;
+
+  setup.rooms.performAction("TEST24", hakoId, {
+    type: "hako.advanceSubPhase",
+    actionId: "p02-set-step",
+  });
+  setup.rooms.performAction("TEST24", hakoId, {
+    type: "power.set",
+    cardId: "P02",
+    slot: "right",
+    actionId: "p02-set",
+  });
+  setup.rooms.performAction("TEST24", hakoId, {
+    type: "power.activate",
+    cardId: "P02",
+    actionId: "p02-activate",
+  });
+  setup.rooms.performAction("TEST24", hakoId, {
+    type: "hako.advanceSubPhase",
+    actionId: "p02-move-step",
+  });
+
+  setup.rooms.previewHakoMove("TEST24", hakoId, "1f-hall");
+  setup.rooms.performAction("TEST24", hakoId, {
+    type: "hako.move",
+    roomId: "1f-hall",
+    shadowId: hallTarget.shadowId,
+    flipFaceDown: [],
+    actionId: "p02-first-move",
+  });
+  let hakoView = setup.rooms.getSnapshot("TEST24", hakoId).hakoOnnaState;
+  assert.equal(hakoView?.movesUsed, 1);
+  assert.equal(hakoView?.canMove, true);
+  assert.equal(hakoView?.currentRoomId, "1f-hall");
+  assert.equal(hakoView?.currentShadowId, hallTarget.shadowId);
+
+  setup.rooms.previewHakoMove("TEST24", hakoId, "2f-hall");
+  setup.rooms.performAction("TEST24", hakoId, {
+    type: "hako.move",
+    roomId: "2f-hall",
+    shadowId: secondTarget.shadowId,
+    flipFaceDown: [],
+    actionId: "p02-second-move",
+  });
+  hakoView = setup.rooms.getSnapshot("TEST24", hakoId).hakoOnnaState;
+  assert.equal(hakoView?.movesUsed, 2);
+  assert.equal(hakoView?.canMove, false);
+  assert.equal(hakoView?.currentRoomId, "2f-hall");
+  assert.equal(hakoView?.currentShadowId, secondTarget.shadowId);
+  assert.equal(story.safeShadowId, null);
+  assert.deepEqual(story.slots[hallTarget.shadowId], ["ST-DIARY-07"]);
+  assert.equal(story.slots[secondTarget.shadowId]?.includes("ST-HAKO-01"), true);
+  assert.deepEqual(
+    story.locationTiles.map((tile) => tile.tileId),
+    ["ST-ITEM-03"],
+  );
+  assert.throws(
+    () => setup.rooms.previewHakoMove("TEST24", hakoId, "2f-hall"),
+    (error: unknown) =>
+      error instanceof RuleError && error.code === "HAKO_MOVE_ALREADY_USED",
+  );
+});
+
+test("P03 Door Barrier is public, blocks Visitors, and does not block Hako Onna", () => {
+  const setup = createManagerWithPowers(["P03"]);
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  enterHakoTurn(setup.rooms, players.host, players.second);
+  const hakoId = players.third.session.playerId;
+  setup.rooms.performAction("TEST24", hakoId, {
+    type: "hako.advanceSubPhase",
+    actionId: "p03-set-step",
+  });
+  setup.rooms.performAction("TEST24", hakoId, {
+    type: "power.set",
+    cardId: "P03",
+    slot: "left",
+    actionId: "p03-set",
+  });
+  const options = setup.rooms.getSnapshot("TEST24", hakoId)
+    .hakoOnnaState?.power.doorBarrierOptions;
+  assert.ok(options);
+  const barrierOption = options.find(
+    (option) =>
+      (option.fromRoomId === "red-bedroom" &&
+        option.toRoomId === "study") ||
+      (option.fromRoomId === "study" &&
+        option.toRoomId === "red-bedroom"),
+  );
+  assert.ok(barrierOption);
+  setup.rooms.performAction("TEST24", hakoId, {
+    type: "power.activate",
+    cardId: "P03",
+    doorLinkId: barrierOption.linkId,
+    actionId: "p03-activate",
+  });
+  const visitorView = setup.rooms.getSnapshot(
+    "TEST24",
+    players.host.session.playerId,
+  );
+  assert.equal(visitorView.powerTable?.doorBarrier?.linkId, barrierOption.linkId);
+  assert.equal(visitorView.hakoOnnaState, null);
+  const resumedHako = setup.rooms.reconnect(
+    {
+      roomCode: "TEST24",
+      playerId: hakoId,
+      reconnectToken: players.third.session.reconnectToken,
+    },
+    "socket-3-barrier-resume",
+  );
+  assert.equal(
+    resumedHako.snapshot.hakoOnnaState?.power.doorBarrier?.linkId,
+    barrierOption.linkId,
+  );
+  assert.deepEqual(
+    resumedHako.snapshot.hakoOnnaState?.power.hand.map((card) => card.id),
+    ["P03"],
+  );
+
+  setup.rooms.performAction("TEST24", hakoId, {
+    type: "hako.advanceSubPhase",
+    actionId: "p03-move-step",
+  });
+  setup.rooms.previewHakoMove("TEST24", hakoId, "study");
+  const studyShadow = setup
+    .getBoard()
+    .shadowSlots.find((slot) => slot.roomId === "study");
+  assert.ok(studyShadow);
+  setup.rooms.performAction("TEST24", hakoId, {
+    type: "hako.move",
+    roomId: "study",
+    shadowId: studyShadow.shadowId,
+    flipFaceDown: [],
+    actionId: "p03-hako-crosses-barrier",
+  });
+  assert.equal(setup.getBoard().hakoRoomId, "study");
+
+  endHakoTurnAfterMove(setup.rooms, hakoId, "p03-end");
+  const internalLink = setup
+    .getBoard()
+    .links.find((link) => link.kind === "internal");
+  assert.equal(internalLink?.linkId, barrierOption.linkId);
+  assert.equal(
+    setup.rooms.getSnapshot("TEST24", players.host.session.playerId)
+      .powerTable?.doorBarrier?.linkId,
+    barrierOption.linkId,
+  );
+  setup.getBoard().positions[players.host.session.playerId] = "red-bedroom";
+  setup.rooms.performAction("TEST24", players.host.session.playerId, {
+    type: "noise.flip",
+    cardPosition: 0,
+    actionId: "p03-visitor-noise",
+  });
+  const blockedVisitor = setup.rooms.getSnapshot(
+    "TEST24",
+    players.host.session.playerId,
+  );
+  assert.equal(blockedVisitor.board?.availableMoves.includes("study"), false);
+});
+
+test("P03 Door Barrier does not block a Hakobito's move", () => {
+  const setup = createManagerWithPowers(["P03"]);
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  const story = setup.getStory();
+  const hallShadow = setup
+    .getBoard()
+    .shadowSlots.find((slot) => slot.roomId === "1f-hall");
+  assert.ok(hallShadow);
+  const originalHakoShadow = setup
+    .getBoard()
+    .shadowSlots.find((slot) =>
+      story.slots[slot.shadowId]?.includes("ST-HAKO-01"),
+    );
+  assert.ok(originalHakoShadow);
+  story.slots[originalHakoShadow.shadowId] =
+    story.slots[originalHakoShadow.shadowId]?.filter(
+      (tileId) => tileId !== "ST-HAKO-01",
+    ) ?? [];
+  story.slots[hallShadow.shadowId] = ["ST-HAKO-01"];
+  story.hakoShadowId = hallShadow.shadowId;
+  setup.getBoard().hakoRoomId = hallShadow.roomId;
+
+  setup.rooms.performAction("TEST24", players.host.session.playerId, {
+    type: "noise.flip",
+    cardPosition: 0,
+    actionId: "p03-hakobito-death-noise",
+  });
+  setup.rooms.performAction("TEST24", players.host.session.playerId, {
+    type: "shadow.peek",
+    shadowId: hallShadow.shadowId,
+    actionId: "p03-hakobito-death-peek",
+  });
+  triggerHakoTurnForVisitor(
+    setup.rooms,
+    players.second.session.playerId,
+  );
+  const hakoId = players.third.session.playerId;
+  setup.rooms.performAction("TEST24", hakoId, {
+    type: "hako.advanceSubPhase",
+    actionId: "p03-hakobito-set-step",
+  });
+  setup.rooms.performAction("TEST24", hakoId, {
+    type: "power.set",
+    cardId: "P03",
+    slot: "left",
+    actionId: "p03-hakobito-set",
+  });
+  const barrier = setup.rooms
+    .getSnapshot("TEST24", hakoId)
+    .hakoOnnaState?.power.doorBarrierOptions.find(
+      (option) =>
+        (option.fromRoomId === "1f-hall" &&
+          option.toRoomId === "red-bedroom") ||
+        (option.fromRoomId === "red-bedroom" &&
+          option.toRoomId === "1f-hall"),
+    );
+  assert.ok(barrier);
+  setup.rooms.performAction("TEST24", hakoId, {
+    type: "power.activate",
+    cardId: "P03",
+    doorLinkId: barrier.linkId,
+    actionId: "p03-hakobito-activate",
+  });
+  setup.rooms.performAction("TEST24", hakoId, {
+    type: "hako.advanceSubPhase",
+    actionId: "p03-hakobito-move-step",
+  });
+  const redShadow = setup
+    .getBoard()
+    .shadowSlots.find((slot) => slot.roomId === "red-bedroom");
+  assert.ok(redShadow);
+  setup.rooms.previewHakobitoMove(
+    "TEST24",
+    players.host.session.playerId,
+    "red-bedroom",
+  );
+  setup.rooms.performAction("TEST24", players.host.session.playerId, {
+    type: "hakobito.move",
+    roomId: "red-bedroom",
+    shadowId: redShadow.shadowId,
+    flipFaceDown: [],
+    actionId: "p03-hakobito-crosses-barrier",
+  });
+  assert.equal(
+    setup.getStory().hakobitoByPlayer[players.host.session.playerId]?.roomId,
+    "red-bedroom",
+  );
+});
+
+test("only the Hako player can operate Scream and Power actions", () => {
+  const setup = createManagerWithPowers(["P01"]);
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  enterHakoTurn(setup.rooms, players.host, players.second);
+  for (const [actionId, action] of [
+    ["visitor-scream", { type: "hako.scream" as const }],
+    [
+      "visitor-set",
+      {
+        type: "power.set" as const,
+        cardId: "P01",
+        slot: "left" as const,
+      },
+    ],
+    [
+      "visitor-take-back",
+      { type: "power.takeBack" as const, cardId: "P01" },
+    ],
+    [
+      "visitor-activate",
+      { type: "power.activate" as const, cardId: "P01" },
+    ],
+    ["visitor-advance", { type: "hako.advanceSubPhase" as const }],
+  ] as const) {
+    assert.throws(
+      () =>
+        setup.rooms.performAction("TEST24", players.host.session.playerId, {
+          ...action,
+          actionId,
+        }),
+      (error: unknown) =>
+        error instanceof RuleError && error.code === "NOT_HAKO_ONNA",
+    );
+  }
+});
+
+test("Power activation is idempotent and cannot be replaced by an early Move or End", () => {
+  const setup = createManagerWithPowers(["P01"]);
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  enterHakoTurn(setup.rooms, players.host, players.second);
+  const hakoId = players.third.session.playerId;
+  setup.rooms.performAction("TEST24", hakoId, {
+    type: "hako.advanceSubPhase",
+    actionId: "activation-order-set",
+  });
+  setup.rooms.performAction("TEST24", hakoId, {
+    type: "power.set",
+    cardId: "P01",
+    slot: "left",
+    actionId: "activation-order-set-card",
+  });
+  assert.throws(
+    () =>
+      setup.rooms.performAction("TEST24", hakoId, {
+        type: "hako.move",
+        roomId: setup.getBoard().hakoRoomId,
+        shadowId: setup.getStory().hakoShadowId,
+        flipFaceDown: [],
+        actionId: "activation-order-early-move",
+      }),
+    (error: unknown) =>
+      error instanceof RuleError && error.code === "INVALID_HAKO_SUB_PHASE",
+  );
+  assert.throws(
+    () =>
+      setup.rooms.performAction("TEST24", hakoId, {
+        type: "turn.endHakoOnna",
+        actionId: "activation-order-early-end",
+      }),
+    (error: unknown) =>
+      error instanceof RuleError && error.code === "INVALID_HAKO_SUB_PHASE",
+  );
+
+  const activateAction: GameActionPayload = {
+    type: "power.activate",
+    cardId: "P01",
+    actionId: "activation-order-activate",
+  };
+  const activated = setup.rooms.performAction(
+    "TEST24",
+    hakoId,
+    activateAction,
+  );
+  const duplicate = setup.rooms.performAction(
+    "TEST24",
+    hakoId,
+    activateAction,
+  );
+  assert.equal(activated.duplicate, false);
+  assert.equal(duplicate.duplicate, true);
+  assert.equal(activated.snapshot.revision, duplicate.snapshot.revision);
+  assert.deepEqual(
+    duplicate.snapshot.hakoOnnaState?.power.activatedPowerIds,
+    ["P01"],
+  );
+});
+
+test("Power actions are rejected outside the Hako turn", () => {
+  const setup = createManagerWithPowers(["P01"]);
+  const { rooms, host } = createThreePlayerRoom(setup.rooms);
+  rooms.startGame("TEST24", host.session.playerId);
+  assert.throws(
+    () =>
+      rooms.performAction("TEST24", host.session.playerId, {
+        type: "power.set",
+        cardId: "P01",
+        slot: "left",
+        actionId: "power-outside-hako-turn",
+      }),
+    (error: unknown) =>
+      error instanceof RuleError && error.code === "INVALID_PHASE",
+  );
 });
 
 test("reconnect restores the same seat and replaces the old socket", () => {

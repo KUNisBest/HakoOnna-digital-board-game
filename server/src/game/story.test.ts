@@ -299,6 +299,8 @@ test("moving Safe to LOCATION clears safeShadowId and returning it restores it",
   assert.deepEqual(story.carried.v1, ["ST-ITEM-04"]);
 
   story.hakoMoveUsed = false;
+  story.hakoMovesUsed = 0;
+  story.hakoMoveFinished = false;
   const nextTarget = board.shadowSlots.find(
     (slot) =>
       slot.roomId === hakoSlot.roomId && slot.shadowId !== hakoSlot.shadowId,

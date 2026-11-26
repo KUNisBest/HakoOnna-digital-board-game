@@ -29,14 +29,35 @@ import type {
 import {
   availableMoves,
   boardLinks,
+  connectedRoomIds,
   createBoard,
   moveVisitor,
   placeVisitors,
   publicBoardRooms,
   publicBoardTiles,
   roomName,
+  roomIdsForFloor,
   type BoardState,
 } from "../game/board.ts";
+import {
+  activatePowerCard,
+  advancePowerSubPhase,
+  beginHakoPowerTurn,
+  blockedVisitorLinkIds,
+  createPowerState,
+  finishPowerTurn,
+  hakoMoveRules,
+  hakoPowerTurnView,
+  powerCardSnapshot,
+  publicPowerTableView,
+  publicScreamView,
+  screamPower,
+  setPowerCard,
+  syncHakoMoveCompletion,
+  takeBackPowerCard,
+  unlockedPowerIdsFromDiary,
+  type PowerState,
+} from "../game/powers.ts";
 import {
   applyDangerousItemUse,
   attemptSafe,
@@ -114,6 +135,7 @@ interface RoomRecord {
   game: NoiseGameState | null;
   board: BoardState | null;
   story: StoryState | null;
+  powers: PowerState | null;
   processedActions: Record<string, string>;
   eventLog: string[];
   createdAt: number;
@@ -136,8 +158,11 @@ export interface RoomManagerOptions {
   shuffleRooms?: (tileIds: string[]) => string[];
   selectHakoStart?: (roomIds: string[]) => string;
   shuffleStoryTiles?: <T>(values: T[]) => T[];
+  shufflePowers?: <T>(values: T[]) => T[];
   /** 测试可注入确定性的故事状态；生产环境始终使用 createStoryState。 */
   storyStateFactory?: (board: BoardState) => StoryState;
+  /** 测试可注入确定性的 Power 手牌与牌堆。 */
+  powerStateFactory?: () => PowerState;
   now?: () => number;
 }
 
@@ -160,6 +185,8 @@ export class RoomManager {
   readonly #selectHakoStart: ((roomIds: string[]) => string) | undefined;
   readonly #shuffleStoryTiles: (<T>(values: T[]) => T[]) | undefined;
   readonly #storyStateFactory: ((board: BoardState) => StoryState) | undefined;
+  readonly #shufflePowers: (<T>(values: T[]) => T[]) | undefined;
+  readonly #powerStateFactory: (() => PowerState) | undefined;
   readonly #now: () => number;
 
   constructor(options: RoomManagerOptions = {}) {
@@ -171,6 +198,8 @@ export class RoomManager {
     this.#selectHakoStart = options.selectHakoStart;
     this.#shuffleStoryTiles = options.shuffleStoryTiles;
     this.#storyStateFactory = options.storyStateFactory;
+    this.#shufflePowers = options.shufflePowers;
+    this.#powerStateFactory = options.powerStateFactory;
     this.#now = options.now ?? Date.now;
   }
 
@@ -301,6 +330,13 @@ export class RoomManager {
             ? { shuffle: this.#shuffleStoryTiles }
             : {},
         );
+    room.powers = this.#powerStateFactory
+      ? this.#powerStateFactory()
+      : createPowerState(
+          this.#shufflePowers
+            ? { shuffle: this.#shufflePowers }
+            : {},
+        );
     room.revision = 0;
     room.processedActions = {};
     room.status = "playing";
@@ -320,7 +356,8 @@ export class RoomManager {
       room.status !== "playing" ||
       !room.game ||
       !room.board ||
-      !room.story
+      !room.story ||
+      !room.powers
     ) {
       throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
     }
@@ -505,7 +542,7 @@ export class RoomManager {
           room.game = enterHakoTurnAfterFireExtinguisher(room.game);
           room.board.mainActionUsed = false;
           resetPeekState(room.story);
-          resetHakoMoveState(room.story);
+          this.#beginHakoTurn(room);
           this.#appendLog(
             room,
             "声音响应已放弃，箱女开始正常回合。",
@@ -540,13 +577,129 @@ export class RoomManager {
         );
       }
       // 移动只改变地图位置，不复制或改写杂音状态机。
-      moveVisitor(room.board, playerId, action.roomId);
+      moveVisitor(
+        room.board,
+        playerId,
+        action.roomId,
+        blockedVisitorLinkIds(room.powers),
+      );
       room.revision += 1;
       room.processedActions[action.actionId] = signature;
       this.#appendLog(
         room,
         `${this.#requirePlayer(room, playerId).displayName} 移动到了 ${roomName(action.roomId)}。`,
       );
+      this.#touch(room);
+      return {
+        snapshot: this.#snapshotFor(room, playerId),
+        duplicate: false,
+      };
+    }
+
+    if (action.type === "hako.scream") {
+      const { game, board, story, powers } = this.#requireStoryGame(room);
+      this.#requireHakoPowerActor(game, playerId);
+      const resolved = screamPower(
+        powers,
+        board.hakoRoomId,
+        story.diaryTiles,
+      );
+      room.powers = resolved.state;
+      room.revision += 1;
+      room.processedActions[action.actionId] = signature;
+      this.#appendLog(
+        room,
+        `箱女发出了 Scream，并公开指出自己在 ${resolved.result.roomName}。`,
+      );
+      this.#touch(room);
+      return {
+        snapshot: this.#snapshotFor(room, playerId),
+        duplicate: false,
+      };
+    }
+
+    if (action.type === "power.set") {
+      const { game, powers } = this.#requireStoryGame(room);
+      this.#requireHakoPowerActor(game, playerId);
+      room.powers = setPowerCard(powers, action.cardId, action.slot);
+      room.revision += 1;
+      room.processedActions[action.actionId] = signature;
+      this.#appendLog(room, "箱女设置了一张 Power。");
+      this.#touch(room);
+      return {
+        snapshot: this.#snapshotFor(room, playerId),
+        duplicate: false,
+      };
+    }
+
+    if (action.type === "power.takeBack") {
+      const { game, powers } = this.#requireStoryGame(room);
+      this.#requireHakoPowerActor(game, playerId);
+      room.powers = takeBackPowerCard(powers, action.cardId);
+      room.revision += 1;
+      room.processedActions[action.actionId] = signature;
+      this.#appendLog(room, "箱女收回了一张已设置的 Power。");
+      this.#touch(room);
+      return {
+        snapshot: this.#snapshotFor(room, playerId),
+        duplicate: false,
+      };
+    }
+
+    if (action.type === "power.activate") {
+      const { game, board, story, powers } = this.#requireStoryGame(room);
+      this.#requireHakoPowerActor(game, playerId);
+      const unlockedCount = unlockedPowerIdsFromDiary(
+        story.diaryTiles,
+      ).length;
+      const resolved = activatePowerCard(
+        powers,
+        board,
+        action.cardId,
+        action.doorLinkId,
+        unlockedCount,
+      );
+      room.powers = resolved.state;
+      room.revision += 1;
+      room.processedActions[action.actionId] = signature;
+      if (action.cardId === "P03") {
+        const barrier = resolved.state.doorBarrier;
+        if (barrier) {
+          this.#appendLog(
+            room,
+            `Locked Door：Door Barrier 已放置在 ${roomName(barrier.fromRoomId)} ↔ ${roomName(barrier.toRoomId)}。`,
+          );
+        }
+      } else {
+        this.#appendLog(room, "箱女激活了一张已设置的 Power。");
+      }
+      this.#touch(room);
+      return {
+        snapshot: this.#snapshotFor(room, playerId),
+        duplicate: false,
+      };
+    }
+
+    if (action.type === "hako.advanceSubPhase") {
+      const { game, story, powers } = this.#requireStoryGame(room);
+      this.#requireHakoPowerActor(game, playerId);
+      const turn = powers.currentTurn;
+      if (!turn) {
+        throw new RuleError(
+          "POWER_TURN_NOT_ACTIVE",
+          "当前没有箱女 Power 回合。",
+        );
+      }
+      if (turn.currentSubPhase === "MOVE") {
+        story.hakoMoveFinished = true;
+      }
+      room.powers = advancePowerSubPhase(
+        powers,
+        isAllHakobitoReady(story),
+      );
+      room.revision += 1;
+      room.processedActions[action.actionId] = signature;
+      this.#appendLog(room, "箱女推进了回合子阶段。");
       this.#touch(room);
       return {
         snapshot: this.#snapshotFor(room, playerId),
@@ -567,10 +720,27 @@ export class RoomManager {
           "只有箱女本人可以执行秘密移动。",
         );
       }
+      if (
+        !room.powers?.currentTurn ||
+        room.powers.currentTurn.currentSubPhase !== "MOVE"
+      ) {
+        throw new RuleError(
+          "INVALID_HAKO_SUB_PHASE",
+          "只有 MOVE 子阶段可以执行秘密移动。",
+        );
+      }
+      const rules = hakoMoveRules(room.powers);
+      const legalRoomIds = this.#hakoLegalRoomIds(
+        room.board,
+        room.powers,
+      );
       moveHakoOnna(room.board, room.story, {
         roomId: action.roomId,
         shadowId: action.shadowId,
         flipFaceDown: action.flipFaceDown,
+      }, {
+        legalRoomIds,
+        moveLimit: rules.moveLimit,
       });
       room.revision += 1;
       room.processedActions[action.actionId] = signature;
@@ -595,11 +765,24 @@ export class RoomManager {
           "只有对应死亡玩家本人可以移动该 Hakobito。",
         );
       }
+      if (
+        !room.powers?.currentTurn ||
+        room.powers.currentTurn.currentSubPhase !== "MOVE"
+      ) {
+        throw new RuleError(
+          "INVALID_HAKO_SUB_PHASE",
+          "Hakobito 只能在 MOVE 子阶段行动。",
+        );
+      }
       moveHakobito(room.board, room.story, playerId, {
         roomId: action.roomId,
         shadowId: action.shadowId,
         flipFaceDown: action.flipFaceDown,
       });
+      room.powers = syncHakoMoveCompletion(
+        room.powers,
+        isAllHakobitoReady(room.story),
+      );
       room.revision += 1;
       room.processedActions[action.actionId] = signature;
       this.#appendLog(room, "一名 Hakobito 完成了秘密移动。");
@@ -623,7 +806,20 @@ export class RoomManager {
           "只有对应死亡玩家本人可以结束 Hakobito 行动。",
         );
       }
+      if (
+        !room.powers?.currentTurn ||
+        room.powers.currentTurn.currentSubPhase !== "MOVE"
+      ) {
+        throw new RuleError(
+          "INVALID_HAKO_SUB_PHASE",
+          "Hakobito 只能在 MOVE 子阶段完成行动。",
+        );
+      }
       finishHakobitoTurn(room.story, playerId);
+      room.powers = syncHakoMoveCompletion(
+        room.powers,
+        isAllHakobitoReady(room.story),
+      );
       room.revision += 1;
       room.processedActions[action.actionId] = signature;
       this.#appendLog(room, "一名 Hakobito 本轮不移动。");
@@ -799,6 +995,16 @@ export class RoomManager {
       );
     }
 
+    if (
+      action.type === "turn.endHakoOnna" &&
+      room.powers?.currentTurn?.currentSubPhase !== "HAKO_TURN_END"
+    ) {
+      throw new RuleError(
+        "INVALID_HAKO_SUB_PHASE",
+        "必须依次完成 Scream、Set Power、Activate Power 和 Move 后才能结束箱女回合。",
+      );
+    }
+
     let result;
     switch (action.type) {
       case "noise.flip": {
@@ -853,8 +1059,14 @@ export class RoomManager {
         room.game.phase === "HAKO_TURN" &&
         previousPhase !== "HAKO_TURN"
       ) {
-        resetHakoMoveState(room.story);
+        this.#beginHakoTurn(room);
       } else if (room.game.phase !== "HAKO_TURN") {
+        if (
+          previousPhase === "HAKO_TURN" &&
+          room.powers?.currentTurn
+        ) {
+          room.powers = finishPowerTurn(room.powers);
+        }
         resetHakoMoveState(room.story);
       }
       if (result.state.phase !== "VISITOR_MAIN_ACTION") {
@@ -882,7 +1094,7 @@ export class RoomManager {
   ): HakoMovePreview {
     const room = this.#requireRoom(roomCode);
     this.#requirePlayer(room, playerId);
-    const { game, board, story } = this.#requireStoryGame(room);
+    const { game, board, story, powers } = this.#requireStoryGame(room);
     if (game.phase !== "HAKO_TURN") {
       throw new RuleError(
         "INVALID_PHASE",
@@ -895,13 +1107,31 @@ export class RoomManager {
         "只有箱女本人可以查看目标房间的 Shadow。",
       );
     }
-    if (story.hakoMoveUsed) {
+    if (
+      !powers.currentTurn ||
+      powers.currentTurn.currentSubPhase !== "MOVE"
+    ) {
       throw new RuleError(
-        "HAKO_MOVE_ALREADY_USED",
-        "本次箱女回合已经执行过移动。",
+        "INVALID_HAKO_SUB_PHASE",
+        "只有 MOVE 子阶段可以预览移动目标。",
       );
     }
-    const preview = createHakoMovePreview(board, story, roomId);
+    const rules = hakoMoveRules(powers);
+    if (
+      story.hakoMoveFinished ||
+      story.hakoMovesUsed >= rules.moveLimit
+    ) {
+      throw new RuleError(
+        "HAKO_MOVE_ALREADY_USED",
+        "本次箱女回合的移动次数已经用完。",
+      );
+    }
+    const preview = createHakoMovePreview(
+      board,
+      story,
+      roomId,
+      this.#hakoLegalRoomIds(board, powers),
+    );
     setHakoPreviewRoom(story, roomId);
     this.#touch(room);
     return preview;
@@ -910,11 +1140,20 @@ export class RoomManager {
   cancelHakoMovePreview(roomCode: string, playerId: string): null {
     const room = this.#requireRoom(roomCode);
     this.#requirePlayer(room, playerId);
-    const { game, story } = this.#requireStoryGame(room);
+    const { game, story, powers } = this.#requireStoryGame(room);
     if (game.phase !== "HAKO_TURN" || game.hakoOnnaId !== playerId) {
       throw new RuleError(
         "NOT_HAKO_ONNA",
         "只有箱女本人可以在箱女回合取消移动预览。",
+      );
+    }
+    if (
+      !powers.currentTurn ||
+      powers.currentTurn.currentSubPhase !== "MOVE"
+    ) {
+      throw new RuleError(
+        "INVALID_HAKO_SUB_PHASE",
+        "只有 MOVE 子阶段可以取消移动预览。",
       );
     }
     clearHakoPreview(story);
@@ -929,7 +1168,7 @@ export class RoomManager {
   ): HakobitoMovePreview {
     const room = this.#requireRoom(roomCode);
     this.#requirePlayer(room, playerId);
-    const { game, board, story } = this.#requireStoryGame(room);
+    const { game, board, story, powers } = this.#requireStoryGame(room);
     if (game.phase !== "HAKO_TURN") {
       throw new RuleError(
         "INVALID_PHASE",
@@ -940,6 +1179,15 @@ export class RoomManager {
       throw new RuleError(
         "NOT_HAKOBITO",
         "只有对应死亡玩家本人可以查看 Hakobito 的预览。",
+      );
+    }
+    if (
+      !powers.currentTurn ||
+      powers.currentTurn.currentSubPhase !== "MOVE"
+    ) {
+      throw new RuleError(
+        "INVALID_HAKO_SUB_PHASE",
+        "Hakobito 只能在 MOVE 子阶段预览移动目标。",
       );
     }
     const record = story.hakobitoByPlayer[playerId];
@@ -969,7 +1217,7 @@ export class RoomManager {
   cancelHakobitoMovePreview(roomCode: string, playerId: string): null {
     const room = this.#requireRoom(roomCode);
     this.#requirePlayer(room, playerId);
-    const { game, story } = this.#requireStoryGame(room);
+    const { game, story, powers } = this.#requireStoryGame(room);
     if (
       game.phase !== "HAKO_TURN" ||
       this.#requirePlayer(room, playerId).role !== "hakobito"
@@ -977,6 +1225,15 @@ export class RoomManager {
       throw new RuleError(
         "NOT_HAKOBITO",
         "只有对应死亡玩家本人可以取消 Hakobito 预览。",
+      );
+    }
+    if (
+      !powers.currentTurn ||
+      powers.currentTurn.currentSubPhase !== "MOVE"
+    ) {
+      throw new RuleError(
+        "INVALID_HAKO_SUB_PHASE",
+        "Hakobito 只能在 MOVE 子阶段取消预览。",
       );
     }
     clearHakobitoPreview(story, playerId);
@@ -1061,11 +1318,58 @@ export class RoomManager {
     }
 
     room.game = enterHakoTurnAfterFireExtinguisher(room.game);
-    resetHakoMoveState(room.story);
+    this.#beginHakoTurn(room);
     this.#appendLog(
       room,
       "没有可用的 Fire Extinguisher，箱女开始正常回合。",
     );
+  }
+
+  #beginHakoTurn(room: RoomRecord): void {
+    if (!room.story || !room.powers || !room.board) {
+      throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
+    }
+    if (room.powers.currentTurn) {
+      return;
+    }
+    const begun = beginHakoPowerTurn(room.powers);
+    room.powers = begun.state;
+    resetHakoMoveState(room.story);
+    room.board.mainActionUsed = false;
+    if (begun.removedBarrier) {
+      this.#appendLog(
+        room,
+        `下一次箱女回合开始，${roomName(begun.removedBarrier.fromRoomId)} ↔ ${roomName(begun.removedBarrier.toRoomId)} 的 Door Barrier 已移除。`,
+      );
+    }
+  }
+
+  #requireHakoPowerActor(
+    game: NoiseGameState,
+    playerId: string,
+  ): void {
+    if (game.phase !== "HAKO_TURN") {
+      throw new RuleError(
+        "INVALID_PHASE",
+        "只有箱女回合可以操作 Power。",
+      );
+    }
+    if (game.hakoOnnaId !== playerId) {
+      throw new RuleError(
+        "NOT_HAKO_ONNA",
+        "只有箱女本人可以操作 Scream 和 Power。",
+      );
+    }
+  }
+
+  #hakoLegalRoomIds(
+    board: BoardState,
+    powers: PowerState,
+  ): string[] {
+    const rules = hakoMoveRules(powers);
+    return rules.canMoveToAnyRoomOnFloor
+      ? roomIdsForFloor(board, board.hakoRoomId)
+      : connectedRoomIds(board, board.hakoRoomId);
   }
 
   #turnVisitorIntoHakobito(
@@ -1151,6 +1455,7 @@ export class RoomManager {
           game: null,
           board: null,
           story: null,
+          powers: null,
           processedActions: {},
           eventLog: [],
           createdAt: timestamp,
@@ -1196,12 +1501,14 @@ export class RoomManager {
     game: NoiseGameState;
     board: BoardState;
     story: StoryState;
+    powers: PowerState;
   } {
     if (
       room.status !== "playing" ||
       !room.game ||
       !room.board ||
-      !room.story
+      !room.story ||
+      !room.powers
     ) {
       throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
     }
@@ -1209,6 +1516,7 @@ export class RoomManager {
       game: room.game,
       board: room.board,
       story: room.story,
+      powers: room.powers,
     };
   }
 
@@ -1217,7 +1525,12 @@ export class RoomManager {
     const game = room.game ? publicNoiseView(room.game) : null;
     const viewerHakobitoState =
       room.board && room.story && room.game?.phase === "HAKO_TURN"
-        ? hakobitoTurnView(room.board, room.story, viewerId)
+        ? hakobitoTurnView(
+            room.board,
+            room.story,
+            viewerId,
+            room.powers?.currentTurn?.currentSubPhase === "MOVE",
+          )
         : null;
     const fireResponderId =
       room.story && room.game?.phase === "FIRE_EXTINGUISHER_RESPONSE"
@@ -1242,6 +1555,12 @@ export class RoomManager {
       room.story?.fireExtinguisherResult ?? null;
     let hakoState: HakoTurnView | null = null;
     let hakobitoState: HakobitoTurnView | null = null;
+    let powerTable = room.powers
+      ? publicPowerTableView(room.powers)
+      : null;
+    let lastScream = room.powers
+      ? publicScreamView(room.powers)
+      : null;
     // 同一份房间状态按查看者重新裁剪，隐藏内容和动作权限不共享。
     if (room.board && room.game && room.story) {
       const pending = room.story.pendingPeek !== null;
@@ -1252,7 +1571,11 @@ export class RoomManager {
         !pending &&
         !pendingSafe &&
         !room.board.mainActionUsed
-          ? availableMoves(room.board, viewerId)
+          ? availableMoves(
+              room.board,
+              viewerId,
+              room.powers ? blockedVisitorLinkIds(room.powers) : [],
+            )
           : [];
       const canPeek =
         canAct &&
@@ -1287,7 +1610,52 @@ export class RoomManager {
         room.game.phase === "HAKO_TURN" &&
         room.game.hakoOnnaId === viewerId
       ) {
-        hakoState = hakoTurnView(room.board, room.story);
+        const powers = room.powers!;
+        const rules = hakoMoveRules(powers);
+        const base = hakoTurnView(room.board, room.story, {
+          legalRoomIds: this.#hakoLegalRoomIds(room.board, powers),
+          moveLimit: rules.moveLimit,
+        });
+        const power = hakoPowerTurnView(
+          powers,
+          room.board,
+          room.story.diaryTiles,
+          base.allHakobitoReady,
+        );
+        const contextActions: string[] = [];
+        switch (power.currentSubPhase) {
+          case "SCREAM":
+            contextActions.push("hako.scream", "hako.advanceSubPhase");
+            break;
+          case "POWER_SET":
+            contextActions.push(
+              "power.set",
+              "power.takeBack",
+              "hako.advanceSubPhase",
+            );
+            break;
+          case "POWER_ACTIVATE":
+            contextActions.push("power.activate", "hako.advanceSubPhase");
+            break;
+          case "MOVE":
+            if (!base.hakoMoveFinished) {
+              if (base.canMove) {
+                contextActions.push("hako.move.preview", "hako.move");
+              }
+              contextActions.push("hako.advanceSubPhase");
+            }
+            break;
+          case "HAKO_TURN_END":
+            if (base.allHakobitoReady) {
+              contextActions.push("turn.endHakoOnna");
+            }
+            break;
+        }
+        hakoState = {
+          ...base,
+          power,
+          allowedActions: contextActions,
+        };
         game.allowedActions = [...hakoState.allowedActions];
       } else if (
         game &&
@@ -1408,6 +1776,8 @@ export class RoomManager {
       lastFireExtinguisherResult,
       hakoOnnaState: hakoState,
       hakobitoState,
+      powerTable,
+      lastScream,
       log: [...room.eventLog],
     };
   }
@@ -1514,6 +1884,15 @@ function actionSignature(
     case "fireExtinguisher.use":
     case "fireExtinguisher.decline":
       return `${action.type}:${playerId}`;
+    case "hako.scream":
+    case "hako.advanceSubPhase":
+      return `${action.type}:${playerId}`;
+    case "power.set":
+      return `${action.type}:${playerId}:${action.cardId}:${action.slot}`;
+    case "power.takeBack":
+      return `${action.type}:${playerId}:${action.cardId}`;
+    case "power.activate":
+      return `${action.type}:${playerId}:${action.cardId}:${action.doorLinkId ?? ""}`;
     case "hako.move":
       return `${action.type}:${playerId}:${action.roomId}:${action.shadowId}:${[...action.flipFaceDown].sort().join(",")}`;
     case "hakobito.move":
