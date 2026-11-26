@@ -3,6 +3,7 @@ import test from "node:test";
 
 import type { GameActionPayload } from "@hako/shared";
 
+import { createStoryState } from "../game/story.ts";
 import { RuleError } from "../rules/noise.ts";
 import { RoomError, RoomManager } from "./room-manager.ts";
 
@@ -18,8 +19,30 @@ function createManager() {
   });
 }
 
-function createThreePlayerRoom() {
-  const rooms = createManager();
+function createManagerWithHallTile(tileId: string) {
+  return new RoomManager({
+    roomCodeFactory: () => "TEST24",
+    shuffleCards: (values) => [...values],
+    shuffleRooms: (tileIds) => [...tileIds],
+    shuffleStoryTiles: <T>(values: T[]) => [...values],
+    selectHakoOnna: (playerIds) => playerIds[2] ?? playerIds[0] ?? "",
+    selectHakoStart: () => "red-bedroom",
+    storyStateFactory: (board) => {
+      const story = createStoryState(board, {
+        shuffle: (values) => [...values],
+      });
+      const hallShadow = board.shadowSlots.find(
+        (slot) => slot.roomId === "1f-hall",
+      );
+      assert.ok(hallShadow);
+      story.slots[hallShadow.shadowId] = [tileId];
+      return story;
+    },
+    now: () => 1_800_000_000_000,
+  });
+}
+
+function createThreePlayerRoom(rooms = createManager()) {
   const host = rooms.createRoom({ displayName: "房主" }, "socket-1");
   const second = rooms.joinRoom(
     { roomCode: "TEST24", displayName: "二号" },
@@ -203,7 +226,9 @@ test("a player cannot move before their successful noise step", () => {
 });
 
 test("Peek reveals a story tile only to the current visitor", () => {
-  const { rooms, host, second } = createThreePlayerRoom();
+  const { rooms, host, second } = createThreePlayerRoom(
+    createManagerWithHallTile("ST-DIARY-01"),
+  );
   rooms.startGame("TEST24", host.session.playerId);
   rooms.performAction("TEST24", host.session.playerId, {
     type: "noise.flip",
@@ -235,9 +260,28 @@ test("Peek reveals a story tile only to the current visitor", () => {
   const otherView = rooms.getSnapshot("TEST24", second.session.playerId);
   assert.equal(otherView.lastPeek, null);
   assert.equal(otherView.pendingPeek, null);
+  assert.deepEqual(otherView.yourTiles, []);
   assert.ok(
     otherView.board?.shadows.every((candidate) => !candidate.selectable),
   );
+  const serializedOtherView = JSON.stringify(otherView);
+  assert.equal(
+    serializedOtherView.includes(
+      peeked.snapshot.lastPeek?.tiles[0]?.id ?? "",
+    ),
+    false,
+  );
+  for (const shadow of otherView.board?.shadows ?? []) {
+    for (const key of [
+      "tileId",
+      "category",
+      "displayName",
+      "front",
+      "effectText",
+    ]) {
+      assert.equal(Object.hasOwn(shadow, key), false);
+    }
+  }
 
   const duplicate = rooms.performAction("TEST24", host.session.playerId, {
     type: "shadow.peek",
@@ -246,6 +290,108 @@ test("Peek reveals a story tile only to the current visitor", () => {
   });
   assert.equal(duplicate.duplicate, true);
   assert.equal(duplicate.snapshot.revision, peeked.snapshot.revision);
+});
+
+test("taking a portable tile is private and survives reconnect", () => {
+  const { rooms, host, second } = createThreePlayerRoom(
+    createManagerWithHallTile("ST-ITEM-05"),
+  );
+  rooms.startGame("TEST24", host.session.playerId);
+  rooms.performAction("TEST24", host.session.playerId, {
+    type: "noise.flip",
+    cardPosition: 0,
+    actionId: "carry-noise-001",
+  });
+  const before = rooms.getSnapshot("TEST24", host.session.playerId);
+  const hallShadow = before.board?.shadows.find(
+    (shadow) => shadow.roomId === "1f-hall",
+  );
+  assert.ok(hallShadow);
+
+  const peeked = rooms.performAction("TEST24", host.session.playerId, {
+    type: "shadow.peek",
+    shadowId: hallShadow.shadowId,
+    actionId: "carry-peek-001",
+  });
+  assert.equal(peeked.snapshot.pendingPeek?.tiles[0]?.id, "ST-ITEM-05");
+  const taken = rooms.performAction("TEST24", host.session.playerId, {
+    type: "shadow.take",
+    actionId: "carry-take-001",
+  });
+  assert.equal(taken.snapshot.pendingPeek, null);
+  assert.deepEqual(
+    taken.snapshot.yourTiles.map((tile) => tile.id),
+    ["ST-ITEM-05"],
+  );
+
+  const otherView = rooms.getSnapshot("TEST24", second.session.playerId);
+  assert.deepEqual(otherView.yourTiles, []);
+  assert.equal(JSON.stringify(otherView).includes("ST-ITEM-05"), false);
+  assert.equal(
+    otherView.board?.shadows.find(
+      (shadow) => shadow.shadowId === hallShadow.shadowId,
+    )?.occupied,
+    true,
+  );
+
+  const reconnected = rooms.reconnect(
+    {
+      roomCode: "TEST24",
+      playerId: host.session.playerId,
+      reconnectToken: host.session.reconnectToken,
+    },
+    "socket-1-reconnected",
+  );
+  assert.deepEqual(
+    reconnected.snapshot.yourTiles.map((tile) => tile.id),
+    ["ST-ITEM-05"],
+  );
+  assert.equal(reconnected.snapshot.lastPeek?.tiles[0]?.id, "ST-ITEM-05");
+  assert.deepEqual(
+    rooms.getSnapshot("TEST24", second.session.playerId).yourTiles,
+    [],
+  );
+});
+
+test("leaving a tile restores its face-down map state without losing the private preview", () => {
+  const { rooms, host, second } = createThreePlayerRoom(
+    createManagerWithHallTile("ST-COMBINATION-06"),
+  );
+  rooms.startGame("TEST24", host.session.playerId);
+  rooms.performAction("TEST24", host.session.playerId, {
+    type: "noise.flip",
+    cardPosition: 0,
+    actionId: "leave-noise-001",
+  });
+  const before = rooms.getSnapshot("TEST24", host.session.playerId);
+  const hallShadow = before.board?.shadows.find(
+    (shadow) => shadow.roomId === "1f-hall",
+  );
+  assert.ok(hallShadow);
+  rooms.performAction("TEST24", host.session.playerId, {
+    type: "shadow.peek",
+    shadowId: hallShadow.shadowId,
+    actionId: "leave-peek-001",
+  });
+  const left = rooms.performAction("TEST24", host.session.playerId, {
+    type: "shadow.leave",
+    actionId: "leave-tile-001",
+  });
+
+  assert.equal(left.snapshot.lastPeek?.tiles[0]?.id, "ST-COMBINATION-06");
+  assert.deepEqual(left.snapshot.yourTiles, []);
+  assert.equal(
+    left.snapshot.board?.shadows.find(
+      (shadow) => shadow.shadowId === hallShadow.shadowId,
+    )?.faceUp,
+    false,
+  );
+  assert.equal(
+    JSON.stringify(rooms.getSnapshot("TEST24", second.session.playerId)).includes(
+      "ST-COMBINATION-06",
+    ),
+    false,
+  );
 });
 
 test("reconnect restores the same seat and replaces the old socket", () => {

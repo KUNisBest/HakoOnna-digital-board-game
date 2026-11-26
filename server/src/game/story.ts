@@ -83,6 +83,17 @@ const WEAKNESS_TILES: StoryTileDefinition[] = [
   weakness("ST-WEAKNESS-03", "Gasoline"),
 ];
 
+const HAKOBITO_TILES: StoryTileDefinition[] = Array.from(
+  { length: 4 },
+  (_, index) => ({
+    id: `ST-HAKOBITO-${String(index + 1).padStart(2, "0")}`,
+    category: "hakobito",
+    displayName: `Hakobito Color Slot ${String(index + 1).padStart(2, "0")}`,
+    effectText: "查看者死亡，板块随后翻回面朝下。",
+    portable: false,
+  }),
+);
+
 const DISTRIBUTED_ITEMS: StoryTileDefinition[] = [
   item("ST-ITEM-02", "Secret Exit", false),
   item("ST-ITEM-05", "Doll Mary"),
@@ -123,11 +134,16 @@ const ALL_TILES = new Map(
     ...DIARY_TILES,
     ...COMBINATION_TILES,
     ...WEAKNESS_TILES,
+    ...HAKOBITO_TILES,
     ...DISTRIBUTED_ITEMS,
     ...Object.values(SPECIAL_TILES),
     ...EMPTY_TILES,
   ].map((tile) => [tile.id, tile]),
 );
+
+export const STORY_TILE_IDS: readonly string[] = Object.freeze([
+  ...ALL_TILES.keys(),
+]);
 
 export function createStoryState(
   board: BoardState,
@@ -249,7 +265,7 @@ export function publicShadows(
   return board.shadowSlots.map((slot) => ({
     shadowId: slot.shadowId,
     roomId: slot.roomId,
-    tileId: slot.tileId,
+    mapTileId: slot.tileId,
     x: slot.x,
     y: slot.y,
     occupied: (story.slots[slot.shadowId]?.length ?? 0) > 0,

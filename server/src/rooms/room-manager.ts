@@ -97,6 +97,8 @@ export interface RoomManagerOptions {
   shuffleRooms?: (tileIds: string[]) => string[];
   selectHakoStart?: (roomIds: string[]) => string;
   shuffleStoryTiles?: <T>(values: T[]) => T[];
+  /** 测试可注入确定性的故事状态；生产环境始终使用 createStoryState。 */
+  storyStateFactory?: (board: BoardState) => StoryState;
   now?: () => number;
 }
 
@@ -118,6 +120,7 @@ export class RoomManager {
   readonly #shuffleRooms: ((tileIds: string[]) => string[]) | undefined;
   readonly #selectHakoStart: ((roomIds: string[]) => string) | undefined;
   readonly #shuffleStoryTiles: (<T>(values: T[]) => T[]) | undefined;
+  readonly #storyStateFactory: ((board: BoardState) => StoryState) | undefined;
   readonly #now: () => number;
 
   constructor(options: RoomManagerOptions = {}) {
@@ -128,6 +131,7 @@ export class RoomManager {
     this.#shuffleRooms = options.shuffleRooms;
     this.#selectHakoStart = options.selectHakoStart;
     this.#shuffleStoryTiles = options.shuffleStoryTiles;
+    this.#storyStateFactory = options.storyStateFactory;
     this.#now = options.now ?? Date.now;
   }
 
@@ -250,12 +254,14 @@ export class RoomManager {
         : {}),
     });
     room.board = board;
-    room.story = createStoryState(
-      board,
-      this.#shuffleStoryTiles
-        ? { shuffle: this.#shuffleStoryTiles }
-        : {},
-    );
+    room.story = this.#storyStateFactory
+      ? this.#storyStateFactory(board)
+      : createStoryState(
+          board,
+          this.#shuffleStoryTiles
+            ? { shuffle: this.#shuffleStoryTiles }
+            : {},
+        );
     room.revision = 0;
     room.processedActions = {};
     room.status = "playing";

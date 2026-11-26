@@ -36,7 +36,8 @@ export interface MapOccupantSnapshot {
 export interface MapShadowSnapshot {
   shadowId: string;
   roomId: string;
-  tileId: string;
+  /** 所属地图板块；不是故事板块 ID。 */
+  mapTileId: string;
   x: number;
   y: number;
   occupied: boolean;

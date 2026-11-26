@@ -24,9 +24,14 @@ import type {
   PeekResultView,
   PublicBoardView,
   RoomSnapshot,
+  StoryTileSnapshot,
 } from "@hako/shared";
 
 import { mapTileAsset } from "./mapAssets.ts";
+import {
+  storyTileBackAsset,
+  storyTileFrontAsset,
+} from "./storyTileAssets.ts";
 
 const SESSION_KEY = "hako-onna-session-v1";
 
@@ -361,9 +366,7 @@ export function App() {
               <div className="carried-panel">
                 <p className="rail-title">你的板块</p>
                 {snapshot.yourTiles.map((tile) => (
-                  <span className="carried-tile" key={tile.id}>
-                    {tile.displayName}
-                  </span>
+                  <CarriedTile tile={tile} key={tile.id} />
                 ))}
               </div>
             ) : null}
@@ -766,7 +769,7 @@ function MapTileCard({
       </div>
       <div className="map-shadow-layer">
         {board.shadows
-          .filter((shadow) => shadow.tileId === tile.tileId)
+          .filter((shadow) => shadow.mapTileId === tile.tileId)
           .map((shadow) => {
             const room = rooms.find(
               (candidate) => candidate.roomId === shadow.roomId,
@@ -798,6 +801,9 @@ function MapShadowMarker({
   onPeek: (shadowId: string) => void;
 }) {
   const index = shadow.shadowId.split("-shadow-")[1] ?? "";
+  const faceDownLabel = shadow.occupied
+    ? `${roomName} ${index} 号暗格，面朝下有一张故事板块${shadow.selectable ? "，可以调查" : ""}`
+    : `${roomName} ${index} 号暗格，空`;
   // 空 Shadow 也显示，方便辨认槽位；规则禁止对空位执行 Peek。
   return (
     <button
@@ -819,9 +825,20 @@ function MapShadowMarker({
           onPeek(shadow.shadowId);
         }
       }}
-      aria-label={`${roomName} ${index} 号暗格${shadow.occupied ? "，有板块" : "，空"}`}
+      aria-label={faceDownLabel}
     >
-      <span aria-hidden="true">{shadow.occupied ? "◉" : "○"}</span>
+      {shadow.occupied ? (
+        <span className="map-shadow-back" aria-hidden="true">
+          <StoryTileArt
+            src={storyTileBackAsset()}
+            alt=""
+            missingAlt="故事板块背面图片加载失败"
+            className="map-shadow-back-image"
+          />
+        </span>
+      ) : (
+        <span aria-hidden="true">○</span>
+      )}
     </button>
   );
 }
@@ -893,6 +910,8 @@ function PeekResultPanel({
   onTake: () => void;
   onLeave: () => void;
 }) {
+  const [previewTile, setPreviewTile] =
+    useState<StoryTileSnapshot | null>(null);
   // 该面板只会收到当前查看者自己的 pendingPeek/lastPeek，不展示他人结果。
   return (
     <section
@@ -906,11 +925,25 @@ function PeekResultPanel({
         <strong>{result.message}</strong>
         <div className="peek-tiles">
           {result.tiles.map((tile) => (
-            <div className={`peek-tile category-${tile.category}`} key={tile.id}>
-              <span>{tileCategoryLabel(tile.category)}</span>
-              <strong>{tile.displayName}</strong>
-              {tile.effectText ? <p>{tile.effectText}</p> : null}
-            </div>
+            <button
+              className={`peek-tile category-${tile.category}`}
+              key={tile.id}
+              type="button"
+              onClick={() => setPreviewTile(tile)}
+              aria-label={`放大查看 ${tile.displayName} 正面`}
+            >
+              <StoryTileArt
+                src={storyTileFrontAsset(tile.id)}
+                alt={`${tile.displayName} 正面`}
+                missingAlt={`${tile.displayName} 正面图片缺失`}
+                className="peek-tile-art"
+              />
+              <span className="peek-tile-copy">
+                <span>{tileCategoryLabel(tile.category)}</span>
+                <strong>{tile.displayName}</strong>
+                {tile.effectText ? <p>{tile.effectText}</p> : null}
+              </span>
+            </button>
           ))}
         </div>
       </div>
@@ -934,7 +967,135 @@ function PeekResultPanel({
           </button>
         </div>
       ) : null}
+      {previewTile ? (
+        <TileLightbox
+          tile={previewTile}
+          onClose={() => setPreviewTile(null)}
+        />
+      ) : null}
     </section>
+  );
+}
+
+function CarriedTile({ tile }: { tile: StoryTileSnapshot }) {
+  return (
+    <article className="carried-tile">
+      <StoryTileArt
+        src={storyTileFrontAsset(tile.id)}
+        alt={`你携带的 ${tile.displayName} 正面`}
+        missingAlt={`${tile.displayName} 正面图片缺失`}
+        className="carried-tile-art"
+      />
+      <span>{tileCategoryLabel(tile.category)}</span>
+      <strong>{tile.displayName}</strong>
+    </article>
+  );
+}
+
+function StoryTileArt({
+  src,
+  alt,
+  missingAlt,
+  className,
+}: {
+  src: string | undefined;
+  alt: string;
+  missingAlt?: string;
+  className?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
+  if (!src || failed) {
+    const accessibleLabel = missingAlt ?? alt;
+    return (
+      <span
+        className={["story-tile-art", "missing", className]
+          .filter(Boolean)
+          .join(" ")}
+        {...(accessibleLabel
+          ? { role: "img", "aria-label": accessibleLabel }
+          : { "aria-hidden": true })}
+      >
+        <span aria-hidden="true">!</span>
+        <small aria-hidden="true">图片缺失</small>
+      </span>
+    );
+  }
+
+  return (
+    <img
+      className={["story-tile-art", className].filter(Boolean).join(" ")}
+      src={src}
+      alt={alt}
+      draggable={false}
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+function TileLightbox({
+  tile,
+  onClose,
+}: {
+  tile: StoryTileSnapshot;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [onClose]);
+
+  return (
+    <div
+      className="tile-lightbox"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <section
+        className="tile-lightbox-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tile-lightbox-title"
+      >
+        <button
+          className="tile-lightbox-close"
+          type="button"
+          onClick={onClose}
+          autoFocus
+        >
+          关闭预览
+        </button>
+        <div className="tile-lightbox-art">
+          <StoryTileArt
+            src={storyTileFrontAsset(tile.id)}
+            alt={`${tile.displayName} 正面放大预览`}
+            missingAlt={`${tile.displayName} 正面图片缺失`}
+          />
+        </div>
+        <div className="tile-lightbox-copy">
+          <span>{tileCategoryLabel(tile.category)}</span>
+          <h3 id="tile-lightbox-title">{tile.displayName}</h3>
+          {tile.effectText ? <p>{tile.effectText}</p> : null}
+        </div>
+      </section>
+    </div>
   );
 }
 
@@ -1068,6 +1229,8 @@ function phaseLabel(phase: string): string {
 
 function tileCategoryLabel(category: string): string {
   switch (category) {
+    case "empty":
+      return "EMPTY";
     case "diary":
       return "DIARY";
     case "combination":

@@ -5,9 +5,11 @@ import { createBoard } from "./board.ts";
 import {
   carriedTiles,
   createStoryState,
+  lastPeekView,
   peekShadow,
   publicShadows,
   resolvePendingPeek,
+  STORY_TILE_IDS,
 } from "./story.ts";
 
 function setup() {
@@ -42,6 +44,47 @@ test("story setup fills 24 of 25 shadows and keeps one empty", () => {
   );
 });
 
+test("runtime registry covers all 58 stable IDs without changing the initial deck", () => {
+  const numbered = (prefix: string, count: number) =>
+    Array.from(
+      { length: count },
+      (_, index) => `${prefix}-${String(index + 1).padStart(2, "0")}`,
+    );
+  const expectedIds = [
+    ...numbered("ST-EMPTY", 24),
+    ...numbered("ST-DIARY", 10),
+    ...numbered("ST-COMBINATION", 6),
+    ...numbered("ST-HAKOBITO", 4),
+    ...numbered("ST-ITEM", 10),
+    ...numbered("ST-WEAKNESS", 3),
+    "ST-HAKO-01",
+  ];
+
+  assert.equal(STORY_TILE_IDS.length, 58);
+  assert.equal(new Set(STORY_TILE_IDS).size, 58);
+  assert.deepEqual(new Set(STORY_TILE_IDS), new Set(expectedIds));
+
+  const { story } = setup();
+  const initialTileIds = Object.values(story.slots).flat();
+  assert.equal(initialTileIds.length, 24);
+  assert.equal(
+    initialTileIds.filter((tileId) => tileId === "ST-ITEM-03").length,
+    1,
+  );
+  assert.equal(
+    initialTileIds.filter((tileId) => tileId === "ST-ITEM-01").length,
+    1,
+  );
+  assert.equal(
+    initialTileIds.some((tileId) => tileId.startsWith("ST-HAKOBITO-")),
+    false,
+  );
+  assert.equal(
+    initialTileIds.some((tileId) => tileId.startsWith("ST-EMPTY-")),
+    false,
+  );
+});
+
 test("portable Peek requires a take-or-leave decision and replaces the slot", () => {
   const { story, hallShadow } = setup();
   story.slots[hallShadow.shadowId] = ["ST-ITEM-05"];
@@ -65,6 +108,28 @@ test("portable Peek requires a take-or-leave decision and replaces the slot", ()
     story.slots[hallShadow.shadowId]?.[0] ?? "",
     /^ST-EMPTY-/,
   );
+});
+
+test("leaving a portable tile keeps the private front result while the map slot is face down", () => {
+  const { board, story, hallShadow } = setup();
+  story.slots[hallShadow.shadowId] = ["ST-COMBINATION-04"];
+
+  peekShadow(story, hallShadow.shadowId, "v1");
+  assert.deepEqual(resolvePendingPeek(story, "v1", false), {
+    killedPlayerId: null,
+    outcome: "portable",
+  });
+
+  assert.equal(lastPeekView(story, "v1")?.tiles[0]?.id, "ST-COMBINATION-04");
+  assert.equal(story.pendingPeek, null);
+  assert.equal(story.faceUp[hallShadow.shadowId], false);
+  const publicForOther = publicShadows(board, story, "v2", true);
+  const hallView = publicForOther.find(
+    (shadow) => shadow.shadowId === hallShadow.shadowId,
+  );
+  assert.equal(hallView?.occupied, true);
+  assert.equal(hallView?.faceUp, false);
+  assert.equal(JSON.stringify(hallView).includes("ST-COMBINATION-04"), false);
 });
 
 test("Diary Peek is revealed to the viewer and replaced immediately", () => {
@@ -96,6 +161,50 @@ test("Hako Onna Peek is returned as a hazard without leaking globally", () => {
     publicForViewer.every((shadow) => !("tiles" in shadow)),
   );
   assert.ok(publicForOther.every((shadow) => !("tiles" in shadow)));
+});
+
+test("Hakobito runtime definitions are available for future placements", () => {
+  const { board, story, hallShadow } = setup();
+  story.slots[hallShadow.shadowId] = ["ST-HAKOBITO-03"];
+
+  const result = peekShadow(story, hallShadow.shadowId, "v1");
+  assert.equal(result.outcome, "hazard");
+  assert.equal(result.tiles[0]?.category, "hakobito");
+  assert.equal(result.tiles[0]?.displayName, "Hakobito Color Slot 03");
+  assert.match(result.tiles[0]?.effectText ?? "", /死亡/);
+  assert.equal(
+    story.faceUp[hallShadow.shadowId],
+    false,
+    "私有 Peek 不应把暗格内容改成公开朝上",
+  );
+
+  const publicForOther = publicShadows(board, story, "v2", true);
+  assert.equal(
+    JSON.stringify(publicForOther).includes("ST-HAKOBITO-03"),
+    false,
+  );
+});
+
+test("public Shadow snapshots expose geometry and occupancy only", () => {
+  const { board, story } = setup();
+  const shadows = publicShadows(board, story, "v1", true);
+  const forbidden = [
+    "tileId",
+    "category",
+    "displayName",
+    "front",
+    "effectText",
+  ];
+
+  for (const shadow of shadows) {
+    for (const key of forbidden) {
+      assert.equal(
+        Object.hasOwn(shadow, key),
+        false,
+        `${shadow.shadowId} 不应公开 ${key}`,
+      );
+    }
+  }
 });
 
 test("Safe remains face down without a combination attempt", () => {
