@@ -5,6 +5,8 @@ import type {
   ClientSession,
   CreateRoomPayload,
   GameActionPayload,
+  HakoMovePreview,
+  HakoTurnView,
   JoinRoomPayload,
   PeekResultView,
   PlayerRole,
@@ -34,15 +36,21 @@ import {
   attemptSafe,
   carriedItems,
   carriedTiles,
+  clearHakoPreview,
   createStoryState,
+  createHakoMovePreview,
   discardCarriedTiles,
+  hakoTurnView,
   lastPeekView,
+  moveHakoOnna,
   peekShadow,
   pendingPeekView,
   publicShadows,
   resetPeekState,
+  resetHakoMoveState,
   resolvePendingPeek,
   safeAttemptView,
+  setHakoPreviewRoom,
   shadowSlotsForRoom,
   type StoryState,
 } from "../game/story.ts";
@@ -362,6 +370,34 @@ export class RoomManager {
       };
     }
 
+    if (action.type === "hako.move") {
+      if (room.game.phase !== "HAKO_TURN") {
+        throw new RuleError(
+          "INVALID_PHASE",
+          "只有箱女回合可以执行秘密移动。",
+        );
+      }
+      if (room.game.hakoOnnaId !== playerId) {
+        throw new RuleError(
+          "NOT_HAKO_ONNA",
+          "只有箱女本人可以执行秘密移动。",
+        );
+      }
+      moveHakoOnna(room.board, room.story, {
+        roomId: action.roomId,
+        shadowId: action.shadowId,
+        flipFaceDown: action.flipFaceDown,
+      });
+      room.revision += 1;
+      room.processedActions[action.actionId] = signature;
+      this.#appendLog(room, "箱女完成了秘密移动。");
+      this.#touch(room);
+      return {
+        snapshot: this.#snapshotFor(room, playerId),
+        duplicate: false,
+      };
+    }
+
     if (action.type === "safe.attempt") {
       if (room.game.phase !== "VISITOR_MAIN_ACTION") {
         throw new RuleError(
@@ -560,6 +596,14 @@ export class RoomManager {
     const previousPhase = room.game.phase;
     room.game = result.state;
     if (!result.duplicate) {
+      if (
+        room.game.phase === "HAKO_TURN" &&
+        previousPhase !== "HAKO_TURN"
+      ) {
+        resetHakoMoveState(room.story);
+      } else if (room.game.phase !== "HAKO_TURN") {
+        resetHakoMoveState(room.story);
+      }
       if (result.state.phase !== "VISITOR_MAIN_ACTION") {
         room.board.mainActionUsed = false;
         resetPeekState(room.story);
@@ -576,6 +620,53 @@ export class RoomManager {
       snapshot: this.#snapshotFor(room, playerId),
       duplicate: result.duplicate,
     };
+  }
+
+  previewHakoMove(
+    roomCode: string,
+    playerId: string,
+    roomId: string,
+  ): HakoMovePreview {
+    const room = this.#requireRoom(roomCode);
+    this.#requirePlayer(room, playerId);
+    const { game, board, story } = this.#requireStoryGame(room);
+    if (game.phase !== "HAKO_TURN") {
+      throw new RuleError(
+        "INVALID_PHASE",
+        "只有箱女回合可以预览移动目标。",
+      );
+    }
+    if (game.hakoOnnaId !== playerId) {
+      throw new RuleError(
+        "NOT_HAKO_ONNA",
+        "只有箱女本人可以查看目标房间的 Shadow。",
+      );
+    }
+    if (story.hakoMoveUsed) {
+      throw new RuleError(
+        "HAKO_MOVE_ALREADY_USED",
+        "本次箱女回合已经执行过移动。",
+      );
+    }
+    const preview = createHakoMovePreview(board, story, roomId);
+    setHakoPreviewRoom(story, roomId);
+    this.#touch(room);
+    return preview;
+  }
+
+  cancelHakoMovePreview(roomCode: string, playerId: string): null {
+    const room = this.#requireRoom(roomCode);
+    this.#requirePlayer(room, playerId);
+    const { game, story } = this.#requireStoryGame(room);
+    if (game.phase !== "HAKO_TURN" || game.hakoOnnaId !== playerId) {
+      throw new RuleError(
+        "NOT_HAKO_ONNA",
+        "只有箱女本人可以在箱女回合取消移动预览。",
+      );
+    }
+    clearHakoPreview(story);
+    this.#touch(room);
+    return null;
   }
 
   getSnapshot(roomCode: string, playerId: string): RoomSnapshot {
@@ -709,6 +800,26 @@ export class RoomManager {
     return player;
   }
 
+  #requireStoryGame(room: RoomRecord): {
+    game: NoiseGameState;
+    board: BoardState;
+    story: StoryState;
+  } {
+    if (
+      room.status !== "playing" ||
+      !room.game ||
+      !room.board ||
+      !room.story
+    ) {
+      throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
+    }
+    return {
+      game: room.game,
+      board: room.board,
+      story: room.story,
+    };
+  }
+
   #snapshotFor(room: RoomRecord, viewerId: string): RoomSnapshot {
     const viewer = this.#requirePlayer(room, viewerId);
     const game = room.game ? publicNoiseView(room.game) : null;
@@ -720,6 +831,7 @@ export class RoomManager {
     let yourTiles: StoryTileSnapshot[] = [];
     let yourItems: StoryTileSnapshot[] = [];
     let safeAttempt: SafeAttemptView | null = null;
+    let hakoState: HakoTurnView | null = null;
     // 同一份房间状态按查看者重新裁剪，隐藏内容和动作权限不共享。
     if (room.board && room.game && room.story) {
       const pending = room.story.pendingPeek !== null;
@@ -759,6 +871,14 @@ export class RoomManager {
         } else {
           game.allowedActions = ["turn.endVisitor"];
         }
+      } else if (
+        game &&
+        canAct &&
+        room.game.phase === "HAKO_TURN" &&
+        room.game.hakoOnnaId === viewerId
+      ) {
+        hakoState = hakoTurnView(room.board, room.story);
+        game.allowedActions = [...hakoState.allowedActions];
       }
       board = {
         tiles: publicBoardTiles(room.board.tiles),
@@ -831,6 +951,7 @@ export class RoomManager {
       yourTiles,
       yourItems,
       safeAttempt,
+      hakoOnnaState: hakoState,
       log: [...room.eventLog],
     };
   }
@@ -930,6 +1051,8 @@ function actionSignature(
       return `${action.type}:${playerId}:${action.shadowId}`;
     case "safe.attempt":
       return `${action.type}:${playerId}:${action.shadowId}:${action.numbers.join(",")}`;
+    case "hako.move":
+      return `${action.type}:${playerId}:${action.roomId}:${action.shadowId}:${[...action.flipFaceDown].sort().join(",")}`;
     case "shadow.take":
     case "shadow.leave":
     case "turn.endVisitor":

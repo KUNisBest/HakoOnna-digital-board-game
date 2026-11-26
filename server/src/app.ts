@@ -9,6 +9,7 @@ import { ZodError } from "zod";
 import {
   createRoomPayloadSchema,
   gameActionPayloadSchema,
+  hakoMovePreviewPayloadSchema,
   joinRoomPayloadSchema,
   reconnectPayloadSchema,
   type ActionResult,
@@ -167,6 +168,32 @@ export function createGameServer(
           identity.roomCode,
           identity.playerId,
           action,
+        );
+        broadcast(io, rooms, identity.roomCode);
+        return result;
+      });
+    });
+
+    socket.on("hako.move.preview", (payload, respond) => {
+      reply(respond, () => {
+        const identity = requireSocketIdentity(socket);
+        const input = hakoMovePreviewPayloadSchema.parse(payload);
+        const preview = rooms.previewHakoMove(
+          identity.roomCode,
+          identity.playerId,
+          input.roomId,
+        );
+        broadcast(io, rooms, identity.roomCode);
+        return preview;
+      });
+    });
+
+    socket.on("hako.move.cancel", (_payload, respond) => {
+      reply(respond, () => {
+        const identity = requireSocketIdentity(socket);
+        const result = rooms.cancelHakoMovePreview(
+          identity.roomCode,
+          identity.playerId,
         );
         broadcast(io, rooms, identity.roomCode);
         return result;

@@ -5,6 +5,7 @@ import type {
   ClientSession,
   ClientToServerEvents,
   GameActionPayload,
+  HakoMovePreview,
   ReconnectResponse,
   RoomSnapshot,
   ServerToClientEvents,
@@ -104,5 +105,19 @@ export async function performAction(
 ): Promise<ActionResult> {
   return emitAck((respond) => {
     socket.emit("game.action", action, respond);
+  });
+}
+
+export async function previewHakoMove(
+  roomId: string,
+): Promise<HakoMovePreview> {
+  return emitAck((respond) => {
+    socket.emit("hako.move.preview", { roomId }, respond);
+  });
+}
+
+export async function cancelHakoMovePreview(): Promise<null> {
+  return emitAck((respond) => {
+    socket.emit("hako.move.cancel", {}, respond);
   });
 }

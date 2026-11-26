@@ -426,6 +426,16 @@ export function availableMoves(
   if (!currentRoomId) {
     return [];
   }
+  return connectedRoomIds(board, currentRoomId).filter(
+    (roomId) => roomId !== currentRoomId,
+  );
+}
+
+/** 包含当前房间本身，以及通过门、内部门或固定楼梯直接相连的房间。 */
+export function connectedRoomIds(
+  board: BoardState,
+  currentRoomId: string,
+): string[] {
   return board.links
     .flatMap((link) => {
       if (link.fromRoomId === currentRoomId) {
@@ -436,6 +446,8 @@ export function availableMoves(
       }
       return [];
     })
+    .filter((roomId, index, values) => values.indexOf(roomId) === index)
+    .concat(currentRoomId)
     .filter((roomId, index, values) => values.indexOf(roomId) === index)
     .sort();
 }

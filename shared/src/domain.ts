@@ -95,6 +95,32 @@ export interface SafeAttemptView {
   shadowId: string;
 }
 
+export interface HakoMovePreviewShadow {
+  shadowId: string;
+  roomId: string;
+  tiles: StoryTileSnapshot[];
+  faceUp: boolean;
+}
+
+/** 只发送给箱女本人的目标房间调查结果。 */
+export interface HakoMovePreview {
+  roomId: string;
+  currentRoomId: string;
+  currentShadowId: string;
+  legalRoomIds: string[];
+  shadows: HakoMovePreviewShadow[];
+}
+
+export interface HakoTurnView {
+  currentRoomId: string;
+  currentShadowId: string;
+  legalRoomIds: string[];
+  canMove: boolean;
+  moveUsed: boolean;
+  allowedActions: string[];
+  preview: HakoMovePreview | null;
+}
+
 export interface RoomSnapshot {
   roomCode: string;
   status: RoomStatus;
@@ -120,6 +146,8 @@ export interface RoomSnapshot {
   yourItems: StoryTileSnapshot[];
   /** 仅当前访客查看 Safe 后短暂出现；不含真实密码。 */
   safeAttempt: SafeAttemptView | null;
+  /** 仅在箱女本人的 HAKO_TURN 中带有秘密位置和预览。 */
+  hakoOnnaState: HakoTurnView | null;
   log: string[];
 }
 

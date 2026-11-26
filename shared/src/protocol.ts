@@ -47,6 +47,18 @@ const shadowIdSchema = z
   .min(1)
   .max(100)
   .regex(/^[a-z0-9-]+$/, "目标暗格无效。");
+const storyTileIdSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .regex(/^ST-[A-Z0-9-]+$/, "目标故事板块无效。");
+
+export const hakoMovePreviewPayloadSchema = z
+  .object({
+    roomId: roomIdSchema,
+  })
+  .strict();
 
 export const gameActionPayloadSchema = z.discriminatedUnion("type", [
   // 杂音阶段动作。
@@ -99,11 +111,29 @@ export const gameActionPayloadSchema = z.discriminatedUnion("type", [
       actionId: actionIdSchema,
     })
     .strict(),
+  z
+    .object({
+      type: z.literal("hako.move"),
+      roomId: roomIdSchema,
+      shadowId: shadowIdSchema,
+      flipFaceDown: z
+        .array(storyTileIdSchema)
+        .max(25)
+        .refine(
+          (tileIds) => new Set(tileIds).size === tileIds.length,
+          "翻回背面的板块不能重复。",
+        ),
+      actionId: actionIdSchema,
+    })
+    .strict(),
 ]);
 
 export type CreateRoomPayload = z.infer<typeof createRoomPayloadSchema>;
 export type JoinRoomPayload = z.infer<typeof joinRoomPayloadSchema>;
 export type ReconnectPayload = z.infer<typeof reconnectPayloadSchema>;
+export type HakoMovePreviewPayload = z.infer<
+  typeof hakoMovePreviewPayloadSchema
+>;
 export type GameActionPayload = z.infer<typeof gameActionPayloadSchema>;
 
 export interface SocketError {

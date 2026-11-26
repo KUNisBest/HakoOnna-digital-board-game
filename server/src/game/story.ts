@@ -1,4 +1,6 @@
 import type {
+  HakoMovePreview,
+  HakoTurnView,
   MapShadowSnapshot,
   PeekResultView,
   SafeAttemptView,
@@ -9,6 +11,7 @@ import type {
 import {
   type BoardState,
   type ShadowSlot,
+  connectedRoomIds,
 } from "./board.ts";
 import { RuleError } from "../rules/noise.ts";
 
@@ -35,6 +38,11 @@ interface PendingSafe {
   shadowId: string;
 }
 
+export interface LocationTileEntry {
+  tileId: string;
+  faceUp: boolean;
+}
+
 export interface StoryState {
   slots: Record<string, string[]>;
   /** 这里只记录服务端真实朝向；对外结果通过个人 Peek 视图下发。 */
@@ -45,13 +53,16 @@ export interface StoryState {
   pendingSafe: PendingSafe | null;
   lastPeek: Record<string, PeekResultView>;
   emptyTileIds: string[];
-  safeShadowId: string;
+  safeShadowId: string | null;
   safeCombination: number[];
   safeOpened: boolean;
   weaknessTileId: string;
   bonesShadowId: string;
   hakoShadowId: string;
-  locationTileId: string | null;
+  /** Hako Onna board LOCATION 槽的私有内容；栈结构为未来切分扩展预留。 */
+  locationTiles: LocationTileEntry[];
+  hakoMoveUsed: boolean;
+  hakoPreviewRoomId: string | null;
 }
 
 export interface StorySetupOptions {
@@ -67,6 +78,12 @@ export interface SafeResolution {
   correct: boolean;
   keyRingGranted: boolean;
   message: string;
+}
+
+export interface HakoMoveSelection {
+  roomId: string;
+  shadowId: string;
+  flipFaceDown: string[];
 }
 
 const SAFE_TILE_ID = "ST-ITEM-03";
@@ -254,9 +271,13 @@ export function createStoryState(
   );
   const hakoSlot = randomItem(hakoStartSlots);
   const hakoOccupants = slots[hakoSlot.shadowId] ?? [];
-  const locationTileId = hakoOccupants.pop() ?? null;
-  hakoOccupants.push("ST-HAKO-01");
+  const hakoFaceUp = faceUp[hakoSlot.shadowId] ?? false;
+  const locationTiles = hakoOccupants
+    .filter((tileId) => tileId !== "ST-HAKO-01")
+    .map((tileId) => ({ tileId, faceUp: hakoFaceUp }));
+  hakoOccupants.splice(0, hakoOccupants.length, "ST-HAKO-01");
   slots[hakoSlot.shadowId] = hakoOccupants;
+  faceUp[hakoSlot.shadowId] = false;
 
   return {
     slots,
@@ -273,7 +294,9 @@ export function createStoryState(
     weaknessTileId: weakness.id,
     bonesShadowId: bonesSlot.shadowId,
     hakoShadowId: hakoSlot.shadowId,
-    locationTileId,
+    locationTiles,
+    hakoMoveUsed: false,
+    hakoPreviewRoomId: null,
   };
 }
 
@@ -305,6 +328,213 @@ export function publicShadows(
         tileIds.length > 0,
     };
   });
+}
+
+export function createHakoMovePreview(
+  board: BoardState,
+  story: StoryState,
+  roomId: string,
+): HakoMovePreview {
+  const legalRoomIds = connectedRoomIds(board, board.hakoRoomId);
+  if (!legalRoomIds.includes(roomId)) {
+    throw new RuleError(
+      "HAKO_ROOM_NOT_CONNECTED",
+      "箱女只能查看同房间或通过门、内部门、楼梯直接相连的房间。",
+    );
+  }
+  const currentShadow = story.hakoShadowId;
+  if (!(story.slots[currentShadow] ?? []).includes("ST-HAKO-01")) {
+    throw new RuleError(
+      "HAKO_TILE_MISSING",
+      "箱女权威 Shadow 中没有 Hako Onna 板块。",
+    );
+  }
+  const shadows = board.shadowSlots
+    .filter((slot) => slot.roomId === roomId)
+    .map((slot) => {
+      const tileIds = story.slots[slot.shadowId] ?? [];
+      return {
+        shadowId: slot.shadowId,
+        roomId: slot.roomId,
+        tiles: tileIds.map((tileId) => publicTile(requireTile(tileId))),
+        faceUp: story.faceUp[slot.shadowId] ?? false,
+      };
+    });
+  return {
+    roomId,
+    currentRoomId: board.hakoRoomId,
+    currentShadowId: currentShadow,
+    legalRoomIds,
+    shadows,
+  };
+}
+
+export function hakoTurnView(
+  board: BoardState,
+  story: StoryState,
+): HakoTurnView {
+  const legalRoomIds = connectedRoomIds(board, board.hakoRoomId);
+  const canMove = !story.hakoMoveUsed;
+  const preview = story.hakoPreviewRoomId
+    ? createHakoMovePreview(board, story, story.hakoPreviewRoomId)
+    : null;
+  return {
+    currentRoomId: board.hakoRoomId,
+    currentShadowId: story.hakoShadowId,
+    legalRoomIds,
+    canMove,
+    moveUsed: story.hakoMoveUsed,
+    allowedActions: canMove
+      ? ["hako.move.preview", "hako.move", "turn.endHakoOnna"]
+      : ["turn.endHakoOnna"],
+    preview,
+  };
+}
+
+export function moveHakoOnna(
+  board: BoardState,
+  story: StoryState,
+  selection: HakoMoveSelection,
+): void {
+  if (story.hakoMoveUsed) {
+    throw new RuleError(
+      "HAKO_MOVE_ALREADY_USED",
+      "本次箱女回合已经执行过移动。",
+    );
+  }
+  const legalRoomIds = connectedRoomIds(board, board.hakoRoomId);
+  if (!legalRoomIds.includes(selection.roomId)) {
+    throw new RuleError(
+      "HAKO_ROOM_NOT_CONNECTED",
+      "箱女不能移动到未直接连接的房间。",
+    );
+  }
+  if (story.hakoPreviewRoomId !== selection.roomId) {
+    throw new RuleError(
+      "HAKO_PREVIEW_REQUIRED",
+      "箱女必须先查看目标房间的 Shadow，才能完成移动。",
+    );
+  }
+  const currentSlot = board.shadowSlots.find(
+    (slot) => slot.shadowId === story.hakoShadowId,
+  );
+  if (!currentSlot || currentSlot.roomId !== board.hakoRoomId) {
+    throw new RuleError(
+      "HAKO_POSITION_INCONSISTENT",
+      "箱女当前房间与 Shadow 权威状态不一致。",
+    );
+  }
+  const currentTiles = story.slots[currentSlot.shadowId] ?? [];
+  if (!currentTiles.includes("ST-HAKO-01")) {
+    throw new RuleError(
+      "HAKO_TILE_MISSING",
+      "当前 Shadow 中没有 Hako Onna 板块。",
+    );
+  }
+  const targetSlot = board.shadowSlots.find(
+    (slot) => slot.shadowId === selection.shadowId,
+  );
+  if (!targetSlot || targetSlot.roomId !== selection.roomId) {
+    throw new RuleError(
+      "HAKO_SHADOW_NOT_IN_ROOM",
+      "目标 Shadow 不属于所选房间。",
+    );
+  }
+
+  const flipSet = new Set(selection.flipFaceDown);
+  for (const tileId of flipSet) {
+    const tileSlot = board.shadowSlots.find(
+      (slot) =>
+        slot.roomId === selection.roomId &&
+        (story.slots[slot.shadowId] ?? []).includes(tileId),
+    );
+    if (!tileSlot || !story.faceUp[tileSlot.shadowId]) {
+      throw new RuleError(
+        "INVALID_HAKO_FLIP_TARGET",
+        "只能翻回目标房间中当前正面朝上的板块。",
+      );
+    }
+  }
+
+  // 所有校验完成后再复制状态并原子写入，失败时不会留下部分移动结果。
+  const nextSlots = Object.fromEntries(
+    Object.entries(story.slots).map(([shadowId, tileIds]) => [
+      shadowId,
+      [...tileIds],
+    ]),
+  );
+  const nextFaceUp = { ...story.faceUp };
+  for (const tileId of flipSet) {
+    const tileSlot = board.shadowSlots.find((slot) =>
+      nextSlots[slot.shadowId]?.includes(tileId),
+    );
+    if (tileSlot) {
+      nextFaceUp[tileSlot.shadowId] = false;
+    }
+  }
+
+  const currentRemaining = currentTiles.filter(
+    (tileId) => tileId !== "ST-HAKO-01",
+  );
+  const returnedLocationIds = story.locationTiles.map((tile) => tile.tileId);
+  const currentAfterLocationReturn =
+    currentSlot.shadowId === targetSlot.shadowId
+      ? [...currentRemaining, ...returnedLocationIds]
+      : currentRemaining;
+
+  if (currentSlot.shadowId !== targetSlot.shadowId) {
+    nextSlots[currentSlot.shadowId] = [
+      ...currentRemaining,
+      ...returnedLocationIds,
+    ];
+    nextFaceUp[currentSlot.shadowId] = story.locationTiles.some(
+      (tile) => tile.faceUp,
+    );
+  }
+
+  const targetSource =
+    currentSlot.shadowId === targetSlot.shadowId
+      ? currentAfterLocationReturn
+      : [...(nextSlots[targetSlot.shadowId] ?? [])];
+  const targetFaceUp =
+    currentSlot.shadowId === targetSlot.shadowId
+      ? story.locationTiles.some((tile) => tile.faceUp)
+      : (nextFaceUp[targetSlot.shadowId] ?? false);
+  const targetGhosts = targetSource.filter(
+    (tileId) => requireTile(tileId).category === "hakobito",
+  );
+  const targetToLocation = targetSource.filter(
+    (tileId) => requireTile(tileId).category !== "hakobito",
+  );
+
+  nextSlots[targetSlot.shadowId] = [...targetGhosts, "ST-HAKO-01"];
+  nextFaceUp[targetSlot.shadowId] = false;
+  const nextLocationTiles = targetToLocation.map((tileId) => ({
+    tileId,
+    faceUp: targetFaceUp,
+  }));
+
+  story.slots = nextSlots;
+  story.faceUp = nextFaceUp;
+  story.locationTiles = nextLocationTiles;
+  story.hakoShadowId = targetSlot.shadowId;
+  board.hakoRoomId = targetSlot.roomId;
+  story.hakoMoveUsed = true;
+  story.hakoPreviewRoomId = null;
+  story.safeShadowId = findTileShadow(story, "ST-ITEM-03");
+}
+
+export function setHakoPreviewRoom(story: StoryState, roomId: string): void {
+  story.hakoPreviewRoomId = roomId;
+}
+
+export function clearHakoPreview(story: StoryState): void {
+  story.hakoPreviewRoomId = null;
+}
+
+export function resetHakoMoveState(story: StoryState): void {
+  story.hakoMoveUsed = false;
+  story.hakoPreviewRoomId = null;
 }
 
 export function peekShadow(
@@ -514,6 +744,12 @@ export function attemptSafe(
       "只有在查看 Safe 后才可以尝试组合。",
     );
   }
+  if (!story.safeShadowId || story.safeShadowId !== shadowId) {
+    throw new RuleError(
+      "SAFE_NOT_IN_SHADOW",
+      "Safe 当前不在该 Shadow，不能继续尝试组合。",
+    );
+  }
   if (pending.shadowId !== shadowId) {
     throw new RuleError(
       "SAFE_TARGET_MISMATCH",
@@ -652,6 +888,17 @@ function hasCarried(
 
 function normalizeCombination(numbers: number[]): number[] {
   return [...numbers].sort((left, right) => left - right);
+}
+
+function findTileShadow(
+  story: StoryState,
+  tileId: string,
+): string | null {
+  return (
+    Object.entries(story.slots).find(([, tileIds]) =>
+      tileIds.includes(tileId),
+    )?.[0] ?? null
+  );
 }
 
 function requireTile(tileId: string): StoryTileDefinition {

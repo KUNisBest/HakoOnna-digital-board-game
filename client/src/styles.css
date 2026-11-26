@@ -1210,6 +1210,211 @@ input:focus {
   min-width: 8.5rem;
 }
 
+.hako-console {
+  position: relative;
+  z-index: 5;
+  width: 100%;
+  max-width: 48rem;
+  border: 1px solid rgba(190, 74, 79, 0.52);
+  margin: 1.2rem auto 0;
+  padding: clamp(0.8rem, 2.5vw, 1.2rem);
+  background:
+    linear-gradient(150deg, rgba(48, 25, 24, 0.96), rgba(18, 15, 14, 0.98));
+  box-shadow:
+    0 0 0 1px rgba(165, 130, 77, 0.1),
+    0 1rem 2.4rem rgba(0, 0, 0, 0.38);
+}
+
+.hako-console-head,
+.hako-preview-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.hako-console-head h3,
+.hako-preview-head h3 {
+  margin: 0.15rem 0 0.35rem;
+  color: var(--paper);
+  font-family: Georgia, "Microsoft YaHei", serif;
+  font-weight: 500;
+}
+
+.hako-console-head strong {
+  color: var(--paper-deep);
+  font-size: 0.82rem;
+}
+
+.hako-console-head > span {
+  border: 1px solid rgba(165, 130, 77, 0.35);
+  padding: 0.35rem 0.5rem;
+  color: var(--brass);
+  font-size: 0.65rem;
+  white-space: nowrap;
+}
+
+.hako-console-head > span.hako-move-used {
+  border-color: rgba(135, 154, 113, 0.4);
+  color: #a9ba93;
+}
+
+.hako-target-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+
+.hako-target-list > p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.6;
+}
+
+.hako-target-list button {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  border: 1px solid rgba(216, 201, 174, 0.18);
+  padding: 0.65rem;
+  color: var(--paper);
+  background: rgba(14, 11, 10, 0.6);
+  text-align: left;
+}
+
+.hako-target-list button.current {
+  border-color: rgba(190, 74, 79, 0.58);
+}
+
+.hako-target-list button:hover:not(:disabled),
+.hako-shadow-option:hover:not(:disabled) {
+  border-color: var(--brass);
+  background: rgba(101, 70, 36, 0.24);
+}
+
+.hako-target-list button small {
+  color: var(--muted);
+  font-size: 0.58rem;
+}
+
+.hako-preview {
+  margin-top: 0.9rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.9rem;
+}
+
+.hako-shadow-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.55rem;
+  margin-top: 0.75rem;
+}
+
+.hako-shadow-option {
+  display: grid;
+  gap: 0.45rem;
+  min-width: 0;
+  border: 1px solid rgba(216, 201, 174, 0.17);
+  padding: 0.55rem;
+  color: var(--paper);
+  background: rgba(10, 9, 8, 0.58);
+  text-align: left;
+}
+
+.hako-shadow-option.selected {
+  border-color: #d6b575;
+  background: rgba(101, 70, 36, 0.32);
+  box-shadow: 0 0 0 2px rgba(214, 181, 117, 0.13);
+}
+
+.hako-shadow-label {
+  color: var(--brass);
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.hako-shadow-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
+  gap: 0.35rem;
+}
+
+.hako-shadow-tile {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.hako-shadow-tile .story-tile-art {
+  border-radius: 2px;
+  box-shadow: 0 0.25rem 0.65rem rgba(0, 0, 0, 0.38);
+}
+
+.hako-shadow-tile > strong {
+  overflow-wrap: anywhere;
+  color: var(--paper-deep);
+  font-family: Georgia, serif;
+  font-size: 0.62rem;
+  font-weight: 500;
+}
+
+.hako-shadow-empty {
+  display: grid;
+  min-height: 4.5rem;
+  place-items: center;
+  border: 1px dashed rgba(216, 201, 174, 0.23);
+  color: var(--muted);
+  font-size: 0.65rem;
+}
+
+.hako-flip-list {
+  display: grid;
+  gap: 0.35rem;
+  border: 1px solid rgba(216, 201, 174, 0.13);
+  margin: 0.8rem 0 0;
+  padding: 0.65rem;
+}
+
+.hako-flip-list legend {
+  padding: 0 0.35rem;
+  color: var(--brass);
+  font-size: 0.66rem;
+}
+
+.hako-flip-list label {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.5rem;
+  align-items: center;
+  color: var(--paper-deep);
+  font-size: 0.72rem;
+}
+
+.hako-flip-list input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--brass);
+}
+
+.hako-preview-actions {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  margin-top: 0.8rem;
+  padding-top: 0.8rem;
+}
+
+.hako-preview-actions > span {
+  color: var(--muted);
+  font-size: 0.66rem;
+}
+
 .tile-lightbox {
   position: fixed;
   z-index: 100;
@@ -1543,6 +1748,29 @@ input:focus {
   .safe-submit {
     width: 100%;
     min-height: 3rem;
+  }
+
+  .hako-console-head,
+  .hako-preview-head {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .hako-console-head > span {
+    align-self: flex-start;
+  }
+
+  .hako-shadow-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hako-preview-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .hako-preview-actions .compact {
+    width: 100%;
   }
 
   .tile-lightbox {

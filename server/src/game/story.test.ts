@@ -6,13 +6,16 @@ import {
   attemptSafe,
   carriedItems,
   carriedTiles,
+  createHakoMovePreview,
   createStoryState,
   discardCarriedTiles,
   lastPeekView,
+  moveHakoOnna,
   peekShadow,
   publicShadows,
   resolvePendingPeek,
   safeAttemptView,
+  setHakoPreviewRoom,
   STORY_TILE_IDS,
 } from "./story.ts";
 
@@ -40,6 +43,7 @@ test("story setup fills 24 of 25 shadows and keeps one empty", () => {
     Object.values(story.slots).filter((tiles) => tiles.length > 0).length,
     24,
   );
+  assert.ok(story.safeShadowId);
   assert.ok(story.safeShadowId.includes("study-shadow"));
   assert.ok(story.bonesShadowId !== story.safeShadowId);
   assert.ok(
@@ -87,6 +91,287 @@ test("runtime registry covers all 58 stable IDs without changing the initial dec
     initialTileIds.some((tileId) => tileId.startsWith("ST-EMPTY-")),
     false,
   );
+});
+
+test("Hako preview reveals target-room Shadows without changing board state", () => {
+  const { board, story } = setup();
+  const hakoSlot = board.shadowSlots.find((slot) =>
+    story.slots[slot.shadowId]?.includes("ST-HAKO-01"),
+  );
+  assert.ok(hakoSlot);
+  const before = JSON.stringify({ slots: story.slots, faceUp: story.faceUp });
+
+  const preview = createHakoMovePreview(board, story, hakoSlot.roomId);
+  assert.equal(preview.currentRoomId, board.hakoRoomId);
+  assert.equal(preview.currentShadowId, story.hakoShadowId);
+  assert.ok(preview.legalRoomIds.includes(hakoSlot.roomId));
+  assert.ok(
+    preview.shadows.some((shadow) =>
+      shadow.tiles.some((tile) => tile.id === "ST-HAKO-01"),
+    ),
+  );
+  assert.equal(
+    JSON.stringify({ slots: story.slots, faceUp: story.faceUp }),
+    before,
+  );
+  assert.equal(story.hakoPreviewRoomId, null);
+});
+
+test("Hako moves within the same room and moves replaced tiles to LOCATION", () => {
+  const { board, story } = setup();
+  const hakoSlot = board.shadowSlots.find((slot) =>
+    story.slots[slot.shadowId]?.includes("ST-HAKO-01"),
+  );
+  assert.ok(hakoSlot);
+  const targetSlot = board.shadowSlots.find(
+    (slot) =>
+      slot.roomId === hakoSlot.roomId && slot.shadowId !== hakoSlot.shadowId,
+  );
+  assert.ok(targetSlot);
+  story.slots[targetSlot.shadowId] = ["ST-DIARY-05"];
+  story.faceUp[targetSlot.shadowId] = true;
+  const oldLocation = story.locationTiles.map((tile) => tile.tileId);
+  const preview = createHakoMovePreview(board, story, hakoSlot.roomId);
+  setHakoPreviewRoom(story, preview.roomId);
+
+  moveHakoOnna(board, story, {
+    roomId: hakoSlot.roomId,
+    shadowId: targetSlot.shadowId,
+    flipFaceDown: ["ST-DIARY-05"],
+  });
+
+  assert.equal(story.hakoShadowId, targetSlot.shadowId);
+  assert.equal(board.hakoRoomId, targetSlot.roomId);
+  assert.deepEqual(story.slots[targetSlot.shadowId], ["ST-HAKO-01"]);
+  assert.deepEqual(
+    story.slots[hakoSlot.shadowId],
+    oldLocation,
+    "离开后的原 Shadow 应放回旧 LOCATION 板块",
+  );
+  assert.deepEqual(
+    story.locationTiles.map((tile) => tile.tileId),
+    ["ST-DIARY-05"],
+  );
+  assert.equal(story.locationTiles[0]?.faceUp, false);
+  assert.equal(story.hakoPreviewRoomId, null);
+  assert.equal(story.hakoMoveUsed, true);
+});
+
+test("invalid Hako flip target fails before any movement is written", () => {
+  const { board, story } = setup();
+  const hakoSlot = board.shadowSlots.find((slot) =>
+    story.slots[slot.shadowId]?.includes("ST-HAKO-01"),
+  );
+  assert.ok(hakoSlot);
+  const targetSlot = board.shadowSlots.find(
+    (slot) =>
+      slot.roomId === hakoSlot.roomId && slot.shadowId !== hakoSlot.shadowId,
+  );
+  assert.ok(targetSlot);
+  story.slots[targetSlot.shadowId] = ["ST-DIARY-05"];
+  story.faceUp[targetSlot.shadowId] = false;
+  setHakoPreviewRoom(story, hakoSlot.roomId);
+  const before = JSON.stringify({
+    slots: story.slots,
+    faceUp: story.faceUp,
+    locationTiles: story.locationTiles,
+    hakoShadowId: story.hakoShadowId,
+    hakoRoomId: board.hakoRoomId,
+  });
+
+  assert.throws(
+    () =>
+      moveHakoOnna(board, story, {
+        roomId: hakoSlot.roomId,
+        shadowId: targetSlot.shadowId,
+        flipFaceDown: ["ST-DIARY-05"],
+      }),
+    (error: unknown) =>
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "INVALID_HAKO_FLIP_TARGET",
+  );
+  assert.equal(
+    JSON.stringify({
+      slots: story.slots,
+      faceUp: story.faceUp,
+      locationTiles: story.locationTiles,
+      hakoShadowId: story.hakoShadowId,
+      hakoRoomId: board.hakoRoomId,
+    }),
+    before,
+  );
+});
+
+test("Hako movement into an empty Shadow does not fill LOCATION", () => {
+  const { board, story } = setup();
+  const hakoSlot = board.shadowSlots.find((slot) =>
+    story.slots[slot.shadowId]?.includes("ST-HAKO-01"),
+  );
+  assert.ok(hakoSlot);
+  const targetSlot = board.shadowSlots.find(
+    (slot) =>
+      slot.roomId === hakoSlot.roomId && slot.shadowId !== hakoSlot.shadowId,
+  );
+  assert.ok(targetSlot);
+  story.slots[targetSlot.shadowId] = [];
+  story.faceUp[targetSlot.shadowId] = false;
+  setHakoPreviewRoom(story, hakoSlot.roomId);
+
+  moveHakoOnna(board, story, {
+    roomId: hakoSlot.roomId,
+    shadowId: targetSlot.shadowId,
+    flipFaceDown: [],
+  });
+
+  assert.deepEqual(story.locationTiles, []);
+  assert.deepEqual(story.slots[targetSlot.shadowId], ["ST-HAKO-01"]);
+});
+
+test("Hako movement preserves ghost stacks while moving ordinary tiles to LOCATION", () => {
+  const { board, story } = setup();
+  const hakoSlot = board.shadowSlots.find((slot) =>
+    story.slots[slot.shadowId]?.includes("ST-HAKO-01"),
+  );
+  assert.ok(hakoSlot);
+  const targetSlot = board.shadowSlots.find(
+    (slot) =>
+      slot.roomId === hakoSlot.roomId && slot.shadowId !== hakoSlot.shadowId,
+  );
+  assert.ok(targetSlot);
+  story.slots[targetSlot.shadowId] = ["ST-HAKOBITO-02", "ST-DIARY-06"];
+  setHakoPreviewRoom(story, hakoSlot.roomId);
+
+  moveHakoOnna(board, story, {
+    roomId: hakoSlot.roomId,
+    shadowId: targetSlot.shadowId,
+    flipFaceDown: [],
+  });
+
+  assert.deepEqual(story.slots[targetSlot.shadowId], [
+    "ST-HAKOBITO-02",
+    "ST-HAKO-01",
+  ]);
+  assert.deepEqual(
+    story.locationTiles.map((tile) => tile.tileId),
+    ["ST-DIARY-06"],
+  );
+});
+
+test("moving Safe to LOCATION clears safeShadowId and returning it restores it", () => {
+  const { board, story } = setup();
+  const hakoSlot = board.shadowSlots.find((slot) =>
+    story.slots[slot.shadowId]?.includes("ST-HAKO-01"),
+  );
+  const safeSlot = board.shadowSlots.find(
+    (slot) => slot.shadowId === story.safeShadowId,
+  );
+  assert.ok(hakoSlot);
+  assert.ok(safeSlot);
+  story.safeOpened = true;
+  story.carried.v1 = ["ST-ITEM-04"];
+  setHakoPreviewRoom(story, "study");
+
+  moveHakoOnna(board, story, {
+    roomId: "study",
+    shadowId: safeSlot.shadowId,
+    flipFaceDown: [],
+  });
+  assert.equal(story.safeShadowId, null);
+  assert.equal(
+    story.locationTiles.some((tile) => tile.tileId === "ST-ITEM-03"),
+    true,
+  );
+  story.pendingSafe = { playerId: "v1", shadowId: safeSlot.shadowId };
+  assert.throws(
+    () => attemptSafe(story, "v1", safeSlot.shadowId, [1, 2, 3]),
+    (error: unknown) =>
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "SAFE_NOT_IN_SHADOW",
+  );
+  story.pendingSafe = null;
+  assert.equal(story.safeOpened, true);
+  assert.deepEqual(story.carried.v1, ["ST-ITEM-04"]);
+
+  story.hakoMoveUsed = false;
+  const nextTarget = board.shadowSlots.find(
+    (slot) =>
+      slot.roomId === hakoSlot.roomId && slot.shadowId !== hakoSlot.shadowId,
+  );
+  assert.ok(nextTarget);
+  setHakoPreviewRoom(story, hakoSlot.roomId);
+  moveHakoOnna(board, story, {
+    roomId: hakoSlot.roomId,
+    shadowId: nextTarget.shadowId,
+    flipFaceDown: [],
+  });
+  assert.equal(story.safeShadowId, safeSlot.shadowId);
+  assert.deepEqual(
+    story.slots[safeSlot.shadowId],
+    ["ST-ITEM-03"],
+  );
+});
+
+test("Hako can use the fixed 1F Hall to 2F Hall stairs", () => {
+  const { board, story } = setup();
+  const originalHakoSlot = board.shadowSlots.find((slot) =>
+    story.slots[slot.shadowId]?.includes("ST-HAKO-01"),
+  );
+  const hallSlot = board.shadowSlots.find((slot) => slot.roomId === "1f-hall");
+  const targetSlot = board.shadowSlots.find((slot) => slot.roomId === "2f-hall");
+  assert.ok(originalHakoSlot);
+  assert.ok(hallSlot);
+  assert.ok(targetSlot);
+  story.slots[originalHakoSlot.shadowId] = story.slots[
+    originalHakoSlot.shadowId
+  ]?.filter((tileId) => tileId !== "ST-HAKO-01") ?? [];
+  story.slots[hallSlot.shadowId] = ["ST-HAKO-01"];
+  story.hakoShadowId = hallSlot.shadowId;
+  board.hakoRoomId = "1f-hall";
+  setHakoPreviewRoom(story, "2f-hall");
+
+  moveHakoOnna(board, story, {
+    roomId: "2f-hall",
+    shadowId: targetSlot.shadowId,
+    flipFaceDown: [],
+  });
+  assert.equal(board.hakoRoomId, "2f-hall");
+  assert.equal(story.hakoShadowId, targetSlot.shadowId);
+});
+
+test("Hako can move through a door-connected target room", () => {
+  const { board, story } = setup();
+  const door = board.links.find((link) => link.kind === "door");
+  assert.ok(door);
+  const originalHakoSlot = board.shadowSlots.find((slot) =>
+    story.slots[slot.shadowId]?.includes("ST-HAKO-01"),
+  );
+  const currentSlot = board.shadowSlots.find(
+    (slot) => slot.roomId === door.fromRoomId,
+  );
+  const targetSlot = board.shadowSlots.find(
+    (slot) => slot.roomId === door.toRoomId,
+  );
+  assert.ok(originalHakoSlot);
+  assert.ok(currentSlot);
+  assert.ok(targetSlot);
+  story.slots[originalHakoSlot.shadowId] =
+    story.slots[originalHakoSlot.shadowId]?.filter(
+      (tileId) => tileId !== "ST-HAKO-01",
+    ) ?? [];
+  story.slots[currentSlot.shadowId] = ["ST-HAKO-01"];
+  story.hakoShadowId = currentSlot.shadowId;
+  board.hakoRoomId = door.fromRoomId;
+  setHakoPreviewRoom(story, door.toRoomId);
+
+  moveHakoOnna(board, story, {
+    roomId: door.toRoomId,
+    shadowId: targetSlot.shadowId,
+    flipFaceDown: [],
+  });
+  assert.equal(board.hakoRoomId, door.toRoomId);
+  assert.equal(story.hakoShadowId, targetSlot.shadowId);
 });
 
 test("portable Peek requires a take-or-leave decision and replaces the slot", () => {

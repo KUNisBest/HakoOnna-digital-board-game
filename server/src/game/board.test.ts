@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   availableMoves,
+  connectedRoomIds,
   createBoard,
   moveVisitor,
   placeVisitors,
@@ -64,6 +65,20 @@ test("visitors start in 1F Hall and can only move through connected rooms", () =
   assert.equal(board.positions.v1, "2f-hall");
   assert.equal(board.mainActionUsed, true);
   assert.throws(() => moveVisitor(board, "v1", "1f-hall"));
+});
+
+test("connected rooms include the current room and fixed stairs", () => {
+  const board = createTestBoard();
+
+  const hallLinks = connectedRoomIds(board, "1f-hall");
+  assert.ok(hallLinks.includes("1f-hall"));
+  assert.ok(hallLinks.includes("2f-hall"));
+  assert.ok(connectedRoomIds(board, "storage-room").includes("basement"));
+  assert.ok(connectedRoomIds(board, "red-bedroom").includes("study"));
+  assert.equal(
+    connectedRoomIds(board, "basement").includes("living-room"),
+    false,
+  );
 });
 
 test("public tile snapshots preserve floors and unique room ownership", () => {

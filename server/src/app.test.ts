@@ -5,6 +5,7 @@ import { io, type Socket } from "socket.io-client";
 
 import type {
   ActionResult,
+  HakoMovePreview,
   ReconnectResponse,
   RoomSnapshot,
   SessionResponse,
@@ -167,6 +168,13 @@ test("Socket.IO room flow assigns roles, hides values, and resumes a seat", asyn
     assert.ok(
       secondView.game.noise.cards.every((card) => card.value === null),
     );
+    const deniedPreview = await emitAck<HakoMovePreview>(
+      host,
+      "hako.move.preview",
+      { roomId: "1f-hall" },
+    );
+    assert.equal(deniedPreview.ok, false);
+    assert.equal(deniedPreview.error?.code, "INVALID_PHASE");
 
     const action = {
       type: "noise.flip" as const,

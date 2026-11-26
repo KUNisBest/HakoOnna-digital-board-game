@@ -9,8 +9,10 @@ import {
 
 import {
   createRoom,
+  cancelHakoMovePreview,
   joinRoom,
   performAction,
+  previewHakoMove,
   reconnectRoom,
   socket,
   startGame,
@@ -18,6 +20,8 @@ import {
 import type {
   ClientSession,
   GameActionPayload,
+  HakoMovePreview,
+  HakoTurnView,
   MapRoomSnapshot,
   MapShadowSnapshot,
   MapTileSnapshot,
@@ -170,6 +174,18 @@ export function App() {
       if (!result.duplicate) {
         setSelectedCard(null);
       }
+    });
+  }
+
+  async function handleHakoPreview(roomId: string) {
+    await withBusy(async () => {
+      await previewHakoMove(roomId);
+    });
+  }
+
+  async function handleHakoPreviewCancel() {
+    await withBusy(async () => {
+      await cancelHakoMovePreview();
     });
   }
 
@@ -492,25 +508,47 @@ export function App() {
                 })}
               </div>
             ) : snapshot.board ? (
-              <MapBoard
-                board={snapshot.board}
-                canMove={snapshot.you.canAct}
-                busy={busy}
-                onMove={(roomId) => {
-                  void handleAction({
-                    type: "visitor.move",
-                    roomId,
-                    actionId: newActionId(),
-                  });
-                }}
-                onPeek={(shadowId) => {
-                  void handleAction({
-                    type: "shadow.peek",
-                    shadowId,
-                    actionId: newActionId(),
-                  });
-                }}
-              />
+              <>
+                {snapshot.hakoOnnaState ? (
+                  <HakoTurnPanel
+                    state={snapshot.hakoOnnaState}
+                    board={snapshot.board}
+                    busy={busy}
+                    onPreview={(roomId) => void handleHakoPreview(roomId)}
+                    onCancelPreview={() =>
+                      void handleHakoPreviewCancel()
+                    }
+                    onMove={(preview, shadowId, flipFaceDown) =>
+                      void handleAction({
+                        type: "hako.move",
+                        roomId: preview.roomId,
+                        shadowId,
+                        flipFaceDown,
+                        actionId: newActionId(),
+                      })
+                    }
+                  />
+                ) : null}
+                <MapBoard
+                  board={snapshot.board}
+                  canMove={snapshot.you.canAct}
+                  busy={busy}
+                  onMove={(roomId) => {
+                    void handleAction({
+                      type: "visitor.move",
+                      roomId,
+                      actionId: newActionId(),
+                    });
+                  }}
+                  onPeek={(shadowId) => {
+                    void handleAction({
+                      type: "shadow.peek",
+                      shadowId,
+                      actionId: newActionId(),
+                    });
+                  }}
+                />
+              </>
             ) : null}
 
             {snapshot.pendingPeek ? (
@@ -679,6 +717,190 @@ export function App() {
         </section>
       ) : null}
     </main>
+  );
+}
+
+function HakoTurnPanel({
+  state,
+  board,
+  busy,
+  onPreview,
+  onCancelPreview,
+  onMove,
+}: {
+  state: HakoTurnView;
+  board: PublicBoardView;
+  busy: boolean;
+  onPreview: (roomId: string) => void;
+  onCancelPreview: () => void;
+  onMove: (
+    preview: HakoMovePreview,
+    shadowId: string,
+    flipFaceDown: string[],
+  ) => void;
+}) {
+  const [selectedShadowId, setSelectedShadowId] = useState<string | null>(
+    null,
+  );
+  const [flipFaceDown, setFlipFaceDown] = useState<string[]>([]);
+  const preview = state.preview;
+
+  useEffect(() => {
+    setSelectedShadowId(null);
+    setFlipFaceDown([]);
+  }, [preview?.roomId]);
+
+  const roomLabel = (roomId: string) =>
+    board.rooms.find((room) => room.roomId === roomId)?.name ?? roomId;
+  const shadowNumber = (shadowId: string) =>
+    shadowId.split("-shadow-")[1] ?? shadowId;
+  const faceUpTiles =
+    preview?.shadows.flatMap((shadow) =>
+      shadow.faceUp
+        ? shadow.tiles.map((tile) => ({ ...tile, shadowId: shadow.shadowId }))
+        : [],
+    ) ?? [];
+
+  return (
+    <section className="hako-console" aria-label="箱女秘密移动控制台">
+      <div className="hako-console-head">
+        <div>
+          <p className="eyebrow">HAKO ONNA ONLY · 秘密移动</p>
+          <h3>你的位置</h3>
+          <strong>
+            {roomLabel(state.currentRoomId)} · Shadow{" "}
+            {shadowNumber(state.currentShadowId)}
+          </strong>
+        </div>
+        <span className={state.moveUsed ? "hako-move-used" : ""}>
+          {state.moveUsed ? "本次移动已完成" : "本回合可移动一次"}
+        </span>
+      </div>
+
+      {!state.moveUsed && !preview ? (
+        <div className="hako-target-list">
+          <p>选择要私下查看的房间。预览不会公开，也不会改变棋盘。</p>
+          {state.legalRoomIds.map((roomId) => (
+            <button
+              key={roomId}
+              type="button"
+              className={
+                roomId === state.currentRoomId ? "current" : undefined
+              }
+              disabled={busy}
+              onClick={() => onPreview(roomId)}
+            >
+              <span>{roomLabel(roomId)}</span>
+              <small>
+                {roomId === state.currentRoomId ? "当前房间" : "直接相连"}
+              </small>
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {preview ? (
+        <div className="hako-preview">
+          <div className="hako-preview-head">
+            <div>
+              <p className="eyebrow">PRIVATE PREVIEW</p>
+              <h3>{roomLabel(preview.roomId)}</h3>
+            </div>
+            <button
+              className="text-button"
+              type="button"
+              disabled={busy}
+              onClick={onCancelPreview}
+            >
+              取消预览
+            </button>
+          </div>
+
+          <div className="hako-shadow-grid">
+            {preview.shadows.map((shadow) => (
+              <button
+                key={shadow.shadowId}
+                type="button"
+                className={[
+                  "hako-shadow-option",
+                  selectedShadowId === shadow.shadowId ? "selected" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                disabled={busy}
+                aria-pressed={selectedShadowId === shadow.shadowId}
+                onClick={() => setSelectedShadowId(shadow.shadowId)}
+              >
+                <span className="hako-shadow-label">
+                  Shadow {shadowNumber(shadow.shadowId)}
+                  {shadow.faceUp ? " · 正面" : ""}
+                </span>
+                {shadow.tiles.length > 0 ? (
+                  <span className="hako-shadow-tiles">
+                    {shadow.tiles.map((tile) => (
+                      <span
+                        className={`hako-shadow-tile category-${tile.category}`}
+                        key={tile.id}
+                      >
+                        <StoryTileArt
+                          src={storyTileFrontAsset(tile.id)}
+                          alt={`${tile.displayName} 正面`}
+                          missingAlt={`${tile.displayName} 正面图片缺失`}
+                        />
+                        <strong>{tile.displayName}</strong>
+                      </span>
+                    ))}
+                  </span>
+                ) : (
+                  <span className="hako-shadow-empty">空 Shadow</span>
+                )}
+              </button>
+            ))}
+          </div>
+
+          {faceUpTiles.length > 0 ? (
+            <fieldset className="hako-flip-list">
+              <legend>可将目标房间的正面板块翻回背面</legend>
+              {faceUpTiles.map((tile) => (
+                <label key={`${tile.shadowId}-${tile.id}`}>
+                  <input
+                    type="checkbox"
+                    checked={flipFaceDown.includes(tile.id)}
+                    disabled={busy}
+                    onChange={(event) =>
+                      setFlipFaceDown((current) =>
+                        event.target.checked
+                          ? [...current, tile.id]
+                          : current.filter((tileId) => tileId !== tile.id),
+                      )
+                    }
+                  />
+                  <span>
+                    {tile.displayName} · Shadow {shadowNumber(tile.shadowId)}
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          ) : null}
+
+          <div className="hako-preview-actions">
+            <button
+              className="primary-button compact"
+              type="button"
+              disabled={busy || selectedShadowId === null}
+              onClick={() => {
+                if (selectedShadowId) {
+                  onMove(preview, selectedShadowId, flipFaceDown);
+                }
+              }}
+            >
+              {busy ? "提交中…" : "确认秘密移动"}
+            </button>
+            <span>选中目标后再确认。服务端会重新校验。</span>
+          </div>
+        </div>
+      ) : null}
+    </section>
   );
 }
 

@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   createRoomPayloadSchema,
   gameActionPayloadSchema,
+  hakoMovePreviewPayloadSchema,
   joinRoomPayloadSchema,
   reconnectPayloadSchema,
   roomCodeSchema,
@@ -72,6 +73,13 @@ test("all supported game actions require a usable actionId", () => {
       numbers: [1, 2, 6],
       actionId: "action-009",
     },
+    {
+      type: "hako.move",
+      roomId: "living-room",
+      shadowId: "living-room-shadow-1",
+      flipFaceDown: ["ST-DIARY-01"],
+      actionId: "action-010",
+    },
   ];
 
   for (const action of actions) {
@@ -113,6 +121,25 @@ test("all supported game actions require a usable actionId", () => {
       numbers: [1, 2, 6],
       actionId: "action-012",
       safeCombination: [1, 2, 6],
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "hako.move",
+      roomId: "living-room",
+      shadowId: "living-room-shadow-1",
+      flipFaceDown: ["ST-DIARY-01", "ST-DIARY-01"],
+      actionId: "action-013",
+    }),
+  );
+  assert.deepEqual(
+    hakoMovePreviewPayloadSchema.parse({ roomId: "living-room" }),
+    { roomId: "living-room" },
+  );
+  assert.throws(() =>
+    hakoMovePreviewPayloadSchema.parse({
+      roomId: "living-room",
+      hakoShadowId: "secret",
     }),
   );
 });

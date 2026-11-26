@@ -95,6 +95,36 @@ function createThreePlayerRoom(rooms = createManager()) {
   return { rooms, host, second, third };
 }
 
+function enterHakoTurn(
+  rooms: RoomManager,
+  host: ReturnType<typeof createThreePlayerRoom>["host"],
+  second: ReturnType<typeof createThreePlayerRoom>["second"],
+) {
+  rooms.performAction("TEST24", host.session.playerId, {
+    type: "noise.flip",
+    cardPosition: 5,
+    actionId: "hako-turn-flip-001",
+  });
+  rooms.performAction("TEST24", host.session.playerId, {
+    type: "turn.endVisitor",
+    actionId: "hako-turn-end-001",
+  });
+  rooms.performAction("TEST24", second.session.playerId, {
+    type: "noise.flip",
+    cardPosition: 4,
+    actionId: "hako-turn-flip-002",
+  });
+  rooms.performAction("TEST24", second.session.playerId, {
+    type: "turn.endVisitor",
+    actionId: "hako-turn-end-002",
+  });
+  return rooms.performAction("TEST24", host.session.playerId, {
+    type: "noise.flip",
+    cardPosition: 3,
+    actionId: "hako-turn-flip-003",
+  }).snapshot;
+}
+
 test("room snapshots never expose reconnect tokens or private socket ids", () => {
   const { host } = createThreePlayerRoom();
   const serialized = JSON.stringify(host.snapshot);
@@ -393,6 +423,388 @@ test("taking a portable tile is private and survives reconnect", () => {
   );
 });
 
+test("Hako position and legal targets are exposed only to the Hako player", () => {
+  const { rooms, host, second, third } = createThreePlayerRoom();
+  rooms.startGame("TEST24", host.session.playerId);
+  enterHakoTurn(rooms, host, second);
+  const hakoView = rooms.getSnapshot("TEST24", third.session.playerId);
+  const visitorView = rooms.getSnapshot("TEST24", host.session.playerId);
+  const secondVisitorView = rooms.getSnapshot(
+    "TEST24",
+    second.session.playerId,
+  );
+  assert.equal(hakoView.game?.phase, "HAKO_TURN");
+  assert.ok(hakoView.hakoOnnaState);
+  assert.ok(hakoView.hakoOnnaState.currentRoomId);
+  assert.ok(hakoView.hakoOnnaState.currentShadowId);
+  assert.ok(hakoView.hakoOnnaState.allowedActions.includes("hako.move"));
+  assert.equal(visitorView.hakoOnnaState, null);
+  assert.equal(secondVisitorView.hakoOnnaState, null);
+  assert.deepEqual(visitorView.game?.allowedActions, []);
+  assert.deepEqual(secondVisitorView.game?.allowedActions, []);
+  assert.deepEqual(
+    visitorView.board?.occupants.some(
+      (occupant) => occupant.playerId === third.session.playerId,
+    ),
+    false,
+  );
+  const serializedVisitor = JSON.stringify(visitorView);
+  assert.equal(serializedVisitor.includes("hakoRoomId"), false);
+  assert.equal(serializedVisitor.includes("hakoShadowId"), false);
+  assert.equal(
+    JSON.stringify(secondVisitorView).includes("hakoShadowId"),
+    false,
+  );
+  assert.equal(visitorView.board?.currentRoomId, "1f-hall");
+  assert.deepEqual(visitorView.board?.availableMoves, []);
+});
+
+test("Hako preview is private, requires Hako identity, and can be cancelled", () => {
+  const { rooms, host, second, third } = createThreePlayerRoom();
+  rooms.startGame("TEST24", host.session.playerId);
+  enterHakoTurn(rooms, host, second);
+  const hakoView = rooms.getSnapshot("TEST24", third.session.playerId);
+  const hakoState = hakoView.hakoOnnaState;
+  assert.ok(hakoState);
+
+  assert.throws(
+    () =>
+      rooms.previewHakoMove(
+        "TEST24",
+        host.session.playerId,
+        hakoState.currentRoomId,
+      ),
+    (error: unknown) =>
+      error instanceof RuleError && error.code === "NOT_HAKO_ONNA",
+  );
+  const preview = rooms.previewHakoMove(
+    "TEST24",
+    third.session.playerId,
+    hakoState.currentRoomId,
+  );
+  assert.equal(preview.roomId, hakoState.currentRoomId);
+  assert.ok(
+    preview.shadows.every((shadow) =>
+      shadow.tiles.every((tile) => tile.id.startsWith("ST-")),
+    ),
+  );
+  assert.equal(
+    rooms.getSnapshot("TEST24", host.session.playerId).hakoOnnaState,
+    null,
+  );
+  const reconnected = rooms.reconnect(
+    {
+      roomCode: "TEST24",
+      playerId: third.session.playerId,
+      reconnectToken: third.session.reconnectToken,
+    },
+    "socket-3-hako-preview",
+  );
+  assert.equal(
+    reconnected.snapshot.hakoOnnaState?.preview?.roomId,
+    hakoState.currentRoomId,
+  );
+
+  rooms.cancelHakoMovePreview("TEST24", third.session.playerId);
+  assert.equal(
+    rooms.getSnapshot("TEST24", third.session.playerId).hakoOnnaState?.preview,
+    null,
+  );
+});
+
+test("Hako moves to another Shadow in the same room without deleting LOCATION", () => {
+  const setup = createManagerWithStoryState();
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  enterHakoTurn(setup.rooms, players.host, players.second);
+  const hakoState = setup.rooms.getSnapshot(
+    "TEST24",
+    players.third.session.playerId,
+  ).hakoOnnaState;
+  assert.ok(hakoState);
+  const currentSlot = setup
+    .getBoard()
+    .shadowSlots.find((slot) => slot.shadowId === hakoState.currentShadowId);
+  assert.ok(currentSlot);
+  const targetSlot = setup
+    .getBoard()
+    .shadowSlots.find(
+      (slot) =>
+        slot.roomId === currentSlot.roomId &&
+        slot.shadowId !== currentSlot.shadowId,
+    );
+  assert.ok(targetSlot);
+  setup.getStory().slots[targetSlot.shadowId] = ["ST-DIARY-07"];
+  setup.getStory().faceUp[targetSlot.shadowId] = true;
+  const oldLocation = setup
+    .getStory()
+    .locationTiles.map((tile) => tile.tileId);
+  setup.rooms.previewHakoMove(
+    "TEST24",
+    players.third.session.playerId,
+    currentSlot.roomId,
+  );
+  const action: GameActionPayload = {
+    type: "hako.move",
+    roomId: currentSlot.roomId,
+    shadowId: targetSlot.shadowId,
+    flipFaceDown: ["ST-DIARY-07"],
+    actionId: "hako-same-room-move-001",
+  };
+  const moved = setup.rooms.performAction(
+    "TEST24",
+    players.third.session.playerId,
+    action,
+  );
+  const duplicate = setup.rooms.performAction(
+    "TEST24",
+    players.third.session.playerId,
+    action,
+  );
+
+  assert.equal(moved.duplicate, false);
+  assert.equal(duplicate.duplicate, true);
+  assert.equal(setup.getStory().hakoShadowId, targetSlot.shadowId);
+  assert.equal(setup.getBoard().hakoRoomId, currentSlot.roomId);
+  assert.deepEqual(setup.getStory().slots[currentSlot.shadowId], oldLocation);
+  assert.deepEqual(setup.getStory().slots[targetSlot.shadowId], [
+    "ST-HAKO-01",
+  ]);
+  assert.deepEqual(
+    setup.getStory().locationTiles.map((tile) => tile.tileId),
+    ["ST-DIARY-07"],
+  );
+  assert.equal(
+    setup.getStory().faceUp[targetSlot.shadowId],
+    false,
+  );
+  assert.deepEqual(
+    setup.rooms.getSnapshot(
+      "TEST24",
+      players.third.session.playerId,
+    ).hakoOnnaState?.allowedActions,
+    ["turn.endHakoOnna"],
+  );
+  assert.throws(
+    () =>
+      setup.rooms.performAction(
+        "TEST24",
+        players.third.session.playerId,
+        {
+          ...action,
+          shadowId: currentSlot.shadowId,
+        },
+      ),
+    (error: unknown) =>
+      error instanceof RuleError &&
+      error.code === "ACTION_ID_CONFLICT",
+  );
+  const reconnected = setup.rooms.reconnect(
+    {
+      roomCode: "TEST24",
+      playerId: players.third.session.playerId,
+      reconnectToken: players.third.session.reconnectToken,
+    },
+    "socket-3-hako-moved",
+  );
+  assert.equal(
+    reconnected.snapshot.hakoOnnaState?.currentShadowId,
+    targetSlot.shadowId,
+  );
+  assert.equal(reconnected.snapshot.hakoOnnaState?.moveUsed, true);
+  assert.deepEqual(
+    reconnected.snapshot.hakoOnnaState?.allowedActions,
+    ["turn.endHakoOnna"],
+  );
+  assert.equal(
+    setup.rooms.getSnapshot("TEST24", players.host.session.playerId).log.some(
+      (entry) =>
+        entry.includes(currentSlot.roomId) ||
+        entry.includes(targetSlot.shadowId) ||
+        entry.includes("Diary Page 7"),
+    ),
+    false,
+  );
+  assert.equal(
+    JSON.stringify(
+      setup.rooms.getSnapshot("TEST24", players.host.session.playerId),
+    ).includes("ST-DIARY-07"),
+    false,
+  );
+});
+
+test("Hako cannot preview disconnected rooms and can move through fixed stairs", () => {
+  const setup = createManagerWithStoryState();
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  const story = setup.getStory();
+  const originalHakoSlot = setup
+    .getBoard()
+    .shadowSlots.find((slot) =>
+      story.slots[slot.shadowId]?.includes("ST-HAKO-01"),
+    );
+  const hallSlot = setup
+    .getBoard()
+    .shadowSlots.find((slot) => slot.roomId === "1f-hall");
+  const targetSlot = setup
+    .getBoard()
+    .shadowSlots.find((slot) => slot.roomId === "2f-hall");
+  assert.ok(originalHakoSlot);
+  assert.ok(hallSlot);
+  assert.ok(targetSlot);
+  story.slots[originalHakoSlot.shadowId] =
+    story.slots[originalHakoSlot.shadowId]?.filter(
+      (tileId) => tileId !== "ST-HAKO-01",
+    ) ?? [];
+  story.slots[hallSlot.shadowId] = ["ST-HAKO-01"];
+  story.hakoShadowId = hallSlot.shadowId;
+  setup.getBoard().hakoRoomId = "1f-hall";
+  enterHakoTurn(setup.rooms, players.host, players.second);
+
+  setup.rooms.previewHakoMove(
+    "TEST24",
+    players.third.session.playerId,
+    "2f-hall",
+  );
+  setup.rooms.performAction("TEST24", players.third.session.playerId, {
+    type: "hako.move",
+    roomId: "2f-hall",
+    shadowId: targetSlot.shadowId,
+    flipFaceDown: [],
+    actionId: "hako-stairs-move-001",
+  });
+  assert.equal(setup.getBoard().hakoRoomId, "2f-hall");
+  assert.equal(story.hakoShadowId, targetSlot.shadowId);
+
+  story.hakoMoveUsed = false;
+  assert.throws(
+    () =>
+      setup.rooms.previewHakoMove(
+        "TEST24",
+        players.third.session.playerId,
+        "basement",
+      ),
+    (error: unknown) =>
+      error instanceof RuleError &&
+      error.code === "HAKO_ROOM_NOT_CONNECTED",
+  );
+});
+
+test("Hako move cannot run during a visitor turn or for a visitor player", () => {
+  const { rooms, host } = createThreePlayerRoom();
+  rooms.startGame("TEST24", host.session.playerId);
+  assert.throws(
+    () =>
+      rooms.performAction("TEST24", host.session.playerId, {
+        type: "hako.move",
+        roomId: "1f-hall",
+        shadowId: "1f-hall-shadow-1",
+        flipFaceDown: [],
+        actionId: "hako-out-of-turn-001",
+      }),
+    (error: unknown) =>
+      error instanceof RuleError && error.code === "INVALID_PHASE",
+  );
+});
+
+test("a visitor cannot move the Hako even during the Hako turn", () => {
+  const { rooms, host, second, third } = createThreePlayerRoom();
+  rooms.startGame("TEST24", host.session.playerId);
+  enterHakoTurn(rooms, host, second);
+  const hakoState = rooms.getSnapshot(
+    "TEST24",
+    third.session.playerId,
+  ).hakoOnnaState;
+  assert.ok(hakoState);
+  assert.throws(
+    () =>
+      rooms.performAction("TEST24", host.session.playerId, {
+        type: "hako.move",
+        roomId: hakoState.currentRoomId,
+        shadowId: hakoState.currentShadowId,
+        flipFaceDown: [],
+        actionId: "visitor-hako-move-001",
+      }),
+    (error: unknown) =>
+      error instanceof RuleError && error.code === "NOT_HAKO_ONNA",
+  );
+});
+
+test("Hako may decline moving, then the visitor turn and noise reset continue", () => {
+  const { rooms, host, second, third } = createThreePlayerRoom();
+  rooms.startGame("TEST24", host.session.playerId);
+  enterHakoTurn(rooms, host, second);
+  const hakoState = rooms.getSnapshot(
+    "TEST24",
+    third.session.playerId,
+  ).hakoOnnaState;
+  assert.ok(hakoState);
+  rooms.previewHakoMove(
+    "TEST24",
+    third.session.playerId,
+    hakoState.currentRoomId,
+  );
+  const ended = rooms.performAction("TEST24", third.session.playerId, {
+    type: "turn.endHakoOnna",
+    actionId: "hako-decline-move-end-001",
+  });
+
+  assert.equal(ended.snapshot.game?.phase, "VISITOR_NOISE_STEP");
+  assert.equal(ended.snapshot.game?.noise.round, 2);
+  assert.equal(ended.snapshot.hakoOnnaState, null);
+  assert.equal(
+    rooms.getSnapshot("TEST24", host.session.playerId).you.canAct,
+    true,
+  );
+  assert.equal(
+    rooms.getSnapshot("TEST24", host.session.playerId).game?.actorId,
+    host.session.playerId,
+  );
+});
+
+test("Hako movement synchronizes Safe into LOCATION and preserves Key Ring", () => {
+  const setup = createManagerWithStoryState();
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  enterHakoTurn(setup.rooms, players.host, players.second);
+  const story = setup.getStory();
+  const safeShadowId = story.safeShadowId;
+  assert.ok(safeShadowId);
+  story.safeOpened = true;
+  story.carried[players.host.session.playerId] = ["ST-ITEM-04"];
+  setup.rooms.previewHakoMove(
+    "TEST24",
+    players.third.session.playerId,
+    "study",
+  );
+  setup.rooms.performAction("TEST24", players.third.session.playerId, {
+    type: "hako.move",
+    roomId: "study",
+    shadowId: safeShadowId,
+    flipFaceDown: [],
+    actionId: "hako-safe-location-001",
+  });
+
+  assert.equal(story.safeShadowId, null);
+  assert.equal(
+    story.locationTiles.some((tile) => tile.tileId === "ST-ITEM-03"),
+    true,
+  );
+  assert.deepEqual(story.carried[players.host.session.playerId], [
+    "ST-ITEM-04",
+  ]);
+  assert.equal(
+    story.slots[safeShadowId]?.includes("ST-ITEM-03"),
+    false,
+  );
+  assert.equal(
+    JSON.stringify(
+      setup.rooms.getSnapshot("TEST24", players.second.session.playerId),
+    ).includes("safeShadowId"),
+    false,
+  );
+});
+
 test("leaving a tile restores its face-down map state without losing the private preview", () => {
   const { rooms, host, second } = createThreePlayerRoom(
     createManagerWithHallTile("ST-COMBINATION-06"),
@@ -448,6 +860,7 @@ test("correct Safe attempt grants private Key Ring and is idempotent", () => {
     actionId: "safe-noise-ok-001",
   });
   const safeShadowId = getStory().safeShadowId;
+  assert.ok(safeShadowId);
   const peeked = rooms.performAction("TEST24", host.session.playerId, {
     type: "shadow.peek",
     shadowId: safeShadowId,
@@ -528,6 +941,7 @@ test("incorrect Safe attempt ends the turn, keeps Safe hidden and cannot retry",
     actionId: "safe-noise-bad-001",
   });
   const safeShadowId = getStory().safeShadowId;
+  assert.ok(safeShadowId);
   rooms.performAction("TEST24", host.session.playerId, {
     type: "shadow.peek",
     shadowId: safeShadowId,
@@ -595,6 +1009,7 @@ test("only the current visitor in the Safe shadow room can attempt Safe", () => 
     actionId: "safe-current-noise-001",
   });
   const safeShadowId = current.getStory().safeShadowId;
+  assert.ok(safeShadowId);
   current.rooms.performAction("TEST24", currentRoom.host.session.playerId, {
     type: "shadow.peek",
     shadowId: safeShadowId,
@@ -632,9 +1047,11 @@ test("only the current visitor in the Safe shadow room can attempt Safe", () => 
     },
   );
   const story = wrongRoom.getStory();
+  assert.ok(story.safeShadowId);
+  const wrongRoomSafeShadowId = story.safeShadowId;
   story.pendingSafe = {
     playerId: wrongRoomPlayers.host.session.playerId,
-    shadowId: story.safeShadowId,
+    shadowId: wrongRoomSafeShadowId,
   };
   assert.throws(
     () =>
@@ -643,7 +1060,7 @@ test("only the current visitor in the Safe shadow room can attempt Safe", () => 
         wrongRoomPlayers.host.session.playerId,
         {
           type: "safe.attempt",
-          shadowId: story.safeShadowId,
+          shadowId: wrongRoomSafeShadowId,
           numbers: [1, 2, 3],
           actionId: "safe-wrong-room-001",
         },

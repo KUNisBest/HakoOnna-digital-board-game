@@ -1,6 +1,7 @@
 import type {
   ActionResult,
   ClientSession,
+  HakoMovePreview,
   ReconnectResponse,
   RoomSnapshot,
   SessionResponse,
@@ -8,6 +9,7 @@ import type {
 import type {
   CreateRoomPayload,
   GameActionPayload,
+  HakoMovePreviewPayload,
   JoinRoomPayload,
   SocketAck,
 } from "./protocol.ts";
@@ -34,6 +36,14 @@ export interface ClientToServerEvents {
   "game.action": (
     payload: GameActionPayload,
     respond: (ack: SocketAck<ActionResult>) => void,
+  ) => void;
+  "hako.move.preview": (
+    payload: HakoMovePreviewPayload,
+    respond: (ack: SocketAck<HakoMovePreview>) => void,
+  ) => void;
+  "hako.move.cancel": (
+    payload: EmptyPayload,
+    respond: (ack: SocketAck<null>) => void,
   ) => void;
   "room.snapshot": (
     payload: EmptyPayload,
