@@ -33,11 +33,31 @@ test("display names are trimmed and payloads reject invalid values", () => {
 test("all supported game actions require a usable actionId", () => {
   const actions = [
     {
+      type: "setup.safeCombination",
+      numbers: [1, 3, 6],
+      actionId: "action-setup-safe",
+    },
+    {
+      type: "setup.weakness",
+      weaknessTileId: "ST-WEAKNESS-02",
+      actionId: "action-setup-weakness",
+    },
+    {
+      type: "setup.bones",
+      shadowId: "study-shadow-1",
+      actionId: "action-setup-bones",
+    },
+    {
       type: "setup.hakoStart.choose",
       roomId: "kids-bedroom",
       shadowId: "kids-bedroom-shadow-1",
       tileId: "ST-DIARY-01",
       actionId: "action-000",
+    },
+    {
+      type: "setup.initialPower",
+      cardId: "P02",
+      actionId: "action-setup-power",
     },
     {
       type: "noise.flip",
@@ -148,6 +168,28 @@ test("all supported game actions require a usable actionId", () => {
       type: "noise.flip",
       cardPosition: 6,
       actionId: "action-009",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "setup.safeCombination",
+      numbers: [1, 1, 6],
+      actionId: "action-setup-safe-duplicate",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "setup.weakness",
+      weaknessTileId: "ST-ITEM-08",
+      actionId: "action-setup-weakness-invalid",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "setup.bones",
+      shadowId: "study-shadow-1",
+      hakoShadowId: "forged",
+      actionId: "action-setup-bones-strict",
     }),
   );
   assert.throws(() =>

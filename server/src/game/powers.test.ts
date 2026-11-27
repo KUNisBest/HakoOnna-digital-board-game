@@ -7,6 +7,7 @@ import {
   activatePowerCard,
   advancePowerSubPhase,
   beginHakoPowerTurn,
+  chooseInitialPower,
   createPowerState,
   doorBarrierCandidates,
   finishPowerTurn,
@@ -100,6 +101,71 @@ test("the normal Power deck contains P01-P10 and puts Time of Despair at the bot
   assert.equal(state.drawPile.at(-1), "T01");
   assert.deepEqual(state.hand, []);
   assert.deepEqual(state.setPowers, { left: null, right: null });
+});
+
+test("production initial Power setup waits for one of three private candidates", () => {
+  const state = createPowerState({
+    deferInitialSelection: true,
+    shuffle: (values) => [...values],
+  });
+  assert.deepEqual(state.pendingInitialPower, ["P01", "P02", "P03"]);
+  assert.deepEqual(state.drawPile, [
+    "P04",
+    "P05",
+    "P06",
+    "P07",
+    "P08",
+    "P09",
+    "P10",
+  ]);
+  assert.deepEqual(state.hand, []);
+  assert.equal(state.drawPile.includes("T01"), false);
+});
+
+test("initial Power cannot be P04 and reshuffles the two cards not chosen", () => {
+  const p04First = <T>(values: T[]): T[] => {
+    const ids = values as unknown as string[];
+    if (!ids.includes("P04")) {
+      return [...values];
+    }
+    const reordered = [
+      "P04",
+      ...ids.filter((cardId) => cardId !== "P04"),
+    ];
+    return reordered.map((cardId) => values[ids.indexOf(cardId)]!) as T[];
+  };
+  const state = createPowerState({
+    deferInitialSelection: true,
+    shuffle: p04First,
+  });
+  assert.deepEqual(state.pendingInitialPower, ["P04", "P01", "P02"]);
+  const before = JSON.stringify(state);
+  assert.throws(
+    () => chooseInitialPower(state, "P04"),
+    ruleError("P04_CANNOT_BE_STARTING_POWER"),
+  );
+  assert.equal(JSON.stringify(state), before);
+  assert.throws(
+    () => chooseInitialPower(state, "P03"),
+    ruleError("INITIAL_POWER_NOT_IN_CANDIDATES"),
+  );
+  assert.equal(JSON.stringify(state), before);
+
+  const chosen = chooseInitialPower(
+    state,
+    "P02",
+    (values) => [...values],
+  );
+  assert.deepEqual(chosen.hand, ["P02"]);
+  assert.equal(chosen.pendingInitialPower, null);
+  assert.equal(chosen.drawPile.length, 10);
+  assert.equal(chosen.drawPile.at(-1), "T01");
+  assert.equal(new Set(chosen.drawPile).size, 10);
+  assert.equal(chosen.drawPile.includes("P02"), false);
+  assert.equal(chosen.drawPile.includes("P04"), true);
+  assert.equal(chosen.drawPile.includes("P01"), true);
+  assert.equal(chosen.currentTurn, null);
+  assert.equal(chosen.turnCount, 0);
 });
 
 test("Scream keeps only an unlocked matching Power and otherwise returns it to the bottom", () => {

@@ -54,6 +54,8 @@ export interface PowerState {
   drawPile: string[];
   hand: string[];
   setPowers: PowerSetSlots;
+  /** 开局三选一的私有候选；完成后必须清空。 */
+  pendingInitialPower: string[] | null;
   currentTurn: HakoPowerTurnState | null;
   turnCount: number;
   lastP03ActivationTurn: number | null;
@@ -62,8 +64,10 @@ export interface PowerState {
 
 export interface CreatePowerStateOptions {
   shuffle?: <T>(values: T[]) => T[];
-  /** 测试或专题恢复可注入初始手牌；正式开局初始三选一仍待后续设置流程。 */
+  /** 测试或专题恢复可直接注入初始手牌；生产房间调用 deferInitialSelection。 */
   initialHand?: string[];
+  /** 生产房间使用：先抽三张候选，等待箱女完成正式设置。 */
+  deferInitialSelection?: boolean;
 }
 
 export interface ScreamResolution {
@@ -269,17 +273,101 @@ export function createPowerState(
       "基础 Power 牌堆必须包含 P01-P10 各一张。",
     );
   }
+  if (options.deferInitialSelection && initialHand.length > 0) {
+    throw new RuleError(
+      "INVALID_POWER_SETUP_OPTIONS",
+      "等待开局三选一时不能同时注入初始手牌。",
+    );
+  }
+  const pendingInitialPower = options.deferInitialSelection
+    ? shuffled.slice(0, 3)
+    : null;
   return {
-    drawPile: [
-      ...shuffled.filter((cardId) => !initialHand.includes(cardId)),
-      TIME_OF_DESPAIR_ID,
-    ],
+    drawPile: options.deferInitialSelection
+      ? shuffled.slice(3)
+      : [
+          ...shuffled.filter((cardId) => !initialHand.includes(cardId)),
+          TIME_OF_DESPAIR_ID,
+        ],
     hand: initialHand,
     setPowers: { left: null, right: null },
+    pendingInitialPower,
     currentTurn: null,
     turnCount: 0,
     lastP03ActivationTurn: null,
     doorBarrier: null,
+  };
+}
+
+/**
+ * 官方第 6 页第 9 步：从三张私有候选中选择一张初始手牌；
+ * 两张未选牌放回其余基础 Power 并重新洗混，最后把 Time of Despair
+ * 放到牌堆底部。P04 明确不能成为开局手牌。
+ */
+export function chooseInitialPower(
+  state: PowerState,
+  cardId: string,
+  shuffle: <T>(values: T[]) => T[] = shuffleValues,
+): PowerState {
+  const candidates = state.pendingInitialPower;
+  if (!candidates) {
+    throw new RuleError(
+      "INITIAL_POWER_ALREADY_CHOSEN",
+      "初始 Power 已经完成选择。",
+    );
+  }
+  if (
+    candidates.length !== 3 ||
+    new Set(candidates).size !== 3 ||
+    candidates.some((candidate) => !BASIC_POWER_IDS.includes(candidate as never))
+  ) {
+    throw new RuleError(
+      "INVALID_INITIAL_POWER_CANDIDATES",
+      "初始 Power 候选必须恰好包含三张不同的基础 Power。",
+    );
+  }
+  if (!candidates.includes(cardId)) {
+    throw new RuleError(
+      "INITIAL_POWER_NOT_IN_CANDIDATES",
+      "只能从本次抽到的三张初始 Power 中选择。",
+    );
+  }
+  if (cardId === "P04") {
+    throw new RuleError(
+      "P04_CANNOT_BE_STARTING_POWER",
+      "Moving Things 不能成为箱女的初始手牌。",
+    );
+  }
+  const returned = [
+    ...candidates.filter((candidate) => candidate !== cardId),
+    ...state.drawPile,
+  ];
+  if (
+    returned.length !== 9 ||
+    new Set(returned).size !== 9 ||
+    returned.some((candidate) => !BASIC_POWER_IDS.includes(candidate as never))
+  ) {
+    throw new RuleError(
+      "INVALID_POWER_SETUP_DECK",
+      "初始 Power 选择后的牌堆必须包含其余九张基础 Power。",
+    );
+  }
+  const reshuffled = shuffle([...returned]);
+  if (
+    reshuffled.length !== 9 ||
+    new Set(reshuffled).size !== 9 ||
+    reshuffled.some((candidate) => !returned.includes(candidate))
+  ) {
+    throw new RuleError(
+      "INVALID_POWER_SHUFFLE",
+      "Power 洗牌结果不能新增、丢失或重复卡牌。",
+    );
+  }
+  return {
+    ...state,
+    drawPile: [...reshuffled, TIME_OF_DESPAIR_ID],
+    hand: [cardId],
+    pendingInitialPower: null,
   };
 }
 

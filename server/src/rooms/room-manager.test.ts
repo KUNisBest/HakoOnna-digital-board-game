@@ -3230,15 +3230,20 @@ test("setup waits for the Hako player and hides the choice from both visitors", 
 
   assert.equal(started.status, "setup");
   assert.equal(started.game, null);
-  assert.equal(started.hakoStartSetup?.phase, "SETUP_HAKO_START");
-  assert.deepEqual(started.hakoStartSetup?.candidateRoomIds, [
-    "red-bedroom",
-    "kids-bedroom",
-  ]);
+  assert.deepEqual(started.setup, {
+    status: "waiting",
+    message: "箱女正在秘密布置。",
+  });
+  assert.equal(started.hakoStartSetup, null);
   assert.equal(started.you.canAct, false);
 
   const hakoSnapshot = setup.rooms.getSnapshot("TEST24", hakoId);
   assert.equal(hakoSnapshot.you.canAct, true);
+  assert.equal(hakoSnapshot.setup?.status, "hako");
+  assert.equal(
+    hakoSnapshot.setup?.step,
+    "HAKO_START",
+  );
   assert.equal(hakoSnapshot.hakoStartSetup?.canChoose, true);
   assert.equal(
     hakoSnapshot.board?.rooms.filter((room) => room.grudge).length,
@@ -3258,7 +3263,7 @@ test("setup waits for the Hako player and hides the choice from both visitors", 
       ),
     (error: unknown) =>
       error instanceof RuleError &&
-      error.code === "SETUP_HAKO_START_PENDING",
+      error.code === "NOT_HAKO_ONNA",
   );
   assert.throws(
     () =>
@@ -3342,8 +3347,10 @@ test("Hako start preview validates GRUDGE rooms and choosing is atomic and idemp
   };
   const chosen = setup.rooms.performAction("TEST24", hakoId, action);
   assert.equal(chosen.duplicate, false);
-  assert.equal(chosen.snapshot.status, "playing");
-  assert.ok(chosen.snapshot.game);
+  assert.equal(chosen.snapshot.status, "setup");
+  assert.equal(chosen.snapshot.setup?.status, "hako");
+  assert.equal(chosen.snapshot.setup?.step, "INITIAL_POWER");
+  assert.equal(chosen.snapshot.game, null);
   assert.equal(chosen.snapshot.hakoStartSetup, null);
   assert.equal(setup.getBoard().hakoRoomId, "kids-bedroom");
   assert.equal(setup.getStory().hakoShadowId, target.shadowId);
@@ -3360,6 +3367,23 @@ test("Hako start preview validates GRUDGE rooms and choosing is atomic and idemp
       .filter((tileId) => tileId === "ST-HAKO-01").length,
     1,
   );
+
+  const initialCandidates =
+    chosen.snapshot.setup?.status === "hako"
+      ? chosen.snapshot.setup.initialPowerCandidates
+      : [];
+  const initialCard = initialCandidates.find(
+    (card) => card.id !== "P04",
+  );
+  assert.ok(initialCard);
+  const completed = setup.rooms.performAction("TEST24", hakoId, {
+    type: "setup.initialPower",
+    cardId: initialCard.id,
+    actionId: "setup-initial-power",
+  });
+  assert.equal(completed.snapshot.status, "playing");
+  assert.ok(completed.snapshot.game);
+  assert.equal(completed.snapshot.setup, null);
 
   const stateAfterChoice = JSON.stringify({
     board: setup.getBoard(),
@@ -3460,9 +3484,16 @@ test("a reconnect during setup restores the Hako-only choice state", () => {
   );
 
   assert.equal(resumed.snapshot.status, "setup");
+  const resumedSetup = resumed.snapshot.setup;
+  assert.ok(resumedSetup?.status === "hako");
+  assert.equal(resumedSetup.step, "HAKO_START");
   assert.equal(resumed.snapshot.hakoStartSetup?.canChoose, true);
   assert.equal(resumed.snapshot.you.canAct, true);
-  assert.equal(visitor.hakoStartSetup?.canChoose, false);
+  assert.deepEqual(visitor.setup, {
+    status: "waiting",
+    message: "箱女正在秘密布置。",
+  });
+  assert.equal(visitor.hakoStartSetup, null);
   assert.equal(visitor.you.canAct, false);
   assert.equal(visitor.game, null);
 });

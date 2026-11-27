@@ -26,6 +26,7 @@ import type {
   DoorBarrierCandidate,
   DoorBarrierView,
   GameActionPayload,
+  HakoSetupView,
   HakoMovePreview,
   HakoStartPreview,
   HakoTurnSubPhase,
@@ -38,6 +39,7 @@ import type {
   PowerCardSnapshot,
   PublicBoardView,
   RoomSnapshot,
+  SetupSubPhase,
   StoryTileSnapshot,
 } from "@hako/shared";
 
@@ -162,10 +164,14 @@ export function App() {
   }, [snapshot?.game?.phase, snapshot?.revision]);
 
   useEffect(() => {
-    if (snapshot?.status !== "setup") {
+    if (
+      snapshot?.status !== "setup" ||
+      snapshot.setup?.status !== "hako" ||
+      snapshot.setup.step !== "HAKO_START"
+    ) {
       setHakoStartPreview(null);
     }
-  }, [snapshot?.status]);
+  }, [snapshot?.status, snapshot?.setup]);
 
   const actorName = useMemo(() => {
     const actorId = snapshot?.game?.actorId;
@@ -431,22 +437,13 @@ export function App() {
           busy={busy}
         />
       ) : snapshot.status === "setup" ? (
-        <HakoStartSetupStage
+        <HakoSetupStage
           snapshot={snapshot}
           preview={hakoStartPreview}
           busy={busy}
           onPreview={(roomId) => void handleHakoStartPreview(roomId)}
           onCancelPreview={() => setHakoStartPreview(null)}
-          onChoose={(roomId, shadowId, tileId) => {
-            setHakoStartPreview(null);
-            void handleAction({
-              type: "setup.hakoStart.choose",
-              roomId,
-              shadowId,
-              tileId,
-              actionId: newActionId(),
-            });
-          }}
+          onAction={(action) => void handleAction(action)}
         />
       ) : game ? (
         <section className="game-layout">
@@ -1020,35 +1017,42 @@ export function App() {
   );
 }
 
-function HakoStartSetupStage({
+function HakoSetupStage({
   snapshot,
   preview,
   busy,
   onPreview,
   onCancelPreview,
-  onChoose,
+  onAction,
 }: {
   snapshot: RoomSnapshot;
   preview: HakoStartPreview | null;
   busy: boolean;
   onPreview: (roomId: string) => void;
   onCancelPreview: () => void;
-  onChoose: (roomId: string, shadowId: string, tileId: string) => void;
+  onAction: (action: GameActionPayload) => void;
 }) {
   const board = snapshot.board;
+  const setup = snapshot.setup;
+  const isHako = snapshot.you.role === "hako-onna";
   return (
     <section className="setup-stage">
       <div className="setup-heading">
-        <p className="eyebrow">SETUP · GRUDGE START</p>
+        <p className="eyebrow">
+          SETUP
+          {isHako && setup?.status === "hako"
+            ? ` · STEP ${setup.stepNumber} / ${setup.totalSteps}`
+            : ""}
+        </p>
         <h2>
-          {snapshot.you.role === "hako-onna"
-            ? "选择秘密起始位置"
-            : "箱女正在秘密选择起始位置"}
+          {isHako && setup?.status === "hako"
+            ? setupStepLabel(setup.step)
+            : "箱女正在秘密布置"}
         </h2>
         <p>
-          {snapshot.you.role === "hako-onna"
-            ? "只能选择 Red Bedroom 或 Kid's Bedroom。查看房间板块后，把其中一个放入 LOCATION，再让 Hako Onna 进入腾出的 Shadow。"
-            : "所有访客保持闭眼。页面只会公开两个 GRUDGE 房间和 Shadow 位置名称，不会显示最终选择。"}
+          {isHako && setup?.status === "hako"
+            ? "设置只由服务器按顺序推进。当前步骤完成后才会出现下一步；所有选择都会在断线重连后恢复。"
+            : "所有访客保持闭眼。这里只显示公开房间、GRUDGE、Shadow 位置名称和楼梯标记。"}
         </p>
       </div>
 
@@ -1075,16 +1079,20 @@ function HakoStartSetupStage({
         </aside>
 
         <div className="setup-table">
-          {snapshot.you.role === "hako-onna" &&
-          snapshot.hakoStartSetup?.canChoose ? (
-            <HakoStartSetupPanel
-              snapshot={snapshot}
-              preview={preview}
-              busy={busy}
-              onPreview={onPreview}
-              onCancelPreview={onCancelPreview}
-              onChoose={onChoose}
-            />
+          {isHako && setup?.status === "hako" ? (
+            <>
+              <HakoSetupProgress current={setup.step} />
+              <HakoSetupStepPanel
+                key={setup.step}
+                setup={setup}
+                snapshot={snapshot}
+                preview={preview}
+                busy={busy}
+                onPreview={onPreview}
+                onCancelPreview={onCancelPreview}
+                onAction={onAction}
+              />
+            </>
           ) : (
             <section className="setup-waiting" aria-live="polite">
               <span className="setup-eye" aria-hidden="true">
@@ -1092,7 +1100,8 @@ function HakoStartSetupStage({
               </span>
               <strong>访客闭眼等待</strong>
               <p>
-                箱女正在查看 GRUDGE 房间的板块。完成设置前不会进入正常访客回合。
+                箱女正在秘密布置。完成全部设置前不会进入正常访客回合，
+                也不会显示当前具体设置步骤。
               </p>
             </section>
           )}
@@ -1120,6 +1129,332 @@ function HakoStartSetupStage({
             ))}
           </ol>
         </aside>
+      </div>
+    </section>
+  );
+}
+
+function HakoSetupProgress({ current }: { current: SetupSubPhase }) {
+  const steps: SetupSubPhase[] = [
+    "SAFE_COMBINATION",
+    "WEAKNESS",
+    "BONES",
+    "HAKO_START",
+    "INITIAL_POWER",
+  ];
+  const currentIndex = steps.indexOf(current);
+  return (
+    <ol className="setup-progress" aria-label="箱女秘密设置进度">
+      {steps.map((step, index) => (
+        <li
+          key={step}
+          className={
+            index < currentIndex
+              ? "complete"
+              : index === currentIndex
+                ? "current"
+                : "future"
+          }
+        >
+          <span>{index + 1}</span>
+          <strong>{setupStepShortLabel(step)}</strong>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function HakoSetupStepPanel({
+  setup,
+  snapshot,
+  preview,
+  busy,
+  onPreview,
+  onCancelPreview,
+  onAction,
+}: {
+  setup: HakoSetupView;
+  snapshot: RoomSnapshot;
+  preview: HakoStartPreview | null;
+  busy: boolean;
+  onPreview: (roomId: string) => void;
+  onCancelPreview: () => void;
+  onAction: (action: GameActionPayload) => void;
+}) {
+  const [safeNumbers, setSafeNumbers] = useState<number[]>([]);
+  const [weaknessTileId, setWeaknessTileId] = useState<
+    Extract<GameActionPayload, { type: "setup.weakness" }>["weaknessTileId"] | null
+  >(null);
+  const [bonesShadowId, setBonesShadowId] = useState<string | null>(null);
+  const [initialPowerId, setInitialPowerId] = useState<string | null>(null);
+  const roomLabel = (roomId: string) =>
+    snapshot.board?.rooms.find((room) => room.roomId === roomId)?.name ??
+    roomId;
+
+  if (setup.step === "SAFE_COMBINATION") {
+    return (
+      <section className="setup-step-panel">
+        <div className="setup-step-heading">
+          <p className="eyebrow">SAFE · HAKO ONNA ONLY</p>
+          <h3>秘密选择三张 Combination</h3>
+          <p>
+            三个数字互不相同，顺序无关。未选数字会在后续与 Diary、Item
+            一起洗入 Shadow。
+          </p>
+        </div>
+        <div className="safe-number-grid" role="group" aria-label="Safe 三数字">
+          {setup.safeCombinationOptions.map((number) => {
+            const selected = safeNumbers.includes(number);
+            return (
+              <button
+                key={number}
+                type="button"
+                className={selected ? "selected" : ""}
+                aria-pressed={selected}
+                disabled={busy || (!selected && safeNumbers.length >= 3)}
+                onClick={() =>
+                  setSafeNumbers((current) =>
+                    current.includes(number)
+                      ? current.filter((candidate) => candidate !== number)
+                      : current.length < 3
+                        ? [...current, number]
+                        : current,
+                  )
+                }
+              >
+                {number}
+              </button>
+            );
+          })}
+        </div>
+        <div className="setup-step-actions">
+          <span>已选 {safeNumbers.length} / 3</span>
+          <button
+            className="danger-button compact"
+            type="button"
+            disabled={busy || safeNumbers.length !== 3}
+            onClick={() =>
+              onAction({
+                type: "setup.safeCombination",
+                numbers: [
+                  safeNumbers[0] ?? 0,
+                  safeNumbers[1] ?? 0,
+                  safeNumbers[2] ?? 0,
+                ],
+                actionId: newActionId(),
+              })
+            }
+          >
+            {busy ? "服务器设置中…" : "确认 Safe 密码"}
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (setup.step === "WEAKNESS") {
+    return (
+      <section className="setup-step-panel">
+        <div className="setup-step-heading">
+          <p className="eyebrow">WEAKNESS · HAKO ONNA ONLY</p>
+          <h3>秘密选择真正弱点</h3>
+          <p>
+            选择恰好一张并放在 Hako Onna board 的 Weakness 槽；另外两张会与
+            初始 Shadow 牌堆一起洗混。
+          </p>
+        </div>
+        <div className="setup-card-choice-grid">
+          {setup.weaknessOptions.map((tile) => (
+            <button
+              key={tile.id}
+              type="button"
+              className={weaknessTileId === tile.id ? "selected" : ""}
+              aria-pressed={weaknessTileId === tile.id}
+              disabled={busy}
+              onClick={() => {
+                if (isWeaknessTileId(tile.id)) {
+                  setWeaknessTileId(tile.id);
+                }
+              }}
+            >
+              <StoryTileArt
+                src={storyTileFrontAsset(tile.id)}
+                alt={`${tile.displayName} Weakness 板块`}
+                missingAlt={`${tile.displayName} Weakness 图片缺失`}
+              />
+              <strong>{tile.displayName}</strong>
+              <small>真正弱点候选</small>
+            </button>
+          ))}
+        </div>
+        <div className="setup-step-actions">
+          <span>
+            {weaknessTileId
+              ? "选中的弱点只保存在服务器与箱女私有快照中。"
+              : "选择一张 Weakness。"}
+          </span>
+          <button
+            className="danger-button compact"
+            type="button"
+            disabled={busy || !weaknessTileId}
+            onClick={() =>
+              weaknessTileId &&
+              onAction({
+                type: "setup.weakness",
+                weaknessTileId,
+                actionId: newActionId(),
+              })
+            }
+          >
+            {busy ? "服务器设置中…" : "确认真正弱点"}
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (setup.step === "BONES") {
+    return (
+      <section className="setup-step-panel">
+        <div className="setup-step-heading">
+          <p className="eyebrow">BONES · HAKO ONNA ONLY</p>
+          <h3>秘密放置 Bones</h3>
+          <p>
+            可选择除 Safe 所在 Shadow 外的任意 Shadow。若目标已有板块，
+            服务器会把原板块移到空 Shadow，再放入 Bones。
+          </p>
+        </div>
+        <p className="setup-private-note">
+          Safe Shadow 已由服务器排除；这里只显示合法目标。
+        </p>
+        <div className="setup-bones-grid">
+          {setup.bonesCandidates.map((candidate) => (
+            <button
+              key={candidate.shadowId}
+              type="button"
+              className={
+                bonesShadowId === candidate.shadowId ? "selected" : ""
+              }
+              aria-pressed={bonesShadowId === candidate.shadowId}
+              disabled={busy}
+              onClick={() => setBonesShadowId(candidate.shadowId)}
+            >
+              <span>{candidate.roomName}</span>
+              <strong>{candidate.label ?? shadowNumberLabel(candidate.shadowId)}</strong>
+              <small>{shadowNumberLabel(candidate.shadowId)}</small>
+            </button>
+          ))}
+        </div>
+        <div className="setup-step-actions">
+          <span>
+            {bonesShadowId
+              ? `已选 ${roomLabel(
+                  setup.bonesCandidates.find(
+                    (candidate) => candidate.shadowId === bonesShadowId,
+                  )?.roomId ?? "",
+                )}。`
+              : "选择一个合法 Shadow。"}
+          </span>
+          <button
+            className="danger-button compact"
+            type="button"
+            disabled={busy || !bonesShadowId}
+            onClick={() =>
+              bonesShadowId &&
+              onAction({
+                type: "setup.bones",
+                shadowId: bonesShadowId,
+                actionId: newActionId(),
+              })
+            }
+          >
+            {busy ? "服务器设置中…" : "确认 Bones 位置"}
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (setup.step === "HAKO_START") {
+    return (
+      <HakoStartSetupPanel
+        snapshot={snapshot}
+        preview={preview}
+        busy={busy}
+        onPreview={onPreview}
+        onCancelPreview={onCancelPreview}
+        onChoose={(roomId, shadowId, tileId) => {
+          onCancelPreview();
+          onAction({
+            type: "setup.hakoStart.choose",
+            roomId,
+            shadowId,
+            tileId,
+            actionId: newActionId(),
+          });
+        }}
+      />
+    );
+  }
+
+  return (
+    <section className="setup-step-panel">
+      <div className="setup-step-heading">
+        <p className="eyebrow">INITIAL POWER · HAKO ONNA ONLY</p>
+        <h3>从三张私有候选选择初始手牌</h3>
+        <p>
+          P04 Moving Things 在开局明确不可选。两张未选牌会洗回牌堆，
+          Time of Despair 随后放到牌堆底部。
+        </p>
+      </div>
+      <div className="setup-power-grid">
+        {setup.initialPowerCandidates.map((card) => {
+          const disabled =
+            setup.initialPowerDisabledCardIds.includes(card.id);
+          return (
+            <button
+              key={card.id}
+              type="button"
+              className={initialPowerId === card.id ? "selected" : ""}
+              aria-pressed={initialPowerId === card.id}
+              disabled={busy || disabled}
+              onClick={() => setInitialPowerId(card.id)}
+            >
+              <PowerCardHeading
+                card={card}
+                unlockedPowerCount={0}
+              />
+              <p>{card.officialText}</p>
+              <span
+                className={disabled ? "setup-disabled-label" : "setup-choice-label"}
+              >
+                {disabled ? "开局不可选 · P04" : "选择为初始手牌"}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="setup-step-actions">
+        <span>
+          {initialPowerId
+            ? "确认后进入正常游戏阶段。"
+            : "选择一张非 P04 候选。"}
+        </span>
+        <button
+          className="danger-button compact"
+          type="button"
+          disabled={busy || !initialPowerId}
+          onClick={() =>
+            initialPowerId &&
+            onAction({
+              type: "setup.initialPower",
+              cardId: initialPowerId,
+              actionId: newActionId(),
+            })
+          }
+        >
+          {busy ? "服务器设置中…" : "确认初始 Power"}
+        </button>
       </div>
     </section>
   );
@@ -3148,6 +3483,40 @@ function hakoSubPhaseLabel(phase: HakoTurnSubPhase): string {
   }
 }
 
+function setupStepLabel(phase: SetupSubPhase): string {
+  switch (phase) {
+    case "SAFE_COMBINATION":
+      return "秘密选择 Safe 三数字";
+    case "WEAKNESS":
+      return "秘密选择真正 Weakness";
+    case "BONES":
+      return "秘密放置 Bones";
+    case "HAKO_START":
+      return "选择 GRUDGE 秘密起点";
+    case "INITIAL_POWER":
+      return "秘密选择初始 Power";
+  }
+}
+
+function setupStepShortLabel(phase: SetupSubPhase): string {
+  switch (phase) {
+    case "SAFE_COMBINATION":
+      return "Safe";
+    case "WEAKNESS":
+      return "Weakness";
+    case "BONES":
+      return "Bones";
+    case "HAKO_START":
+      return "GRUDGE";
+    case "INITIAL_POWER":
+      return "Power";
+  }
+}
+
+function shadowNumberLabel(shadowId: string): string {
+  return `Shadow ${shadowId.split("-shadow-")[1] ?? shadowId}`;
+}
+
 function screamOutcomeLabel(
   outcome: NonNullable<HakoTurnView["power"]["lastScream"]>["outcome"],
 ): string {
@@ -3168,6 +3537,19 @@ function isDangerousItemId(tileId: string): tileId is DangerousItemId {
     tileId === "ST-ITEM-08" ||
     tileId === "ST-ITEM-09" ||
     tileId === "ST-ITEM-10"
+  );
+}
+
+function isWeaknessTileId(
+  tileId: string,
+): tileId is Extract<
+  GameActionPayload,
+  { type: "setup.weakness" }
+>["weaknessTileId"] {
+  return (
+    tileId === "ST-WEAKNESS-01" ||
+    tileId === "ST-WEAKNESS-02" ||
+    tileId === "ST-WEAKNESS-03"
   );
 }
 

@@ -58,6 +58,11 @@ const dangerousItemIdSchema = z.enum([
   "ST-ITEM-09",
   "ST-ITEM-10",
 ]);
+const weaknessTileIdSchema = z.enum([
+  "ST-WEAKNESS-01",
+  "ST-WEAKNESS-02",
+  "ST-WEAKNESS-03",
+]);
 const powerCardIdSchema = z
   .string()
   .trim()
@@ -81,10 +86,47 @@ export const hakoStartPreviewPayloadSchema = hakoMovePreviewPayloadSchema;
 export const gameActionPayloadSchema = z.discriminatedUnion("type", [
   z
     .object({
+      type: z.literal("setup.safeCombination"),
+      numbers: z
+        .tuple([
+          combinationNumberSchema,
+          combinationNumberSchema,
+          combinationNumberSchema,
+        ])
+        .refine(
+          (numbers) => new Set(numbers).size === numbers.length,
+          "Safe 的三个 Combination 数字必须互不相同。",
+        ),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("setup.weakness"),
+      weaknessTileId: weaknessTileIdSchema,
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("setup.bones"),
+      shadowId: shadowIdSchema,
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
       type: z.literal("setup.hakoStart.choose"),
       roomId: roomIdSchema,
       shadowId: shadowIdSchema,
       tileId: storyTileIdSchema,
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("setup.initialPower"),
+      cardId: powerCardIdSchema,
       actionId: actionIdSchema,
     })
     .strict(),

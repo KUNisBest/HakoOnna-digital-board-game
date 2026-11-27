@@ -20,6 +20,12 @@ export type HakoTurnSubPhase =
   | "POWER_ACTIVATE"
   | "MOVE"
   | "HAKO_TURN_END";
+export type SetupSubPhase =
+  | "SAFE_COMBINATION"
+  | "WEAKNESS"
+  | "BONES"
+  | "HAKO_START"
+  | "INITIAL_POWER";
 export type DangerousItemId =
   | "ST-ITEM-08"
   | "ST-ITEM-09"
@@ -175,6 +181,33 @@ export interface HakoStartPreview {
   shadows: HakoStartPreviewShadow[];
 }
 
+export interface SetupBonesCandidate {
+  shadowId: string;
+  roomId: string;
+  roomName: string;
+  label: string | null;
+}
+
+export interface WaitingSetupView {
+  status: "waiting";
+  message: "箱女正在秘密布置。";
+}
+
+/** 当前设置步骤及其私有候选只发送给箱女本人。 */
+export interface HakoSetupView {
+  status: "hako";
+  step: SetupSubPhase;
+  stepNumber: number;
+  totalSteps: 5;
+  safeCombinationOptions: number[];
+  weaknessOptions: StoryTileSnapshot[];
+  bonesCandidates: SetupBonesCandidate[];
+  initialPowerCandidates: PowerCardSnapshot[];
+  initialPowerDisabledCardIds: string[];
+}
+
+export type SetupView = WaitingSetupView | HakoSetupView;
+
 export type PowerCardGroup = "basic" | "advanced";
 export type PowerVerification = "confirmed" | "pending" | "conflict";
 export type PowerEffectStatus =
@@ -305,6 +338,8 @@ export interface RoomSnapshot {
   canStart: boolean;
   game: PublicNoiseView | null;
   board: PublicBoardView | null;
+  /** 访客仅收到等待视图；箱女收到当前步骤和私有候选。 */
+  setup: SetupView | null;
   hakoStartSetup: HakoStartSetupView | null;
   /** 仅带有待处理拿走/留下选择时出现，并且只发送给调查者。 */
   pendingPeek: PeekResultView | null;

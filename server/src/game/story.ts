@@ -81,8 +81,8 @@ export interface StoryState {
   safeShadowId: string | null;
   safeCombination: number[];
   safeOpened: boolean;
-  weaknessTileId: string;
-  bonesShadowId: string;
+  weaknessTileId: string | null;
+  bonesShadowId: string | null;
   hakoShadowId: string | null;
   /** Hako Onna board LOCATION 槽的私有内容；栈结构为未来切分扩展预留。 */
   locationTiles: LocationTileEntry[];
@@ -199,6 +199,9 @@ const WEAKNESS_TILES: StoryTileDefinition[] = [
   weakness("ST-WEAKNESS-02", "Rusty Chain"),
   weakness("ST-WEAKNESS-03", "Gasoline"),
 ];
+export const WEAKNESS_TILE_IDS: readonly string[] = Object.freeze(
+  WEAKNESS_TILES.map((tile) => tile.id),
+);
 
 const HAKOBITO_TILES: StoryTileDefinition[] = Array.from(
   { length: 4 },
@@ -262,11 +265,13 @@ export const STORY_TILE_IDS: readonly string[] = Object.freeze([
   ...ALL_TILES.keys(),
 ]);
 
-export function createStoryState(
+/**
+ * 生产房间使用这个初始态：Safe 已固定在 Study，但三数字、真正弱点、
+ * 22 张 Shadow 牌堆与 Bones 都等待箱女按顺序秘密设置。
+ */
+export function createPendingStorySetupState(
   board: BoardState,
-  options: StorySetupOptions = {},
 ): StoryState {
-  const shuffle = options.shuffle ?? shuffleValues;
   const slots = Object.fromEntries(
     board.shadowSlots.map((slot) => [slot.shadowId, [] as string[]]),
   );
@@ -274,7 +279,7 @@ export function createStoryState(
     board.shadowSlots.map((slot) => [slot.shadowId, false]),
   );
 
-  // Safe 始终在 Study；其余板块才洗混后填入 Shadow。
+  // Safe 始终在 Study；其余板块在 Safe/Weakness 选择完成后再洗混。
   const safeSlots = board.shadowSlots.filter(
     (slot) => slot.roomId === "study",
   );
@@ -284,63 +289,6 @@ export function createStoryState(
   }
   slots[safeSlot.shadowId] = [SAFE_TILE_ID];
 
-  // 箱女先秘密选择 3 个 Safe 数字，剩余 3 个数字才进入 Shadow 牌堆。
-  const shuffledCombinations = shuffle([...COMBINATION_TILES]);
-  const safeCombination = shuffledCombinations
-    .slice(0, 3)
-    .map((tile) => Number(tile.displayName.split(" ")[1]));
-  const combinationDeck = shuffledCombinations.slice(3);
-  const shuffledWeaknesses = shuffle([...WEAKNESS_TILES]);
-  const weakness = shuffledWeaknesses[0];
-  if (!weakness) {
-    throw new RuleError("WEAKNESS_MISSING", "缺少箱女弱点板块。");
-  }
-  const deck = shuffle([
-    ...DIARY_TILES,
-    ...combinationDeck,
-    ...shuffledWeaknesses.slice(1),
-    ...DISTRIBUTED_ITEMS,
-  ]);
-  if (deck.length !== 22) {
-    throw new RuleError(
-      "INVALID_STORY_DECK",
-      "初始 Shadow 牌堆必须包含 22 张故事板块。",
-    );
-  }
-
-  const remainingSlots = board.shadowSlots.filter(
-    (slot) => slot.shadowId !== safeSlot.shadowId,
-  );
-  const shuffledSlots = shuffle([...remainingSlots]);
-  for (const [index, tile] of deck.entries()) {
-    const slot = shuffledSlots[index];
-    if (!slot) {
-      throw new RuleError("SHADOW_CAPACITY", "Shadow 数量不足。");
-    }
-    slots[slot.shadowId] = [tile.id];
-  }
-
-  // 空板块只在拿走/揭示板块后补位，不参与初始洗牌。
-  const emptyTileIds = EMPTY_TILES.map((tile) => tile.id);
-  const emptySlots = shuffledSlots.slice(deck.length);
-
-  const bonesCandidates = board.shadowSlots.filter(
-    (slot) => slot.shadowId !== safeSlot.shadowId,
-  );
-  // Bones 由箱女秘密放置；若目标已有板块，则把原板块转移到空 Shadow。
-  const bonesSlot = randomItem(bonesCandidates);
-  const occupying = slots[bonesSlot.shadowId] ?? [];
-  if (occupying.length > 0) {
-    const emptySlot = emptySlots.find(
-      (slot) => (slots[slot.shadowId] ?? []).length === 0,
-    );
-    if (!emptySlot) {
-      throw new RuleError("SHADOW_CAPACITY", "无法放置 Bones。");
-    }
-    slots[emptySlot.shadowId] = occupying;
-  }
-  slots[bonesSlot.shadowId] = [BONES_TILE_ID];
-
   return {
     slots,
     faceUp,
@@ -349,12 +297,12 @@ export function createStoryState(
     pendingPeek: null,
     pendingSafe: null,
     lastPeek: {},
-    emptyTileIds,
+    emptyTileIds: EMPTY_TILES.map((tile) => tile.id),
     safeShadowId: safeSlot.shadowId,
-    safeCombination,
+    safeCombination: [],
     safeOpened: false,
-    weaknessTileId: weakness.id,
-    bonesShadowId: bonesSlot.shadowId,
+    weaknessTileId: null,
+    bonesShadowId: null,
     hakoShadowId: null,
     locationTiles: [],
     hakoMoveUsed: false,
@@ -366,6 +314,230 @@ export function createStoryState(
     fireExtinguisherResponse: null,
     fireExtinguisherResult: null,
   };
+}
+
+/**
+ * 既有规则单元测试与确定性房间测试使用的完整设置态。
+ * 生产房间不调用此自动完成包装，而是逐步等待箱女提交选择。
+ */
+export function createStoryState(
+  board: BoardState,
+  options: StorySetupOptions = {},
+): StoryState {
+  const story = createPendingStorySetupState(board);
+  chooseSafeCombination(story, [1, 2, 3]);
+  chooseWeakness(
+    story,
+    board,
+    "ST-WEAKNESS-01",
+    options.shuffle ?? shuffleValues,
+  );
+  const emptyTarget = bonesCandidateSlots(board, story).find(
+    (slot) => (story.slots[slot.shadowId]?.length ?? 0) === 0,
+  );
+  const target =
+    emptyTarget ?? bonesCandidateSlots(board, story)[0];
+  if (!target) {
+    throw new RuleError("SHADOW_CAPACITY", "无法放置 Bones。");
+  }
+  placeBones(story, board, target.shadowId);
+  return story;
+}
+
+export function weaknessTileOptions(): StoryTileSnapshot[] {
+  return WEAKNESS_TILES.map(publicTile);
+}
+
+export function chooseSafeCombination(
+  story: StoryState,
+  numbers: number[],
+): void {
+  if (story.safeCombination.length > 0) {
+    throw new RuleError(
+      "SAFE_COMBINATION_ALREADY_CHOSEN",
+      "Safe 的三个 Combination 数字已经选择。",
+    );
+  }
+  if (
+    numbers.length !== 3 ||
+    new Set(numbers).size !== 3 ||
+    numbers.some(
+      (number) => !Number.isInteger(number) || number < 1 || number > 6,
+    )
+  ) {
+    throw new RuleError(
+      "INVALID_SAFE_COMBINATION_SELECTION",
+      "箱女必须选择三个互不相同的 1 至 6 整数。",
+    );
+  }
+  story.safeCombination = [...numbers];
+}
+
+/**
+ * Weakness 完成后才把剩余 3 Combination、剩余 2 Weakness、10 Diary
+ * 与 7 个普通 Item 组成 22 张 Shadow 牌堆。
+ */
+export function chooseWeakness(
+  story: StoryState,
+  board: BoardState,
+  weaknessTileId: string,
+  shuffle: <T>(values: T[]) => T[] = shuffleValues,
+): void {
+  if (story.weaknessTileId) {
+    throw new RuleError(
+      "WEAKNESS_ALREADY_CHOSEN",
+      "箱女的真实弱点已经选择。",
+    );
+  }
+  if (story.safeCombination.length !== 3) {
+    throw new RuleError(
+      "SAFE_COMBINATION_REQUIRED",
+      "必须先完成 Safe 的三个 Combination 数字。",
+    );
+  }
+  if (!WEAKNESS_TILES.some((tile) => tile.id === weaknessTileId)) {
+    throw new RuleError(
+      "INVALID_WEAKNESS_TILE",
+      "真实弱点必须是三张已确认 Weakness 板块之一。",
+    );
+  }
+  if (
+    Object.entries(story.slots).some(
+      ([shadowId, tileIds]) =>
+        shadowId !== story.safeShadowId && tileIds.length > 0,
+    )
+  ) {
+    throw new RuleError(
+      "STORY_DECK_ALREADY_DEALT",
+      "初始 Shadow 牌堆已经形成。",
+    );
+  }
+
+  const safeNumbers = new Set(story.safeCombination);
+  const combinationDeck = COMBINATION_TILES.filter(
+    (tile) => !safeNumbers.has(Number(tile.displayName.split(" ")[1])),
+  );
+  if (combinationDeck.length !== 3) {
+    throw new RuleError(
+      "INVALID_COMBINATION_DECK",
+      "Safe 选择后必须只剩三张 Combination 板块。",
+    );
+  }
+  const weaknessDeck = WEAKNESS_TILES.filter(
+    (tile) => tile.id !== weaknessTileId,
+  );
+  const sourceDeck = [
+    ...DIARY_TILES,
+    ...combinationDeck,
+    ...weaknessDeck,
+    ...DISTRIBUTED_ITEMS,
+  ];
+  const sourceIds = new Set(sourceDeck.map((tile) => tile.id));
+  const deck = shuffle([...sourceDeck]);
+  if (
+    deck.length !== 22 ||
+    new Set(deck.map((tile) => tile.id)).size !== 22 ||
+    deck.some((tile) => !sourceIds.has(tile.id))
+  ) {
+    throw new RuleError(
+      "INVALID_STORY_DECK",
+      "初始 Shadow 牌堆必须包含 22 张唯一故事板块。",
+    );
+  }
+
+  const remainingSlots = board.shadowSlots.filter(
+    (slot) => slot.shadowId !== story.safeShadowId,
+  );
+  const shuffledSlots = shuffle([...remainingSlots]);
+  if (
+    shuffledSlots.length !== remainingSlots.length ||
+    new Set(shuffledSlots.map((slot) => slot.shadowId)).size !==
+      remainingSlots.length ||
+    shuffledSlots.some(
+      (slot) =>
+        !remainingSlots.some(
+          (candidate) => candidate.shadowId === slot.shadowId,
+        ),
+    )
+  ) {
+    throw new RuleError(
+      "INVALID_SHADOW_SHUFFLE",
+      "Shadow 洗牌结果不能新增、丢失或重复位置。",
+    );
+  }
+  story.weaknessTileId = weaknessTileId;
+  for (const [index, tile] of deck.entries()) {
+    const slot = shuffledSlots[index];
+    if (!slot) {
+      throw new RuleError("SHADOW_CAPACITY", "Shadow 数量不足。");
+    }
+    story.slots[slot.shadowId] = [tile.id];
+  }
+}
+
+export function bonesCandidateSlots(
+  board: BoardState,
+  story: StoryState,
+): ShadowSlot[] {
+  if (!story.safeShadowId) {
+    throw new RuleError("SAFE_SLOT_MISSING", "Safe 的 Shadow 尚未确定。");
+  }
+  return board.shadowSlots.filter(
+    (slot) => slot.shadowId !== story.safeShadowId,
+  );
+}
+
+export function placeBones(
+  story: StoryState,
+  board: BoardState,
+  shadowId: string,
+): void {
+  if (story.bonesShadowId) {
+    throw new RuleError("BONES_ALREADY_PLACED", "Bones 已经秘密放置。");
+  }
+  if (!story.weaknessTileId) {
+    throw new RuleError(
+      "WEAKNESS_REQUIRED",
+      "必须先完成真实 Weakness 选择。",
+    );
+  }
+  if (!story.safeShadowId) {
+    throw new RuleError("SAFE_SLOT_MISSING", "Safe 的 Shadow 尚未确定。");
+  }
+  if (shadowId === story.safeShadowId) {
+    throw new RuleError(
+      "BONES_SAFE_SHADOW_FORBIDDEN",
+      "Bones 不能放在包含 Safe 的 Shadow。",
+    );
+  }
+  const target = board.shadowSlots.find(
+    (slot) => slot.shadowId === shadowId,
+  );
+  if (!target) {
+    throw new RuleError(
+      "INVALID_BONES_SHADOW",
+      "Bones 目标必须是当前地图上的 Shadow。",
+    );
+  }
+  const occupying = story.slots[shadowId] ?? [];
+  if (occupying.length > 0) {
+    const emptySlot = board.shadowSlots.find(
+      (slot) =>
+        slot.shadowId !== story.safeShadowId &&
+        (story.slots[slot.shadowId]?.length ?? 0) === 0,
+    );
+    if (!emptySlot) {
+      throw new RuleError(
+        "BONES_DISPLACEMENT_FAILED",
+        "Bones 目标已有板块，但没有可接收该板块的空 Shadow。",
+      );
+    }
+    story.slots[emptySlot.shadowId] = [...occupying];
+    story.faceUp[emptySlot.shadowId] = false;
+  }
+  story.slots[shadowId] = [BONES_TILE_ID];
+  story.faceUp[shadowId] = false;
+  story.bonesShadowId = shadowId;
 }
 
 export function createHakoStartPreview(
@@ -1707,12 +1879,4 @@ function shuffleValues<T>(values: T[]): T[] {
     values[swapIndex] = value;
   }
   return values;
-}
-
-function randomItem<T>(items: T[]): T {
-  const item = items[Math.floor(Math.random() * items.length)];
-  if (item === undefined) {
-    throw new RuleError("EMPTY_SELECTION", "无法从空列表中选择暗格。");
-  }
-  return item;
 }
