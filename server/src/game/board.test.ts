@@ -14,7 +14,6 @@ import {
 function createTestBoard() {
   return createBoard({
     shuffle: (tileIds) => [...tileIds],
-    selectHakoStart: () => "red-bedroom",
   });
 }
 
@@ -121,4 +120,136 @@ test("Living Room exposes all three drawn Shadow slots", () => {
   assert.equal(shadows.length, 3);
   assert.ok(shadows.some((slot) => slot.y < 30));
   assert.equal(shadows.filter((slot) => slot.y > 70).length, 2);
+});
+
+test("only Red Bedroom and Kid's Bedroom publish GRUDGE markers", () => {
+  const rooms = publicBoardRooms();
+  const grudged = rooms
+    .filter((room) => room.grudge)
+    .map((room) => room.roomId)
+    .sort();
+
+  assert.deepEqual(grudged, ["kids-bedroom", "red-bedroom"]);
+  assert.ok(
+    rooms
+      .filter((room) => room.grudge)
+      .every((room) =>
+        room.markers.some((marker) => marker.kind === "grudge"),
+      ),
+  );
+});
+
+test("stairway and Entrance markers point to confirmed rooms and floors", () => {
+  const rooms = publicBoardRooms();
+  const stairways = rooms.flatMap((room) =>
+    room.markers
+      .filter((marker) => marker.kind === "stairway")
+      .map((marker) => ({
+        roomId: room.roomId,
+        label: marker.label,
+        floor: marker.destinationFloor,
+      })),
+  );
+
+  assert.deepEqual(
+    stairways.sort((left, right) => left.roomId.localeCompare(right.roomId)),
+    [
+      {
+        roomId: "1f-hall",
+        label: "2F",
+        floor: "second",
+      },
+      {
+        roomId: "2f-hall",
+        label: "1F",
+        floor: "first",
+      },
+      {
+        roomId: "basement",
+        label: "1F",
+        floor: "first",
+      },
+      {
+        roomId: "storage-room",
+        label: "B",
+        floor: "basement",
+      },
+    ],
+  );
+
+  const hall = rooms.find((room) => room.roomId === "1f-hall");
+  assert.deepEqual(hall?.entrances, ["Entrance"]);
+  assert.ok(
+    hall?.markers.some(
+      (marker) =>
+        marker.kind === "entrance" && marker.label === "Entrance",
+    ),
+  );
+  assert.equal(
+    rooms.some((room) => room.roomId === "entrance"),
+    false,
+  );
+});
+
+test("confirmed Shadow labels remain bound to their tile-relative Shadow IDs", () => {
+  const board = createTestBoard();
+  const byId = new Map(
+    board.shadowSlots.map((shadow) => [shadow.shadowId, shadow]),
+  );
+
+  assert.equal(
+    byId.get("living-room-shadow-1")?.label,
+    "UNDER THE 3-SEAT SOFA",
+  );
+  assert.equal(
+    byId.get("living-room-shadow-2")?.label,
+    "INSIDE THE LARGE VASE",
+  );
+  assert.equal(
+    byId.get("living-room-shadow-3")?.label,
+    "INSIDE THE GRAMOPHONE",
+  );
+  assert.equal(
+    byId.get("kids-bedroom-shadow-4")?.label,
+    "UNDERNEATH THE TOYS",
+  );
+  assert.equal(
+    byId.get("kitchen-shadow-2")?.label,
+    "IN THE SINK",
+  );
+  assert.equal(
+    byId.get("kids-bedroom-shadow-1")?.label,
+    "IN THE SINK",
+  );
+  assert.equal(
+    byId.get("basement-shadow-1")?.label,
+    "INSIDE A SMELLY OIL DRUM",
+  );
+  assert.equal(byId.get("study-shadow-1")?.label, null);
+  assert.equal(
+    byId.get("study-shadow-1")?.labelVerification,
+    "pending",
+  );
+});
+
+test("map metadata stays attached to the shuffled tile and room identity", () => {
+  const board = createBoard({
+    shuffle: (tileIds) => [...tileIds].reverse(),
+  });
+  const rooms = publicBoardRooms();
+  const kids = rooms.find((room) => room.roomId === "kids-bedroom");
+  const kidsTile = board.tiles.find((tile) => tile.tileId === "kids");
+  const kidsShadows = board.shadowSlots.filter(
+    (shadow) => shadow.roomId === "kids-bedroom",
+  );
+
+  assert.ok(kidsTile);
+  assert.equal(kids?.tileId, "kids");
+  assert.ok(
+    kidsShadows.every((shadow) => shadow.tileId === kidsTile.tileId),
+  );
+  assert.equal(
+    kidsShadows.filter((shadow) => shadow.label === "IN THE SINK").length,
+    1,
+  );
 });

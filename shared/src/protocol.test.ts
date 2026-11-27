@@ -33,6 +33,13 @@ test("display names are trimmed and payloads reject invalid values", () => {
 test("all supported game actions require a usable actionId", () => {
   const actions = [
     {
+      type: "setup.hakoStart.choose",
+      roomId: "kids-bedroom",
+      shadowId: "kids-bedroom-shadow-1",
+      tileId: "ST-DIARY-01",
+      actionId: "action-000",
+    },
+    {
       type: "noise.flip",
       cardPosition: 0,
       actionId: "action-001",

@@ -9,6 +9,7 @@ import type {
   FireExtinguisherResultView,
   GameActionPayload,
   HakoMovePreview,
+  HakoStartPreview,
   HakoTurnView,
   HakobitoMovePreview,
   HakobitoTurnView,
@@ -27,6 +28,7 @@ import type {
 } from "@hako/shared";
 
 import {
+  HAKO_START_ROOM_IDS,
   availableMoves,
   boardLinks,
   connectedRoomIds,
@@ -67,6 +69,7 @@ import {
   clearHakoPreview,
   createHakobitoFromDeath,
   createHakobitoMovePreview,
+  createHakoStartPreview,
   createStoryState,
   createHakoMovePreview,
   currentFireExtinguisherResponder,
@@ -84,6 +87,7 @@ import {
   peekShadow,
   planDangerousItemUse,
   pendingPeekView,
+  placeHakoStart,
   publicShadows,
   resetPeekState,
   resetHakoMoveState,
@@ -156,9 +160,10 @@ export interface RoomManagerOptions {
   shuffleCards?: ShuffleCards;
   selectHakoOnna?: HakoSelector;
   shuffleRooms?: (tileIds: string[]) => string[];
-  selectHakoStart?: (roomIds: string[]) => string;
   shuffleStoryTiles?: <T>(values: T[]) => T[];
   shufflePowers?: <T>(values: T[]) => T[];
+  /** 仅测试可跳过人工起点设置；生产默认 false。 */
+  autoCompleteHakoStartSetup?: boolean;
   /** 测试可注入确定性的故事状态；生产环境始终使用 createStoryState。 */
   storyStateFactory?: (board: BoardState) => StoryState;
   /** 测试可注入确定性的 Power 手牌与牌堆。 */
@@ -182,11 +187,11 @@ export class RoomManager {
   readonly #shuffleCards: ShuffleCards | undefined;
   readonly #selectHakoOnna: HakoSelector;
   readonly #shuffleRooms: ((tileIds: string[]) => string[]) | undefined;
-  readonly #selectHakoStart: ((roomIds: string[]) => string) | undefined;
   readonly #shuffleStoryTiles: (<T>(values: T[]) => T[]) | undefined;
   readonly #storyStateFactory: ((board: BoardState) => StoryState) | undefined;
   readonly #shufflePowers: (<T>(values: T[]) => T[]) | undefined;
   readonly #powerStateFactory: (() => PowerState) | undefined;
+  readonly #autoCompleteHakoStartSetup: boolean;
   readonly #now: () => number;
 
   constructor(options: RoomManagerOptions = {}) {
@@ -195,11 +200,12 @@ export class RoomManager {
     this.#selectHakoOnna =
       options.selectHakoOnna ?? ((playerIds) => randomItem(playerIds));
     this.#shuffleRooms = options.shuffleRooms;
-    this.#selectHakoStart = options.selectHakoStart;
     this.#shuffleStoryTiles = options.shuffleStoryTiles;
     this.#storyStateFactory = options.storyStateFactory;
     this.#shufflePowers = options.shufflePowers;
     this.#powerStateFactory = options.powerStateFactory;
+    this.#autoCompleteHakoStartSetup =
+      options.autoCompleteHakoStartSetup ?? false;
     this.#now = options.now ?? Date.now;
   }
 
@@ -309,9 +315,6 @@ export class RoomManager {
     const visitorOrder = playerIds.filter((id) => id !== hakoOnnaId);
     const board = createBoard({
       ...(this.#shuffleRooms ? { shuffle: this.#shuffleRooms } : {}),
-      ...(this.#selectHakoStart
-        ? { selectHakoStart: this.#selectHakoStart }
-        : {}),
     });
     placeVisitors(board, visitorOrder);
     room.game = createNoiseGame({
@@ -339,8 +342,16 @@ export class RoomManager {
         );
     room.revision = 0;
     room.processedActions = {};
-    room.status = "playing";
-    this.#appendLog(room, "游戏开始，杂音牌已按 3×2 面朝下排列。");
+    room.status = this.#autoCompleteHakoStartSetup ? "playing" : "setup";
+    if (this.#autoCompleteHakoStartSetup) {
+      this.#completeHakoStartSetup(room);
+    }
+    this.#appendLog(
+      room,
+      this.#autoCompleteHakoStartSetup
+        ? "游戏开始，杂音牌已按 3×2 面朝下排列。"
+        : "游戏开始：所有访客闭眼，等待箱女秘密选择 GRUDGE 起始位置。",
+    );
     this.#touch(room);
     return this.#snapshotFor(room, playerId);
   }
@@ -352,15 +363,6 @@ export class RoomManager {
   ): ActionResult {
     const room = this.#requireRoom(roomCode);
     this.#requirePlayer(room, playerId);
-    if (
-      room.status !== "playing" ||
-      !room.game ||
-      !room.board ||
-      !room.story ||
-      !room.powers
-    ) {
-      throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
-    }
 
     // 房间层统一检查 actionId，防止不同子系统之间复用同一标识。
     const signature = actionSignature(action, playerId);
@@ -376,6 +378,70 @@ export class RoomManager {
         snapshot: this.#snapshotFor(room, playerId),
         duplicate: true,
       };
+    }
+
+    if (room.status === "setup") {
+      if (
+        !room.game ||
+        !room.board ||
+        !room.story ||
+        !room.powers
+      ) {
+        throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
+      }
+      if (action.type !== "setup.hakoStart.choose") {
+        throw new RuleError(
+          "SETUP_HAKO_START_PENDING",
+          "箱女尚未完成秘密起始位置设置。",
+        );
+      }
+      if (room.game.hakoOnnaId !== playerId) {
+        throw new RuleError(
+          "NOT_HAKO_ONNA",
+          "只有箱女本人可以选择起始位置。",
+        );
+      }
+
+      const nextBoard = structuredClone(room.board);
+      const nextStory = structuredClone(room.story);
+      placeHakoStart(
+        nextBoard,
+        nextStory,
+        action.roomId,
+        action.shadowId,
+        action.tileId,
+      );
+      Object.assign(room.board, nextBoard);
+      Object.assign(room.story, nextStory);
+      room.status = "playing";
+      room.revision += 1;
+      room.processedActions[action.actionId] = signature;
+      this.#appendLog(
+        room,
+        "箱女已完成秘密起始位置设置，所有访客可以睁眼。",
+      );
+      this.#touch(room);
+      return {
+        snapshot: this.#snapshotFor(room, playerId),
+        duplicate: false,
+      };
+    }
+
+    if (action.type === "setup.hakoStart.choose") {
+      throw new RuleError(
+        "HAKO_START_ALREADY_CHOSEN",
+        "箱女的秘密起始位置已经设置。",
+      );
+    }
+
+    if (
+      room.status !== "playing" ||
+      !room.game ||
+      !room.board ||
+      !room.story ||
+      !room.powers
+    ) {
+      throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
     }
 
     if (room.game.phase === "GAME_OVER") {
@@ -599,6 +665,12 @@ export class RoomManager {
     if (action.type === "hako.scream") {
       const { game, board, story, powers } = this.#requireStoryGame(room);
       this.#requireHakoPowerActor(game, playerId);
+      if (!board.hakoRoomId) {
+        throw new RuleError(
+          "HAKO_START_NOT_READY",
+          "箱女的秘密起始位置尚未设置。",
+        );
+      }
       const resolved = screamPower(
         powers,
         board.hakoRoomId,
@@ -1087,6 +1159,33 @@ export class RoomManager {
     };
   }
 
+  previewHakoStart(
+    roomCode: string,
+    playerId: string,
+    roomId: string,
+  ): HakoStartPreview {
+    const room = this.#requireRoom(roomCode);
+    this.#requirePlayer(room, playerId);
+    if (
+      room.status !== "setup" ||
+      !room.game ||
+      !room.board ||
+      !room.story
+    ) {
+      throw new RuleError(
+        "HAKO_START_NOT_PENDING",
+        "当前没有等待处理的箱女起始位置设置。",
+      );
+    }
+    if (room.game.hakoOnnaId !== playerId) {
+      throw new RuleError(
+        "NOT_HAKO_ONNA",
+        "只有箱女本人可以查看起始房间的板块。",
+      );
+    }
+    return createHakoStartPreview(room.board, room.story, roomId);
+  }
+
   previewHakoMove(
     roomCode: string,
     playerId: string,
@@ -1344,6 +1443,39 @@ export class RoomManager {
     }
   }
 
+  /**
+   * 仅供既有测试夹具与创建后的确定性验证使用。
+   * 生产默认不会调用，正式起点必须由箱女提交 actionId。
+   */
+  #completeHakoStartSetup(room: RoomRecord): void {
+    if (!room.board || !room.story) {
+      throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
+    }
+    for (const roomId of HAKO_START_ROOM_IDS) {
+      for (const shadow of room.board.shadowSlots.filter(
+        (slot) => slot.roomId === roomId,
+      )) {
+        const tileId = room.story.slots[shadow.shadowId]?.find(
+          (candidate) => !candidate.startsWith("ST-EMPTY-"),
+        );
+        if (tileId) {
+          placeHakoStart(
+            room.board,
+            room.story,
+            roomId,
+            shadow.shadowId,
+            tileId,
+          );
+          return;
+        }
+      }
+    }
+    throw new RoomError(
+      "HAKO_START_SELECTION_MISSING",
+      "无法为测试夹具找到合法的箱女起始板块。",
+    );
+  }
+
   #requireHakoPowerActor(
     game: NoiseGameState,
     playerId: string,
@@ -1366,6 +1498,12 @@ export class RoomManager {
     board: BoardState,
     powers: PowerState,
   ): string[] {
+    if (!board.hakoRoomId) {
+      throw new RuleError(
+        "HAKO_START_NOT_READY",
+        "箱女的秘密起始位置尚未设置。",
+      );
+    }
     const rules = hakoMoveRules(powers);
     return rules.canMoveToAnyRoomOnFloor
       ? roomIdsForFloor(board, board.hakoRoomId)
@@ -1522,7 +1660,9 @@ export class RoomManager {
 
   #snapshotFor(room: RoomRecord, viewerId: string): RoomSnapshot {
     const viewer = this.#requirePlayer(room, viewerId);
-    const game = room.game ? publicNoiseView(room.game) : null;
+    const isSetup = room.status === "setup";
+    const game =
+      !isSetup && room.game ? publicNoiseView(room.game) : null;
     const viewerHakobitoState =
       room.board && room.story && room.game?.phase === "HAKO_TURN"
         ? hakobitoTurnView(
@@ -1536,11 +1676,12 @@ export class RoomManager {
       room.story && room.game?.phase === "FIRE_EXTINGUISHER_RESPONSE"
         ? currentFireExtinguisherResponder(room.story)
         : null;
-    const canAct =
-      game?.phase !== "GAME_OVER" &&
-      (game?.actorId === viewerId ||
-        fireResponderId === viewerId ||
-        (viewerHakobitoState?.allowedActions.length ?? 0) > 0);
+    const canAct = isSetup
+      ? viewer.role === "hako-onna"
+      : game?.phase !== "GAME_OVER" &&
+        (game?.actorId === viewerId ||
+          fireResponderId === viewerId ||
+          (viewerHakobitoState?.allowedActions.length ?? 0) > 0);
     let board: PublicBoardView | null = null;
     let pendingPeek: PeekResultView | null = null;
     let lastPeek: PeekResultView | null = null;
@@ -1555,10 +1696,10 @@ export class RoomManager {
       room.story?.fireExtinguisherResult ?? null;
     let hakoState: HakoTurnView | null = null;
     let hakobitoState: HakobitoTurnView | null = null;
-    let powerTable = room.powers
+    let powerTable = !isSetup && room.powers
       ? publicPowerTableView(room.powers)
       : null;
-    let lastScream = room.powers
+    let lastScream = !isSetup && room.powers
       ? publicScreamView(room.powers)
       : null;
     // 同一份房间状态按查看者重新裁剪，隐藏内容和动作权限不共享。
@@ -1566,6 +1707,7 @@ export class RoomManager {
       const pending = room.story.pendingPeek !== null;
       const pendingSafe = room.story.pendingSafe !== null;
       const moves =
+        !isSetup &&
         canAct &&
         room.game.phase === "VISITOR_MAIN_ACTION" &&
         !pending &&
@@ -1578,6 +1720,7 @@ export class RoomManager {
             )
           : [];
       const canPeek =
+        !isSetup &&
         canAct &&
         room.game.phase === "VISITOR_MAIN_ACTION" &&
         !pending &&
@@ -1765,6 +1908,13 @@ export class RoomManager {
         room.players.every((player) => player.connected),
       game,
       board,
+      hakoStartSetup: isSetup
+        ? {
+            phase: "SETUP_HAKO_START",
+            candidateRoomIds: [...HAKO_START_ROOM_IDS],
+            canChoose: viewer.role === "hako-onna",
+          }
+        : null,
       pendingPeek,
       lastPeek,
       yourTiles,
@@ -1870,6 +2020,8 @@ function actionSignature(
   playerId: string,
 ): string {
   switch (action.type) {
+    case "setup.hakoStart.choose":
+      return `${action.type}:${playerId}:${action.roomId}:${action.shadowId}:${action.tileId}`;
     case "noise.flip":
     case "noise.pass":
       return `${action.type}:${playerId}:${action.cardPosition}`;

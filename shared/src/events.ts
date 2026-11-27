@@ -1,6 +1,7 @@
 import type {
   ActionResult,
   ClientSession,
+  HakoStartPreview,
   HakoMovePreview,
   HakobitoMovePreview,
   ReconnectResponse,
@@ -10,6 +11,7 @@ import type {
 import type {
   CreateRoomPayload,
   GameActionPayload,
+  HakoStartPreviewPayload,
   HakoMovePreviewPayload,
   HakobitoMovePreviewPayload,
   JoinRoomPayload,
@@ -38,6 +40,10 @@ export interface ClientToServerEvents {
   "game.action": (
     payload: GameActionPayload,
     respond: (ack: SocketAck<ActionResult>) => void,
+  ) => void;
+  "setup.hakoStart.preview": (
+    payload: HakoStartPreviewPayload,
+    respond: (ack: SocketAck<HakoStartPreview>) => void,
   ) => void;
   "hako.move.preview": (
     payload: HakoMovePreviewPayload,

@@ -1,6 +1,6 @@
 import type { MapLinkSnapshot, PublicBoardView } from "./board.ts";
 
-export type RoomStatus = "lobby" | "playing";
+export type RoomStatus = "lobby" | "setup" | "playing";
 export type PlayerRole =
   | "unassigned"
   | "hako-onna"
@@ -153,6 +153,28 @@ export interface HakoMovePreview {
   shadows: HakoMovePreviewShadow[];
 }
 
+/** 公开的起始设置状态；候选房间不包含箱女最终选择。 */
+export interface HakoStartSetupView {
+  phase: "SETUP_HAKO_START";
+  candidateRoomIds: string[];
+  canChoose: boolean;
+}
+
+export interface HakoStartPreviewShadow {
+  shadowId: string;
+  roomId: string;
+  label: string | null;
+  labelVerification: "confirmed" | "pending";
+  tiles: StoryTileSnapshot[];
+}
+
+/** 只通过箱女本人的预览回执发送，不进入公共快照。 */
+export interface HakoStartPreview {
+  roomId: string;
+  roomName: string;
+  shadows: HakoStartPreviewShadow[];
+}
+
 export type PowerCardGroup = "basic" | "advanced";
 export type PowerVerification = "confirmed" | "pending" | "conflict";
 export type PowerEffectStatus =
@@ -231,9 +253,16 @@ export interface PublicPowerTableView {
   doorBarrier: DoorBarrierView | null;
 }
 
+export interface LocationTileView {
+  tile: StoryTileSnapshot;
+  faceUp: boolean;
+}
+
 export interface HakoTurnView {
   currentRoomId: string;
   currentShadowId: string;
+  /** 仅箱女本人可见的 LOCATION 栈内容。 */
+  locationTiles: LocationTileView[];
   legalRoomIds: string[];
   canMove: boolean;
   moveUsed: boolean;
@@ -276,6 +305,7 @@ export interface RoomSnapshot {
   canStart: boolean;
   game: PublicNoiseView | null;
   board: PublicBoardView | null;
+  hakoStartSetup: HakoStartSetupView | null;
   /** 仅带有待处理拿走/留下选择时出现，并且只发送给调查者。 */
   pendingPeek: PeekResultView | null;
   /** 保留调查者最近一次私有查看结果，重连后仍可查看。 */

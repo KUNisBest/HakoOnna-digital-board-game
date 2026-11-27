@@ -4,6 +4,7 @@ import type {
   DangerousItemUseResultView,
   FireExtinguisherResultView,
   HakoMovePreview,
+  HakoStartPreview,
   HakoTurnView,
   HakobitoMovePreview,
   HakobitoTurnView,
@@ -15,9 +16,11 @@ import type {
 } from "@hako/shared";
 
 import {
+  HAKO_START_ROOM_IDS,
   type BoardState,
   type ShadowSlot,
   connectedRoomIds,
+  roomName,
 } from "./board.ts";
 import { RuleError } from "../rules/noise.ts";
 
@@ -80,7 +83,7 @@ export interface StoryState {
   safeOpened: boolean;
   weaknessTileId: string;
   bonesShadowId: string;
-  hakoShadowId: string;
+  hakoShadowId: string | null;
   /** Hako Onna board LOCATION 槽的私有内容；栈结构为未来切分扩展预留。 */
   locationTiles: LocationTileEntry[];
   hakoMoveUsed: boolean;
@@ -338,24 +341,6 @@ export function createStoryState(
   }
   slots[bonesSlot.shadowId] = [BONES_TILE_ID];
 
-  // 箱女从 Red Bedroom 或 Kid's Bedroom 的已有板块中替换一个位置。
-  const hakoStartSlots = board.shadowSlots.filter(
-    (slot) =>
-      slot.roomId === board.hakoRoomId &&
-      slot.shadowId !== safeSlot.shadowId &&
-      slot.shadowId !== bonesSlot.shadowId &&
-      (slots[slot.shadowId]?.length ?? 0) > 0,
-  );
-  const hakoSlot = randomItem(hakoStartSlots);
-  const hakoOccupants = slots[hakoSlot.shadowId] ?? [];
-  const hakoFaceUp = faceUp[hakoSlot.shadowId] ?? false;
-  const locationTiles = hakoOccupants
-    .filter((tileId) => tileId !== "ST-HAKO-01")
-    .map((tileId) => ({ tileId, faceUp: hakoFaceUp }));
-  hakoOccupants.splice(0, hakoOccupants.length, "ST-HAKO-01");
-  slots[hakoSlot.shadowId] = hakoOccupants;
-  faceUp[hakoSlot.shadowId] = false;
-
   return {
     slots,
     faceUp,
@@ -370,8 +355,8 @@ export function createStoryState(
     safeOpened: false,
     weaknessTileId: weakness.id,
     bonesShadowId: bonesSlot.shadowId,
-    hakoShadowId: hakoSlot.shadowId,
-    locationTiles,
+    hakoShadowId: null,
+    locationTiles: [],
     hakoMoveUsed: false,
     hakoMovesUsed: 0,
     hakoMoveFinished: false,
@@ -381,6 +366,107 @@ export function createStoryState(
     fireExtinguisherResponse: null,
     fireExtinguisherResult: null,
   };
+}
+
+export function createHakoStartPreview(
+  board: BoardState,
+  story: StoryState,
+  roomId: string,
+): HakoStartPreview {
+  assertHakoStartRoom(roomId);
+  if (story.hakoShadowId) {
+    throw new RuleError(
+      "HAKO_START_ALREADY_CHOSEN",
+      "箱女的秘密起始位置已经设置。",
+    );
+  }
+  return {
+    roomId,
+    roomName: roomName(roomId),
+    shadows: board.shadowSlots
+      .filter((slot) => slot.roomId === roomId)
+      .map((slot) => ({
+        shadowId: slot.shadowId,
+        roomId: slot.roomId,
+        label: slot.label,
+        labelVerification: slot.labelVerification,
+        tiles: (story.slots[slot.shadowId] ?? []).map((tileId) =>
+          publicTile(requireTile(tileId)),
+        ),
+      })),
+  };
+}
+
+/**
+ * 官方设置第 12 步：箱女查看 GRUDGE 房间中的板块，把一个板块放入
+ * LOCATION，再把 Hako Onna 板块面朝下放到腾出的 Shadow。
+ * 调用方应先复制棋盘和故事状态，校验失败时不要提交部分结果。
+ */
+export function placeHakoStart(
+  board: BoardState,
+  story: StoryState,
+  roomId: string,
+  shadowId: string,
+  tileId: string,
+): void {
+  assertHakoStartRoom(roomId);
+  if (story.hakoShadowId) {
+    throw new RuleError(
+      "HAKO_START_ALREADY_CHOSEN",
+      "箱女的秘密起始位置已经设置。",
+    );
+  }
+  const shadow = board.shadowSlots.find(
+    (candidate) => candidate.shadowId === shadowId,
+  );
+  if (!shadow || shadow.roomId !== roomId) {
+    throw new RuleError(
+      "HAKO_START_SHADOW_NOT_IN_ROOM",
+      "所选 Shadow 不属于箱女的起始房间。",
+    );
+  }
+  const tileIds = story.slots[shadowId] ?? [];
+  if (!tileIds.includes(tileId)) {
+    throw new RuleError(
+      "HAKO_START_TILE_NOT_IN_SHADOW",
+      "所选故事板块不在该 Shadow 中。",
+    );
+  }
+  const selectedTile = requireTile(tileId);
+  if (
+    selectedTile.category === "hako-onna" ||
+    selectedTile.category === "hakobito" ||
+    selectedTile.category === "empty"
+  ) {
+    throw new RuleError(
+      "HAKO_START_TILE_INVALID",
+      "起始位置必须选择一个可替换的普通故事板块。",
+    );
+  }
+
+  const faceUp = story.faceUp[shadowId] ?? false;
+  const remaining = tileIds.filter((candidate) => candidate !== tileId);
+  story.slots[shadowId] = [...remaining, HAKO_TILE_ID];
+  story.faceUp[shadowId] = false;
+  story.locationTiles = [{ tileId, faceUp }];
+  story.hakoShadowId = shadowId;
+  board.hakoRoomId = roomId;
+  story.safeShadowId = findTileShadow(story, SAFE_TILE_ID);
+}
+
+function assertHakoStartRoom(
+  roomId: string,
+): asserts roomId is (typeof HAKO_START_ROOM_IDS)[number] {
+  if (
+    !HAKO_START_ROOM_IDS.includes(
+      roomId as (typeof HAKO_START_ROOM_IDS)[number],
+    )
+  ) {
+    throw new RuleError(
+      "INVALID_HAKO_START_ROOM",
+      "箱女必须从 Red Bedroom 或 Kid's Bedroom 开始。",
+    );
+  }
 }
 
 export function createHakobitoFromDeath(
@@ -449,6 +535,8 @@ export function publicShadows(
       shadowId: slot.shadowId,
       roomId: slot.roomId,
       mapTileId: slot.tileId,
+      label: slot.label,
+      labelVerification: slot.labelVerification,
       x: slot.x,
       y: slot.y,
       occupied: tileIds.length > 0,
@@ -471,6 +559,12 @@ export function createHakoMovePreview(
   legalRoomIds?: readonly string[],
 ): HakoMovePreview {
   const currentShadow = story.hakoShadowId;
+  if (!currentShadow || !board.hakoRoomId) {
+    throw new RuleError(
+      "HAKO_START_NOT_READY",
+      "箱女的秘密起始位置尚未设置。",
+    );
+  }
   if (!(story.slots[currentShadow] ?? []).includes(HAKO_TILE_ID)) {
     throw new RuleError(
       "HAKO_TILE_MISSING",
@@ -561,6 +655,12 @@ export function hakoTurnView(
     moveLimit?: number;
   } = {},
 ): Omit<HakoTurnView, "power"> {
+  if (!board.hakoRoomId || !story.hakoShadowId) {
+    throw new RuleError(
+      "HAKO_START_NOT_READY",
+      "箱女的秘密起始位置尚未设置。",
+    );
+  }
   const legalRoomIds = options.legalRoomIds
     ? [...options.legalRoomIds]
     : connectedRoomIds(board, board.hakoRoomId);
@@ -579,6 +679,10 @@ export function hakoTurnView(
   return {
     currentRoomId: board.hakoRoomId,
     currentShadowId: story.hakoShadowId,
+    locationTiles: story.locationTiles.map((entry) => ({
+      tile: publicTile(requireTile(entry.tileId)),
+      faceUp: entry.faceUp,
+    })),
     legalRoomIds,
     canMove,
     moveUsed: story.hakoMovesUsed > 0,
@@ -652,6 +756,12 @@ export function moveHakoOnna(
     moveLimit?: number;
   } = {},
 ): void {
+  if (!board.hakoRoomId || !story.hakoShadowId) {
+    throw new RuleError(
+      "HAKO_START_NOT_READY",
+      "箱女的秘密起始位置尚未设置。",
+    );
+  }
   const moveLimit = options.moveLimit ?? 1;
   if (story.hakoMoveFinished || story.hakoMovesUsed >= moveLimit) {
     throw new RuleError(

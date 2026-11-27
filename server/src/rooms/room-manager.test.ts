@@ -26,9 +26,41 @@ function createManager() {
     shuffleRooms: (tileIds) => [...tileIds],
     shuffleStoryTiles: <T>(values: T[]) => [...values],
     selectHakoOnna: (playerIds) => playerIds[2] ?? playerIds[0] ?? "",
-    selectHakoStart: () => "red-bedroom",
+    autoCompleteHakoStartSetup: true,
     now: () => 1_800_000_000_000,
   });
+}
+
+function createManualSetupManager() {
+  let boardState: BoardState | null = null;
+  let storyState: StoryState | null = null;
+  const rooms = new RoomManager({
+    roomCodeFactory: () => "TEST24",
+    shuffleCards: (values) => [...values],
+    shuffleRooms: (tileIds) => [...tileIds],
+    shuffleStoryTiles: <T>(values: T[]) => [...values],
+    selectHakoOnna: (playerIds) => playerIds[2] ?? playerIds[0] ?? "",
+    storyStateFactory: (board) => {
+      const story = createStoryState(board, {
+        shuffle: (values) => [...values],
+      });
+      boardState = board;
+      storyState = story;
+      return story;
+    },
+    now: () => 1_800_000_000_000,
+  });
+  return {
+    rooms,
+    getBoard: (): BoardState => {
+      assert.ok(boardState);
+      return boardState;
+    },
+    getStory: (): StoryState => {
+      assert.ok(storyState);
+      return storyState;
+    },
+  };
 }
 
 function createManagerWithHallTile(tileId: string) {
@@ -38,7 +70,7 @@ function createManagerWithHallTile(tileId: string) {
     shuffleRooms: (tileIds) => [...tileIds],
     shuffleStoryTiles: <T>(values: T[]) => [...values],
     selectHakoOnna: (playerIds) => playerIds[2] ?? playerIds[0] ?? "",
-    selectHakoStart: () => "red-bedroom",
+    autoCompleteHakoStartSetup: true,
     storyStateFactory: (board) => {
       const story = createStoryState(board, {
         shuffle: (values) => [...values],
@@ -67,7 +99,7 @@ function createManagerWithStoryState(
     shuffleRooms: (tileIds) => [...tileIds],
     shuffleStoryTiles: <T>(values: T[]) => [...values],
     selectHakoOnna: (playerIds) => playerIds[2] ?? playerIds[0] ?? "",
-    selectHakoStart: () => "red-bedroom",
+    autoCompleteHakoStartSetup: true,
     storyStateFactory: (board) => {
       const story = createStoryState(board, {
         shuffle: (values) => [...values],
@@ -2685,6 +2717,7 @@ test("P01 allows any room on the same floor but never another floor", () => {
   });
 
   const currentRoomId = setup.getBoard().hakoRoomId;
+  assert.ok(currentRoomId);
   const connected = new Set(
     connectedRoomIds(setup.getBoard(), currentRoomId),
   );
@@ -3045,12 +3078,16 @@ test("Power activation is idempotent and cannot be replaced by an early Move or 
     slot: "left",
     actionId: "activation-order-set-card",
   });
+  const earlyMoveRoomId = setup.getBoard().hakoRoomId;
+  const earlyMoveShadowId = setup.getStory().hakoShadowId;
+  assert.ok(earlyMoveRoomId);
+  assert.ok(earlyMoveShadowId);
   assert.throws(
     () =>
       setup.rooms.performAction("TEST24", hakoId, {
         type: "hako.move",
-        roomId: setup.getBoard().hakoRoomId,
-        shadowId: setup.getStory().hakoShadowId,
+        roomId: earlyMoveRoomId,
+        shadowId: earlyMoveShadowId,
         flipFaceDown: [],
         actionId: "activation-order-early-move",
       }),
@@ -3180,4 +3217,252 @@ test("only the host can start and a room accepts at most five players", () => {
       error instanceof RoomError && error.code === "ROOM_FULL",
   );
   rooms.startGame("TEST24", host.session.playerId);
+});
+
+test("setup waits for the Hako player and hides the choice from both visitors", () => {
+  const setup = createManualSetupManager();
+  const players = createThreePlayerRoom(setup.rooms);
+  const hakoId = players.third.session.playerId;
+  const started = setup.rooms.startGame(
+    "TEST24",
+    players.host.session.playerId,
+  );
+
+  assert.equal(started.status, "setup");
+  assert.equal(started.game, null);
+  assert.equal(started.hakoStartSetup?.phase, "SETUP_HAKO_START");
+  assert.deepEqual(started.hakoStartSetup?.candidateRoomIds, [
+    "red-bedroom",
+    "kids-bedroom",
+  ]);
+  assert.equal(started.you.canAct, false);
+
+  const hakoSnapshot = setup.rooms.getSnapshot("TEST24", hakoId);
+  assert.equal(hakoSnapshot.you.canAct, true);
+  assert.equal(hakoSnapshot.hakoStartSetup?.canChoose, true);
+  assert.equal(
+    hakoSnapshot.board?.rooms.filter((room) => room.grudge).length,
+    2,
+  );
+
+  assert.throws(
+    () =>
+      setup.rooms.performAction(
+        "TEST24",
+        players.host.session.playerId,
+        {
+          type: "noise.flip",
+          cardPosition: 0,
+          actionId: "setup-early-noise",
+        },
+      ),
+    (error: unknown) =>
+      error instanceof RuleError &&
+      error.code === "SETUP_HAKO_START_PENDING",
+  );
+  assert.throws(
+    () =>
+      setup.rooms.previewHakoStart(
+        "TEST24",
+        players.host.session.playerId,
+        "kids-bedroom",
+      ),
+    (error: unknown) =>
+      error instanceof RuleError && error.code === "NOT_HAKO_ONNA",
+  );
+});
+
+test("Hako start preview validates GRUDGE rooms and choosing is atomic and idempotent", () => {
+  const setup = createManualSetupManager();
+  const players = createThreePlayerRoom(setup.rooms);
+  const hakoId = players.third.session.playerId;
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+
+  assert.throws(
+    () =>
+      setup.rooms.previewHakoStart(
+        "TEST24",
+        hakoId,
+        "living-room",
+      ),
+    (error: unknown) =>
+      error instanceof RuleError &&
+      error.code === "INVALID_HAKO_START_ROOM",
+  );
+
+  const preview = setup.rooms.previewHakoStart(
+    "TEST24",
+    hakoId,
+    "kids-bedroom",
+  );
+  assert.equal(preview.shadows.length, 4);
+  assert.deepEqual(
+    preview.shadows.map((shadow) => shadow.label),
+    [
+      "IN THE SINK",
+      "INSIDE THE DRAWERS",
+      "UNDER THE BUNK BED",
+      "UNDERNEATH THE TOYS",
+    ],
+  );
+  const target = preview.shadows.find(
+    (shadow) => shadow.tiles.length > 0,
+  );
+  assert.ok(target);
+  const chosenTile = target.tiles[0];
+  assert.ok(chosenTile);
+  const safeShadowId = setup.getStory().safeShadowId;
+
+  assert.throws(
+    () =>
+      setup.rooms.performAction("TEST24", hakoId, {
+        type: "setup.hakoStart.choose",
+        roomId: "living-room",
+        shadowId: target.shadowId,
+        tileId: chosenTile.id,
+        actionId: "setup-invalid-room",
+      }),
+    (error: unknown) =>
+      error instanceof RuleError &&
+      error.code === "INVALID_HAKO_START_ROOM",
+  );
+  assert.equal(
+    setup.rooms.getSnapshot("TEST24", hakoId).status,
+    "setup",
+  );
+  assert.equal(setup.getBoard().hakoRoomId, null);
+  assert.equal(setup.getStory().hakoShadowId, null);
+
+  const action = {
+    type: "setup.hakoStart.choose" as const,
+    roomId: "kids-bedroom",
+    shadowId: target.shadowId,
+    tileId: chosenTile.id,
+    actionId: "setup-kids-choice",
+  };
+  const chosen = setup.rooms.performAction("TEST24", hakoId, action);
+  assert.equal(chosen.duplicate, false);
+  assert.equal(chosen.snapshot.status, "playing");
+  assert.ok(chosen.snapshot.game);
+  assert.equal(chosen.snapshot.hakoStartSetup, null);
+  assert.equal(setup.getBoard().hakoRoomId, "kids-bedroom");
+  assert.equal(setup.getStory().hakoShadowId, target.shadowId);
+  assert.deepEqual(setup.getStory().locationTiles, [
+    { tileId: chosenTile.id, faceUp: false },
+  ]);
+  assert.deepEqual(setup.getStory().slots[target.shadowId], [
+    "ST-HAKO-01",
+  ]);
+  assert.equal(setup.getStory().safeShadowId, safeShadowId);
+  assert.equal(
+    Object.values(setup.getStory().slots)
+      .flat()
+      .filter((tileId) => tileId === "ST-HAKO-01").length,
+    1,
+  );
+
+  const stateAfterChoice = JSON.stringify({
+    board: setup.getBoard(),
+    story: setup.getStory(),
+  });
+  const repeated = setup.rooms.performAction("TEST24", hakoId, action);
+  assert.equal(repeated.duplicate, true);
+  assert.equal(
+    JSON.stringify({
+      board: setup.getBoard(),
+      story: setup.getStory(),
+    }),
+    stateAfterChoice,
+  );
+  assert.throws(
+    () =>
+      setup.rooms.performAction("TEST24", hakoId, {
+        ...action,
+        roomId: "red-bedroom",
+      }),
+    (error: unknown) =>
+      error instanceof RuleError &&
+      error.code === "ACTION_ID_CONFLICT",
+  );
+
+  for (const visitorId of [
+    players.host.session.playerId,
+    players.second.session.playerId,
+  ]) {
+    const snapshot = setup.rooms.getSnapshot("TEST24", visitorId);
+    assert.equal(snapshot.status, "playing");
+    assert.equal(snapshot.hakoOnnaState, null);
+    assert.equal(snapshot.hakoStartSetup, null);
+    assert.equal(JSON.stringify(snapshot).includes("locationTiles"), false);
+    assert.equal(JSON.stringify(snapshot).includes(chosenTile.id), false);
+    assert.equal(
+      snapshot.log.some(
+        (entry) =>
+          entry.includes("kids-bedroom") ||
+          entry.includes("Kid's Bedroom") ||
+          entry.includes("IN THE SINK"),
+      ),
+      false,
+    );
+  }
+
+  enterHakoTurn(setup.rooms, players.host, players.second);
+  const hakoTurnSnapshot = setup.rooms.getSnapshot("TEST24", hakoId);
+  assert.ok(hakoTurnSnapshot.hakoOnnaState);
+  assert.deepEqual(
+    hakoTurnSnapshot.hakoOnnaState.locationTiles.map((entry) => ({
+      id: entry.tile.id,
+      faceUp: entry.faceUp,
+    })),
+    [{ id: chosenTile.id, faceUp: false }],
+  );
+  assert.equal(
+    hakoTurnSnapshot.hakoOnnaState.currentRoomId,
+    "kids-bedroom",
+  );
+
+  const hakoResumed = setup.rooms.reconnect(
+    {
+      roomCode: "TEST24",
+      playerId: hakoId,
+      reconnectToken: players.third.session.reconnectToken,
+    },
+    "socket-hako-reconnect",
+  );
+  assert.equal(hakoResumed.snapshot.status, "playing");
+  assert.equal(hakoResumed.snapshot.you.role, "hako-onna");
+  assert.equal(hakoResumed.snapshot.game?.phase, "HAKO_TURN");
+  assert.deepEqual(
+    hakoResumed.snapshot.hakoOnnaState?.locationTiles.map(
+      (entry) => entry.tile.id,
+    ),
+    [chosenTile.id],
+  );
+});
+
+test("a reconnect during setup restores the Hako-only choice state", () => {
+  const setup = createManualSetupManager();
+  const players = createThreePlayerRoom(setup.rooms);
+  const hakoId = players.third.session.playerId;
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+
+  const resumed = setup.rooms.reconnect(
+    {
+      roomCode: "TEST24",
+      playerId: hakoId,
+      reconnectToken: players.third.session.reconnectToken,
+    },
+    "socket-setup-hako-reconnect",
+  );
+  const visitor = setup.rooms.getSnapshot(
+    "TEST24",
+    players.host.session.playerId,
+  );
+
+  assert.equal(resumed.snapshot.status, "setup");
+  assert.equal(resumed.snapshot.hakoStartSetup?.canChoose, true);
+  assert.equal(resumed.snapshot.you.canAct, true);
+  assert.equal(visitor.hakoStartSetup?.canChoose, false);
+  assert.equal(visitor.you.canAct, false);
+  assert.equal(visitor.game, null);
 });

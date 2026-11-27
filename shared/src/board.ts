@@ -4,6 +4,25 @@ export type MapFloor = "first" | "second" | "basement";
 export type DoorSide = "north" | "east" | "south" | "west";
 export type RoomArea = "north" | "south" | "single";
 export type MapLinkKind = "door" | "internal" | "stairs";
+export type VerificationStatus = "confirmed" | "pending";
+export type RoomMarkerKind =
+  | "grudge"
+  | "stairway"
+  | "entrance"
+  | "room-name"
+  | "other";
+
+/** 印刷标记坐标相对于所属地图板块，不依赖当前屏幕尺寸。 */
+export interface RoomMarkerSnapshot {
+  markerId: string;
+  kind: RoomMarkerKind;
+  label: string;
+  x: number;
+  y: number;
+  verification: VerificationStatus;
+  /** 仅楼梯标记使用，明确印刷目标楼层。 */
+  destinationFloor?: MapFloor;
+}
 
 export interface MapTileSnapshot {
   tileId: string;
@@ -21,6 +40,9 @@ export interface MapRoomSnapshot {
   subtitle: string;
   tileId: string;
   area: RoomArea;
+  grudge: boolean;
+  entrances: string[];
+  markers: RoomMarkerSnapshot[];
 }
 
 export interface MapLinkSnapshot {
@@ -42,6 +64,9 @@ export interface MapShadowSnapshot {
   roomId: string;
   /** 所属地图板块；不是故事板块 ID。 */
   mapTileId: string;
+  /** 印刷位置名称，属于公开信息；无法确认时为 null。 */
+  label: string | null;
+  labelVerification: VerificationStatus;
   x: number;
   y: number;
   occupied: boolean;

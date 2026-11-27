@@ -7,6 +7,7 @@ import {
   carriedItems,
   carriedTiles,
   createHakoMovePreview,
+  createHakoStartPreview,
   createHakobitoFromDeath,
   createHakobitoMovePreview,
   createStoryState,
@@ -15,6 +16,7 @@ import {
   moveHakoOnna,
   moveHakobito,
   peekShadow,
+  placeHakoStart,
   publicShadows,
   resolvePendingPeek,
   safeAttemptView,
@@ -26,12 +28,26 @@ import {
 function setup() {
   const board = createBoard({
     shuffle: (tileIds) => [...tileIds],
-    selectHakoStart: () => "red-bedroom",
   });
   board.positions.v1 = "1f-hall";
   const story = createStoryState(board, {
     shuffle: (values) => [...values],
   });
+  const startSlot = board.shadowSlots.find(
+    (slot) =>
+      slot.roomId === "red-bedroom" &&
+      (story.slots[slot.shadowId]?.length ?? 0) > 0,
+  );
+  assert.ok(startSlot);
+  const startTileId = story.slots[startSlot.shadowId]?.[0];
+  assert.ok(startTileId);
+  placeHakoStart(
+    board,
+    story,
+    "red-bedroom",
+    startSlot.shadowId,
+    startTileId,
+  );
   const hallShadow = board.shadowSlots.find(
     (slot) => slot.roomId === "1f-hall",
   );
@@ -50,10 +66,128 @@ test("story setup fills 24 of 25 shadows and keeps one empty", () => {
   assert.ok(story.safeShadowId);
   assert.ok(story.safeShadowId.includes("study-shadow"));
   assert.ok(story.bonesShadowId !== story.safeShadowId);
+  assert.ok(story.hakoShadowId);
   assert.ok(
     story.hakoShadowId.startsWith("red-bedroom-shadow") ||
       story.hakoShadowId.startsWith("kids-bedroom-shadow"),
   );
+});
+
+test("Shadow names are public, bound by ID, and unconfirmed names stay null", () => {
+  const { board, story } = setup();
+  const shadows = publicShadows(board, story, "v1", false);
+  const byId = new Map(
+    shadows.map((shadow) => [shadow.shadowId, shadow]),
+  );
+
+  assert.equal(
+    byId.get("living-room-shadow-1")?.label,
+    "UNDER THE 3-SEAT SOFA",
+  );
+  assert.equal(
+    byId.get("living-room-shadow-2")?.label,
+    "INSIDE THE LARGE VASE",
+  );
+  assert.equal(
+    byId.get("living-room-shadow-3")?.label,
+    "INSIDE THE GRAMOPHONE",
+  );
+  assert.equal(
+    byId.get("kitchen-shadow-2")?.label,
+    "IN THE SINK",
+  );
+  assert.equal(
+    byId.get("kids-bedroom-shadow-1")?.label,
+    "IN THE SINK",
+  );
+  assert.equal(byId.get("study-shadow-1")?.label, null);
+  assert.equal(
+    byId.get("study-shadow-1")?.labelVerification,
+    "pending",
+  );
+});
+
+test("Hako start preview is read-only and choosing swaps one tile into LOCATION", () => {
+  const board = createBoard({
+    shuffle: (tileIds) => [...tileIds],
+  });
+  const story = createStoryState(board, {
+    shuffle: (values) => [...values],
+  });
+  const before = JSON.stringify({ slots: story.slots, faceUp: story.faceUp });
+  const preview = createHakoStartPreview(
+    board,
+    story,
+    "kids-bedroom",
+  );
+
+  assert.equal(preview.shadows.length, 4);
+  assert.equal(
+    JSON.stringify({ slots: story.slots, faceUp: story.faceUp }),
+    before,
+  );
+  const target = preview.shadows.find(
+    (shadow) => shadow.tiles.length > 0,
+  );
+  const tile = target?.tiles[0];
+  assert.ok(target);
+  assert.ok(tile);
+
+  placeHakoStart(
+    board,
+    story,
+    "kids-bedroom",
+    target.shadowId,
+    tile.id,
+  );
+
+  assert.equal(board.hakoRoomId, "kids-bedroom");
+  assert.equal(story.hakoShadowId, target.shadowId);
+  assert.deepEqual(story.locationTiles, [
+    { tileId: tile.id, faceUp: false },
+  ]);
+  assert.deepEqual(story.slots[target.shadowId], ["ST-HAKO-01"]);
+});
+
+test("invalid Hako start choices do not mutate either state", () => {
+  const board = createBoard({
+    shuffle: (tileIds) => [...tileIds],
+  });
+  const story = createStoryState(board, {
+    shuffle: (values) => [...values],
+  });
+  const shadow = board.shadowSlots.find(
+    (candidate) =>
+      candidate.roomId === "red-bedroom" &&
+      (story.slots[candidate.shadowId]?.length ?? 0) > 0,
+  );
+  assert.ok(shadow);
+  const tileId = story.slots[shadow.shadowId]?.[0];
+  assert.ok(tileId);
+  const before = JSON.stringify({ board, story });
+
+  assert.throws(() =>
+    placeHakoStart(board, story, "living-room", shadow.shadowId, tileId),
+  );
+  assert.throws(() =>
+    placeHakoStart(
+      board,
+      story,
+      "red-bedroom",
+      "living-room-shadow-1",
+      tileId,
+    ),
+  );
+  assert.throws(() =>
+    placeHakoStart(
+      board,
+      story,
+      "red-bedroom",
+      shadow.shadowId,
+      "ST-DIARY-10",
+    ),
+  );
+  assert.equal(JSON.stringify({ board, story }), before);
 });
 
 test("runtime registry covers all 58 stable IDs without changing the initial deck", () => {

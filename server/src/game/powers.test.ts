@@ -36,7 +36,6 @@ const ORDER = [
 function board() {
   return createBoard({
     shuffle: (tileIds) => [...tileIds],
-    selectHakoStart: () => "red-bedroom",
   });
 }
 

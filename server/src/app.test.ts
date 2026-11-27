@@ -84,7 +84,7 @@ test("Socket.IO room flow assigns roles, hides values, and resumes a seat", asyn
     shuffleRooms: (tileIds) => [...tileIds],
     shuffleStoryTiles: <T>(values: T[]) => [...values],
     selectHakoOnna: (playerIds) => playerIds[2] ?? playerIds[0] ?? "",
-    selectHakoStart: () => "red-bedroom",
+    autoCompleteHakoStartSetup: true,
     serveClient: false,
   });
   await gameServer.app.listen({ host: "127.0.0.1", port: 0 });

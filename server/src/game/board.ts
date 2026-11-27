@@ -5,6 +5,7 @@ import type {
   MapRoomSnapshot,
   MapTileSnapshot,
   RoomArea,
+  RoomMarkerSnapshot,
 } from "@hako/shared";
 
 import { RuleError } from "../rules/noise.ts";
@@ -14,6 +15,9 @@ interface RoomDefinition {
   name: string;
   subtitle: string;
   area: RoomArea;
+  grudge?: boolean;
+  entrances?: string[];
+  markers?: RoomMarkerSnapshot[];
 }
 
 interface DoorDefinition {
@@ -52,7 +56,7 @@ export interface BoardState {
   shadowSlots: ShadowSlot[];
   positions: Record<string, string>;
   /** 箱女起点属于服务端秘密状态，不会进入 PublicBoardView。 */
-  hakoRoomId: string;
+  hakoRoomId: string | null;
   mainActionUsed: boolean;
 }
 
@@ -62,11 +66,12 @@ export interface ShadowSlot {
   tileId: string;
   x: number;
   y: number;
+  label: string | null;
+  labelVerification: "confirmed" | "pending";
 }
 
 export interface CreateBoardOptions {
   shuffle?: (tileIds: string[]) => string[];
-  selectHakoStart?: (roomIds: string[]) => string;
 }
 
 /**
@@ -86,6 +91,11 @@ const TILE_DEFINITIONS: Record<string, TileDefinition> = {
         name: "1F Hall",
         subtitle: "1 楼大厅",
         area: "single",
+        entrances: ["Entrance"],
+        markers: [
+          marker("stairway-1f-hall", "stairway", "2F", 22, 25, "second"),
+          marker("entrance-hall", "entrance", "Entrance", 24, 88),
+        ],
       },
     ],
     doors: [
@@ -113,6 +123,10 @@ const TILE_DEFINITIONS: Record<string, TileDefinition> = {
         name: "Red Bedroom",
         subtitle: "红色卧室",
         area: "south",
+        grudge: true,
+        markers: [
+          marker("grudge-red-bedroom", "grudge", "GRUDGE", 82, 72),
+        ],
       },
     ],
     doors: [
@@ -139,6 +153,9 @@ const TILE_DEFINITIONS: Record<string, TileDefinition> = {
         name: "2F Hall",
         subtitle: "2 楼大厅",
         area: "south",
+        markers: [
+          marker("stairway-2f-hall", "stairway", "1F", 22, 76, "first"),
+        ],
       },
     ],
     doors: [
@@ -186,6 +203,16 @@ const TILE_DEFINITIONS: Record<string, TileDefinition> = {
         name: "Storage Room",
         subtitle: "储藏室",
         area: "north",
+        markers: [
+          marker(
+            "stairway-storage-room",
+            "stairway",
+            "B",
+            22,
+            24,
+            "basement",
+          ),
+        ],
       },
       {
         roomId: "kitchen",
@@ -231,6 +258,10 @@ const TILE_DEFINITIONS: Record<string, TileDefinition> = {
         name: "Kid's Bedroom",
         subtitle: "儿童卧室",
         area: "single",
+        grudge: true,
+        markers: [
+          marker("grudge-kids-bedroom", "grudge", "GRUDGE", 82, 66),
+        ],
       },
     ],
     doors: [
@@ -273,6 +304,9 @@ const TILE_DEFINITIONS: Record<string, TileDefinition> = {
         name: "Basement",
         subtitle: "地下室",
         area: "single",
+        markers: [
+          marker("stairway-basement", "stairway", "1F", 82, 22, "first"),
+        ],
       },
     ],
     doors: [],
@@ -290,12 +324,69 @@ const FIRST_FLOOR_TILE_IDS = [
 ] as const;
 
 const START_ROOM_ID = "1f-hall";
-const HAKO_START_ROOM_IDS = ["red-bedroom", "kids-bedroom"] as const;
+export const HAKO_START_ROOM_IDS = [
+  "red-bedroom",
+  "kids-bedroom",
+] as const;
 const CARDINAL_OFFSETS: Record<DoorSide, { column: number; row: number }> = {
   north: { column: 0, row: -1 },
   east: { column: 1, row: 0 },
   south: { column: 0, row: 1 },
   west: { column: -1, row: 0 },
+};
+
+const SHADOW_LABELS: Record<
+  string,
+  { label: string; verification: "confirmed" }
+> = {
+  "living-room-shadow-1": {
+    label: "UNDER THE 3-SEAT SOFA",
+    verification: "confirmed",
+  },
+  "living-room-shadow-2": {
+    label: "INSIDE THE LARGE VASE",
+    verification: "confirmed",
+  },
+  "living-room-shadow-3": {
+    label: "INSIDE THE GRAMOPHONE",
+    verification: "confirmed",
+  },
+  "1f-hall-shadow-1": {
+    label: "INSIDE THE GRANDFATHER CLOCK",
+    verification: "confirmed",
+  },
+  "kids-bedroom-shadow-1": {
+    label: "IN THE SINK",
+    verification: "confirmed",
+  },
+  "kids-bedroom-shadow-2": {
+    label: "INSIDE THE DRAWERS",
+    verification: "confirmed",
+  },
+  "kids-bedroom-shadow-3": {
+    label: "UNDER THE BUNK BED",
+    verification: "confirmed",
+  },
+  "kids-bedroom-shadow-4": {
+    label: "UNDERNEATH THE TOYS",
+    verification: "confirmed",
+  },
+  "storage-room-shadow-1": {
+    label: "INSIDE A LARGE WOODEN CRATE",
+    verification: "confirmed",
+  },
+  "kitchen-shadow-1": {
+    label: "INSIDE THE FRIDGE",
+    verification: "confirmed",
+  },
+  "kitchen-shadow-2": {
+    label: "IN THE SINK",
+    verification: "confirmed",
+  },
+  "basement-shadow-1": {
+    label: "INSIDE A SMELLY OIL DRUM",
+    verification: "confirmed",
+  },
 };
 
 /**
@@ -369,26 +460,12 @@ export function createBoard(options: CreateBoardOptions = {}): BoardState {
     },
   );
 
-  const selectHakoStart =
-    options.selectHakoStart ?? ((roomIds) => randomItem(roomIds));
-  const hakoRoomId = selectHakoStart([...HAKO_START_ROOM_IDS]);
-  if (
-    !HAKO_START_ROOM_IDS.includes(
-      hakoRoomId as (typeof HAKO_START_ROOM_IDS)[number],
-    )
-  ) {
-    throw new RuleError(
-      "INVALID_HAKO_START",
-      "箱女必须从红色卧室或儿童卧室开始。",
-    );
-  }
-
   return {
     tiles,
     links,
     shadowSlots: SHADOW_SLOTS.map((entry) => ({ ...entry })),
     positions: {},
-    hakoRoomId,
+    hakoRoomId: null,
     mainActionUsed: false,
   };
 }
@@ -408,6 +485,28 @@ function slot(
     tileId,
     x: Math.round((centerX / 1200) * 10_000) / 100,
     y: Math.round((centerY / canvasHeight) * 10_000) / 100,
+    label: SHADOW_LABELS[`${roomId}-shadow-${index}`]?.label ?? null,
+    labelVerification:
+      SHADOW_LABELS[`${roomId}-shadow-${index}`]?.verification ?? "pending",
+  };
+}
+
+function marker(
+  markerId: string,
+  kind: RoomMarkerSnapshot["kind"],
+  label: string,
+  x: number,
+  y: number,
+  destinationFloor?: MapFloor,
+): RoomMarkerSnapshot {
+  return {
+    markerId,
+    kind,
+    label,
+    x,
+    y,
+    verification: "confirmed",
+    ...(destinationFloor ? { destinationFloor } : {}),
   };
 }
 
@@ -512,13 +611,32 @@ export function roomFloor(
 
 export function publicBoardRooms(): MapRoomSnapshot[] {
   return Object.values(TILE_DEFINITIONS).flatMap((tile) =>
-    tile.rooms.map((room) => ({
-      roomId: room.roomId,
-      name: room.name,
-      subtitle: room.subtitle,
-      tileId: tile.tileId,
-      area: room.area,
-    })),
+    tile.rooms.map((room) => {
+      const nameMarker = marker(
+        `room-name-${room.roomId}`,
+        "room-name",
+        room.name,
+        50,
+        room.area === "north"
+          ? 32
+          : room.area === "south"
+            ? 70
+            : 50,
+      );
+      return {
+        roomId: room.roomId,
+        name: room.name,
+        subtitle: room.subtitle,
+        tileId: tile.tileId,
+        area: room.area,
+        grudge: room.grudge ?? false,
+        entrances: [...(room.entrances ?? [])],
+        markers: [
+          ...(room.markers ?? []).map((entry) => ({ ...entry })),
+          nameMarker,
+        ],
+      };
+    }),
   );
 }
 

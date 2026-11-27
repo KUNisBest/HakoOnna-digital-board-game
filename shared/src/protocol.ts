@@ -76,8 +76,18 @@ export const hakoMovePreviewPayloadSchema = z
   })
   .strict();
 export const hakobitoMovePreviewPayloadSchema = hakoMovePreviewPayloadSchema;
+export const hakoStartPreviewPayloadSchema = hakoMovePreviewPayloadSchema;
 
 export const gameActionPayloadSchema = z.discriminatedUnion("type", [
+  z
+    .object({
+      type: z.literal("setup.hakoStart.choose"),
+      roomId: roomIdSchema,
+      shadowId: shadowIdSchema,
+      tileId: storyTileIdSchema,
+      actionId: actionIdSchema,
+    })
+    .strict(),
   // 杂音阶段动作。
   z.object({
     type: z.literal("noise.flip"),
@@ -229,6 +239,9 @@ export type HakoMovePreviewPayload = z.infer<
 >;
 export type HakobitoMovePreviewPayload = z.infer<
   typeof hakobitoMovePreviewPayloadSchema
+>;
+export type HakoStartPreviewPayload = z.infer<
+  typeof hakoStartPreviewPayloadSchema
 >;
 export type GameActionPayload = z.infer<typeof gameActionPayloadSchema>;
 

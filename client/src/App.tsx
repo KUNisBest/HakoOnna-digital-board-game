@@ -13,6 +13,7 @@ import {
   cancelHakoMovePreview,
   joinRoom,
   performAction,
+  previewHakoStart,
   previewHakobitoMove,
   previewHakoMove,
   reconnectRoom,
@@ -26,6 +27,7 @@ import type {
   DoorBarrierView,
   GameActionPayload,
   HakoMovePreview,
+  HakoStartPreview,
   HakoTurnSubPhase,
   HakoTurnView,
   HakobitoTurnView,
@@ -67,6 +69,8 @@ export function App() {
   const [selectedCard, setSelectedCard] = useState<number | null>(null);
   const [selectedDangerousItemId, setSelectedDangerousItemId] =
     useState<DangerousItemId | null>(null);
+  const [hakoStartPreview, setHakoStartPreview] =
+    useState<HakoStartPreview | null>(null);
   const sessionRef = useRef<ClientSession | null>(null);
   const boundSessionRef = useRef(false);
 
@@ -157,6 +161,12 @@ export function App() {
     }
   }, [snapshot?.game?.phase, snapshot?.revision]);
 
+  useEffect(() => {
+    if (snapshot?.status !== "setup") {
+      setHakoStartPreview(null);
+    }
+  }, [snapshot?.status]);
+
   const actorName = useMemo(() => {
     const actorId = snapshot?.game?.actorId;
     return snapshot?.players.find((player) => player.playerId === actorId)
@@ -209,6 +219,13 @@ export function App() {
   async function handleHakoPreview(roomId: string) {
     await withBusy(async () => {
       await previewHakoMove(roomId);
+    });
+  }
+
+  async function handleHakoStartPreview(roomId: string) {
+    await withBusy(async () => {
+      const preview = await previewHakoStart(roomId);
+      setHakoStartPreview(preview);
     });
   }
 
@@ -377,13 +394,23 @@ export function App() {
     !snapshot.board?.mainActionUsed &&
     !snapshot.pendingPeek &&
     !snapshot.safeAttempt;
+  const shadowNameFor = (shadowId: string) =>
+    snapshot.board?.shadows.find(
+      (shadow) => shadow.shadowId === shadowId,
+    )?.label ?? null;
 
   return (
     <main className="game-shell">
       <header className="game-header">
         <div>
           <p className="eyebrow">ROOM {snapshot.roomCode}</p>
-          <h1>{snapshot.status === "lobby" ? "等待者" : "杂音之间"}</h1>
+          <h1>
+            {snapshot.status === "lobby"
+              ? "等待者"
+              : snapshot.status === "setup"
+                ? "秘密设置"
+                : "杂音之间"}
+          </h1>
         </div>
         <div className="header-actions">
           {connectionNotice ? (
@@ -402,6 +429,24 @@ export function App() {
           snapshot={snapshot}
           onStart={handleStart}
           busy={busy}
+        />
+      ) : snapshot.status === "setup" ? (
+        <HakoStartSetupStage
+          snapshot={snapshot}
+          preview={hakoStartPreview}
+          busy={busy}
+          onPreview={(roomId) => void handleHakoStartPreview(roomId)}
+          onCancelPreview={() => setHakoStartPreview(null)}
+          onChoose={(roomId, shadowId, tileId) => {
+            setHakoStartPreview(null);
+            void handleAction({
+              type: "setup.hakoStart.choose",
+              roomId,
+              shadowId,
+              tileId,
+              actionId: newActionId(),
+            });
+          }}
         />
       ) : game ? (
         <section className="game-layout">
@@ -741,6 +786,9 @@ export function App() {
             {snapshot.pendingPeek ? (
               <PeekResultPanel
                 result={snapshot.pendingPeek}
+                shadowLabel={shadowNameFor(
+                  snapshot.pendingPeek.shadowId,
+                )}
                 pending
                 busy={busy}
                 onTake={() =>
@@ -759,6 +807,7 @@ export function App() {
             ) : snapshot.lastPeek ? (
               <PeekResultPanel
                 result={snapshot.lastPeek}
+                shadowLabel={shadowNameFor(snapshot.lastPeek.shadowId)}
                 pending={false}
                 busy={busy}
                 onTake={() => undefined}
@@ -971,6 +1020,279 @@ export function App() {
   );
 }
 
+function HakoStartSetupStage({
+  snapshot,
+  preview,
+  busy,
+  onPreview,
+  onCancelPreview,
+  onChoose,
+}: {
+  snapshot: RoomSnapshot;
+  preview: HakoStartPreview | null;
+  busy: boolean;
+  onPreview: (roomId: string) => void;
+  onCancelPreview: () => void;
+  onChoose: (roomId: string, shadowId: string, tileId: string) => void;
+}) {
+  const board = snapshot.board;
+  return (
+    <section className="setup-stage">
+      <div className="setup-heading">
+        <p className="eyebrow">SETUP · GRUDGE START</p>
+        <h2>
+          {snapshot.you.role === "hako-onna"
+            ? "选择秘密起始位置"
+            : "箱女正在秘密选择起始位置"}
+        </h2>
+        <p>
+          {snapshot.you.role === "hako-onna"
+            ? "只能选择 Red Bedroom 或 Kid's Bedroom。查看房间板块后，把其中一个放入 LOCATION，再让 Hako Onna 进入腾出的 Shadow。"
+            : "所有访客保持闭眼。页面只会公开两个 GRUDGE 房间和 Shadow 位置名称，不会显示最终选择。"}
+        </p>
+      </div>
+
+      <div className="setup-layout">
+        <aside className="setup-players">
+          <p className="rail-title">在场者</p>
+          {snapshot.players.map((player) => (
+            <div className="player-row" key={player.playerId}>
+              <span
+                className="presence-dot"
+                data-online={player.connected}
+              />
+              <div>
+                <strong>{player.displayName}</strong>
+                <small>
+                  {roleLabel(player.role)}
+                  {player.playerId === snapshot.you.playerId
+                    ? " · 你"
+                    : ""}
+                </small>
+              </div>
+            </div>
+          ))}
+        </aside>
+
+        <div className="setup-table">
+          {snapshot.you.role === "hako-onna" &&
+          snapshot.hakoStartSetup?.canChoose ? (
+            <HakoStartSetupPanel
+              snapshot={snapshot}
+              preview={preview}
+              busy={busy}
+              onPreview={onPreview}
+              onCancelPreview={onCancelPreview}
+              onChoose={onChoose}
+            />
+          ) : (
+            <section className="setup-waiting" aria-live="polite">
+              <span className="setup-eye" aria-hidden="true">
+                ◉
+              </span>
+              <strong>访客闭眼等待</strong>
+              <p>
+                箱女正在查看 GRUDGE 房间的板块。完成设置前不会进入正常访客回合。
+              </p>
+            </section>
+          )}
+
+          {board ? (
+            <MapBoard
+              board={board}
+              canMove={false}
+              busy={busy}
+              visitorIds={[]}
+              doorBarrier={null}
+              onMove={() => undefined}
+              onPeek={() => undefined}
+            />
+          ) : null}
+        </div>
+
+        <aside className="log-panel setup-log">
+          <p className="rail-title">房内记录</p>
+          <ol>
+            {[...snapshot.log].reverse().map((entry, index) => (
+              <li key={`${snapshot.log.length - index}-${entry}`}>
+                {entry}
+              </li>
+            ))}
+          </ol>
+        </aside>
+      </div>
+    </section>
+  );
+}
+
+function HakoStartSetupPanel({
+  snapshot,
+  preview,
+  busy,
+  onPreview,
+  onCancelPreview,
+  onChoose,
+}: {
+  snapshot: RoomSnapshot;
+  preview: HakoStartPreview | null;
+  busy: boolean;
+  onPreview: (roomId: string) => void;
+  onCancelPreview: () => void;
+  onChoose: (roomId: string, shadowId: string, tileId: string) => void;
+}) {
+  const [selected, setSelected] = useState<{
+    shadowId: string;
+    tileId: string;
+  } | null>(null);
+  const board = snapshot.board;
+  const setup = snapshot.hakoStartSetup;
+
+  useEffect(() => {
+    setSelected(null);
+  }, [preview?.roomId]);
+
+  if (!board || !setup) {
+    return null;
+  }
+
+  if (!preview) {
+    return (
+      <section className="hako-start-panel">
+        <div className="hako-start-panel-head">
+          <div>
+            <p className="eyebrow">HAKO ONNA ONLY</p>
+            <h3>选择一个 GRUDGE 房间</h3>
+          </div>
+          <span>预览不会广播</span>
+        </div>
+        <div className="grudge-room-options">
+          {setup.candidateRoomIds.map((roomId) => {
+            const room = board.rooms.find(
+              (candidate) => candidate.roomId === roomId,
+            );
+            return (
+              <button
+                key={roomId}
+                type="button"
+                disabled={busy}
+                onClick={() => onPreview(roomId)}
+              >
+                <span className="grudge-stamp">GRUDGE</span>
+                <strong>{room?.name ?? roomId}</strong>
+                <small>查看该房间全部 Shadow 中的真实板块</small>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="hako-start-panel">
+      <div className="hako-start-panel-head">
+        <div>
+          <p className="eyebrow">PRIVATE SETUP PREVIEW</p>
+          <h3>{preview.roomName}</h3>
+        </div>
+        <button
+          className="text-button"
+          type="button"
+          disabled={busy}
+          onClick={onCancelPreview}
+        >
+          返回房间选择
+        </button>
+      </div>
+      <p className="setup-private-note">
+        以下板块只对你可见。选择一个非空 Shadow 中的板块；它会进入
+        LOCATION，Hako Onna 随后进入同一 Shadow。
+      </p>
+      <div className="setup-shadow-grid">
+        {preview.shadows.map((shadow) => {
+          const index = shadow.shadowId.split("-shadow-")[1] ?? "";
+          const selectable = shadow.tiles.length > 0;
+          return (
+            <article
+              className={`setup-shadow-card${
+                selected?.shadowId === shadow.shadowId
+                  ? " selected"
+                  : ""
+              }`}
+              key={shadow.shadowId}
+            >
+              <span className="setup-shadow-id">
+                Shadow {index}
+              </span>
+              <strong>
+                {shadow.label ?? `Shadow ${index}`}
+              </strong>
+              {shadow.labelVerification === "pending" ? (
+                <small>位置名称待确认</small>
+              ) : null}
+              {selectable ? (
+                <div className="setup-tile-options">
+                  {shadow.tiles.map((tile) => {
+                    const isSelected =
+                      selected?.shadowId === shadow.shadowId &&
+                      selected.tileId === tile.id;
+                    return (
+                      <button
+                        type="button"
+                        key={tile.id}
+                        className={isSelected ? "selected" : ""}
+                        disabled={busy}
+                        aria-pressed={isSelected}
+                        onClick={() =>
+                          setSelected({
+                            shadowId: shadow.shadowId,
+                            tileId: tile.id,
+                          })
+                        }
+                      >
+                        <StoryTileArt
+                          src={storyTileFrontAsset(tile.id)}
+                          alt={`${tile.displayName} 正面`}
+                          missingAlt={`${tile.displayName} 正面图片缺失`}
+                        />
+                        <span>{tile.displayName}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <span className="setup-shadow-empty">空 Shadow</span>
+              )}
+            </article>
+          );
+        })}
+      </div>
+      <div className="setup-confirm">
+        <p>
+          {selected
+            ? "选择已就绪。确认后服务器会原子移动板块并放置 Hako Onna。"
+            : "先选择一个非空 Shadow 中的板块。"}
+        </p>
+        <button
+          className="danger-button compact"
+          type="button"
+          disabled={busy || !selected}
+          onClick={() =>
+            selected &&
+            onChoose(
+              preview.roomId,
+              selected.shadowId,
+              selected.tileId,
+            )
+          }
+        >
+          {busy ? "服务器设置中…" : "确认秘密起点"}
+        </button>
+      </div>
+    </section>
+  );
+}
+
 function HakoTurnPanel({
   state,
   board,
@@ -1022,6 +1344,31 @@ function HakoTurnPanel({
           牌堆 {power.drawPileCount} · 手牌 {power.hand.length}
         </span>
       </div>
+
+      {state.locationTiles.length > 0 ? (
+        <section className="hako-location">
+          <p className="eyebrow">LOCATION · 仅箱女可见</p>
+          <div>
+            {state.locationTiles.map((entry) => (
+              <article key={`${entry.tile.id}-${entry.faceUp}`}>
+                <StoryTileArt
+                  src={storyTileFrontAsset(entry.tile.id)}
+                  alt={`${entry.tile.displayName} 正面`}
+                  missingAlt={`${entry.tile.displayName} 正面图片缺失`}
+                />
+                <span>
+                  <strong>{entry.tile.displayName}</strong>
+                  <small>{entry.faceUp ? "正面" : "背面"}</small>
+                </span>
+              </article>
+            ))}
+          </div>
+        </section>
+      ) : (
+        <p className="hako-location-empty">
+          LOCATION 当前为空。
+        </p>
+      )}
 
       <HakoSubPhaseTrack current={power.currentSubPhase} />
 
@@ -1601,6 +1948,9 @@ function SecretMovePanel({
     board.rooms.find((room) => room.roomId === roomId)?.name ?? roomId;
   const shadowNumber = (shadowId: string) =>
     shadowId.split("-shadow-")[1] ?? shadowId;
+  const shadowLabel = (shadowId: string) =>
+    board.shadows.find((shadow) => shadow.shadowId === shadowId)?.label ??
+    null;
   const faceUpTiles =
     preview?.shadows.flatMap((shadow) =>
       shadow.faceUp
@@ -1697,6 +2047,9 @@ function SecretMovePanel({
               >
                 <span className="hako-shadow-label">
                   Shadow {shadowNumber(shadow.shadowId)}
+                  {shadowLabel(shadow.shadowId)
+                    ? ` · ${shadowLabel(shadow.shadowId)}`
+                    : ""}
                   {shadow.faceUp ? " · 正面" : ""}
                 </span>
                 {shadow.tiles.length > 0 ? (
@@ -1797,6 +2150,9 @@ function MapBoard({
   const currentRoom = board.rooms.find(
     (room) => room.roomId === board.currentRoomId,
   );
+  const currentRoomShadows = board.shadows.filter(
+    (shadow) => shadow.roomId === board.currentRoomId,
+  );
   const floorStyle: CSSProperties = {
     gridTemplateColumns: `repeat(${maxColumn - minColumn + 1}, minmax(0, 1fr))`,
     gridTemplateRows: `repeat(${maxRow - minRow + 1}, auto)`,
@@ -1815,6 +2171,29 @@ function MapBoard({
             : "访客位置已同步。"}
         </p>
       </div>
+      {currentRoom && currentRoomShadows.length > 0 ? (
+        <section
+          className="current-room-shadows"
+          aria-label={`${currentRoom.name} 的 Shadow 位置名称`}
+        >
+          <strong>{currentRoom.name} · Shadow 位置</strong>
+          <div>
+            {currentRoomShadows.map((shadow) => {
+              const index =
+                shadow.shadowId.split("-shadow-")[1] ?? "";
+              return (
+                <span key={shadow.shadowId}>
+                  <em>{shadow.label ?? `Shadow ${index}`}</em>
+                  <small>
+                    {shadow.occupied ? "有板块" : "空"}
+                    {shadow.selectable ? " · 可调查" : ""}
+                  </small>
+                </span>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
 
       <div className="map-floor">
         <p className="map-floor-title">1F · 主楼层</p>
@@ -1887,6 +2266,11 @@ function MapTileCard({
       : tile.floor === "basement"
         ? "B"
         : null;
+  const printedMarkers = rooms.flatMap((room) =>
+    room.markers
+      .filter((marker) => marker.kind !== "room-name")
+      .map((marker) => ({ ...marker, roomId: room.roomId })),
+  );
 
   return (
     <article
@@ -1911,6 +2295,21 @@ function MapTileCard({
             doorBarrier={doorBarrier}
             onMove={onMove}
           />
+        ))}
+      </div>
+      <div className="map-marker-layer">
+        {printedMarkers.map((marker) => (
+          <span
+            className={`map-printed-marker marker-${marker.kind}`}
+            key={marker.markerId}
+            style={{
+              left: `${marker.x}%`,
+              top: `${marker.y}%`,
+            }}
+            aria-label={`${marker.label} 公开房间标记`}
+          >
+            {marker.label}
+          </span>
         ))}
       </div>
       <div className="map-shadow-layer">
@@ -1948,11 +2347,12 @@ function MapShadowMarker({
 }) {
   const index = shadow.shadowId.split("-shadow-")[1] ?? "";
   const revealedTile = shadow.revealedTile;
+  const shadowName = shadow.label ? `，${shadow.label}` : "";
   const markerLabel = revealedTile
-    ? `${roomName} ${index} 号暗格，已公开的 ${revealedTile.displayName}`
+    ? `${roomName} ${index} 号暗格${shadowName}，已公开的 ${revealedTile.displayName}`
     : shadow.occupied
-      ? `${roomName} ${index} 号暗格，面朝下有一张故事板块${shadow.selectable ? "，可以调查" : ""}`
-      : `${roomName} ${index} 号暗格，空`;
+      ? `${roomName} ${index} 号暗格${shadowName}，面朝下有一张故事板块${shadow.selectable ? "，可以调查" : ""}`
+      : `${roomName} ${index} 号暗格${shadowName}，空`;
   // 空 Shadow 也显示，方便辨认槽位；规则禁止对空位执行 Peek。
   return (
     <button
@@ -1997,6 +2397,9 @@ function MapShadowMarker({
             }
             className="map-shadow-back-image"
           />
+          {shadow.label ? (
+            <span className="map-shadow-name">{shadow.label}</span>
+          ) : null}
         </span>
       ) : (
         <span aria-hidden="true">○</span>
@@ -2134,12 +2537,14 @@ function TableAssetReference() {
 
 function PeekResultPanel({
   result,
+  shadowLabel,
   pending,
   busy,
   onTake,
   onLeave,
 }: {
   result: PeekResultView;
+  shadowLabel: string | null;
   pending: boolean;
   busy: boolean;
   onTake: () => void;
@@ -2156,6 +2561,7 @@ function PeekResultPanel({
       <div className="peek-copy">
         <p className="eyebrow">
           {pending ? "暗格结果 · 仅你可见" : "最近一次暗格"}
+          {shadowLabel ? ` · ${shadowLabel}` : ""}
         </p>
         <strong>{result.message}</strong>
         <div className="peek-tiles">
