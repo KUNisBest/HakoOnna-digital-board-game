@@ -9,6 +9,7 @@ import {
 
 import {
   createRoom,
+  cancelP04Preview,
   cancelHakobitoMovePreview,
   cancelHakoMovePreview,
   joinRoom,
@@ -16,6 +17,7 @@ import {
   previewHakoStart,
   previewHakobitoMove,
   previewHakoMove,
+  previewP04Room,
   reconnectRoom,
   socket,
   startGame,
@@ -36,6 +38,7 @@ import type {
   MapShadowSnapshot,
   MapTileSnapshot,
   PeekResultView,
+  P04RoomPreview,
   PowerCardSnapshot,
   PublicBoardView,
   RoomSnapshot,
@@ -73,6 +76,7 @@ export function App() {
     useState<DangerousItemId | null>(null);
   const [hakoStartPreview, setHakoStartPreview] =
     useState<HakoStartPreview | null>(null);
+  const [p04Preview, setP04Preview] = useState<P04RoomPreview | null>(null);
   const sessionRef = useRef<ClientSession | null>(null);
   const boundSessionRef = useRef(false);
 
@@ -173,6 +177,15 @@ export function App() {
     }
   }, [snapshot?.status, snapshot?.setup]);
 
+  useEffect(() => {
+    if (
+      snapshot?.hakoOnnaState?.power.pendingP04?.stage !==
+      "PENDING_P04_REARRANGE"
+    ) {
+      setP04Preview(null);
+    }
+  }, [snapshot?.hakoOnnaState?.power.pendingP04?.stage, snapshot?.revision]);
+
   const actorName = useMemo(() => {
     const actorId = snapshot?.game?.actorId;
     return snapshot?.players.find((player) => player.playerId === actorId)
@@ -238,6 +251,20 @@ export function App() {
   async function handleHakoPreviewCancel() {
     await withBusy(async () => {
       await cancelHakoMovePreview();
+    });
+  }
+
+  async function handleP04Preview(roomId: string) {
+    await withBusy(async () => {
+      const preview = await previewP04Room(roomId);
+      setP04Preview(preview);
+    });
+  }
+
+  async function handleP04PreviewCancel() {
+    await withBusy(async () => {
+      await cancelP04Preview();
+      setP04Preview(null);
     });
   }
 
@@ -669,6 +696,9 @@ export function App() {
                   <HakoTurnPanel
                     state={snapshot.hakoOnnaState}
                     board={snapshot.board}
+                    p04Preview={
+                      p04Preview ?? snapshot.hakoOnnaState.p04Preview
+                    }
                     busy={busy}
                     onScream={() =>
                       void handleAction({
@@ -714,6 +744,21 @@ export function App() {
                     onPreview={(roomId) => void handleHakoPreview(roomId)}
                     onCancelPreview={() =>
                       void handleHakoPreviewCancel()
+                    }
+                    onP04Preview={(roomId) =>
+                      void handleP04Preview(roomId)
+                    }
+                    onP04CancelPreview={() =>
+                      void handleP04PreviewCancel()
+                    }
+                    onP04Resolve={(roomId, moves, flipFaceDown) =>
+                      void handleAction({
+                        type: "power.p04.resolve",
+                        roomId,
+                        moves,
+                        flipFaceDown,
+                        actionId: newActionId(),
+                      })
                     }
                     onMove={(preview, shadowId, flipFaceDown) =>
                       void handleAction({
@@ -1631,6 +1676,7 @@ function HakoStartSetupPanel({
 function HakoTurnPanel({
   state,
   board,
+  p04Preview,
   busy,
   onScream,
   onAdvance,
@@ -1640,10 +1686,14 @@ function HakoTurnPanel({
   onEnd,
   onPreview,
   onCancelPreview,
+  onP04Preview,
+  onP04CancelPreview,
+  onP04Resolve,
   onMove,
 }: {
   state: HakoTurnView;
   board: PublicBoardView;
+  p04Preview: P04RoomPreview | null;
   busy: boolean;
   onScream: () => void;
   onAdvance: () => void;
@@ -1653,6 +1703,17 @@ function HakoTurnPanel({
   onEnd: () => void;
   onPreview: (roomId: string) => void;
   onCancelPreview: () => void;
+  onP04Preview: (roomId: string) => void;
+  onP04CancelPreview: () => void;
+  onP04Resolve: (
+    roomId: string,
+    moves: Array<{
+      sourceShadowId: string;
+      tileId: string;
+      targetShadowId: string;
+    }>,
+    flipFaceDown: string[],
+  ) => void;
   onMove: (
     preview: HakoMovePreview,
     shadowId: string,
@@ -1707,7 +1768,19 @@ function HakoTurnPanel({
 
       <HakoSubPhaseTrack current={power.currentSubPhase} />
 
-      {power.currentSubPhase === "SCREAM" ? (
+      {power.pendingP04 ? (
+        <P04RearrangePanel
+          state={state}
+          board={board}
+          preview={p04Preview}
+          busy={busy}
+          onPreview={onP04Preview}
+          onCancelPreview={onP04CancelPreview}
+          onResolve={onP04Resolve}
+        />
+      ) : null}
+
+      {!power.pendingP04 && power.currentSubPhase === "SCREAM" ? (
         <div className="power-phase-card">
           <p>
             按规则书第 16 页，Scream 会向所有访客公开你所在的具体房间，
@@ -1752,7 +1825,7 @@ function HakoTurnPanel({
         </div>
       ) : null}
 
-      {power.currentSubPhase === "POWER_SET" ? (
+      {!power.pendingP04 && power.currentSubPhase === "POWER_SET" ? (
         <div className="power-phase-card">
           <p>
             本次子阶段只能二选一：从手牌设置一张 Power，或收回一张已设置
@@ -1810,11 +1883,11 @@ function HakoTurnPanel({
         </div>
       ) : null}
 
-      {power.currentSubPhase === "POWER_ACTIVATE" ? (
+      {!power.pendingP04 && power.currentSubPhase === "POWER_ACTIVATE" ? (
         <div className="power-phase-card">
           <p>
-            规则书第 18 页允许本回合激活已设置的两张 Power 1–4；P04–P10
-            在本阶段会明确返回未实现错误，不会产生虚假效果。
+            规则书第 18 页允许本回合激活已设置的两张 Power 1–4。P04
+            会先进入私密房间重排，完成后再继续其他 Power 或进入 Move。
           </p>
           <PowerSetSlots
             slots={power.setPowers}
@@ -1846,7 +1919,9 @@ function HakoTurnPanel({
                     ? "Close to You"
                     : cardId === "P02"
                       ? "I Will Reach You"
-                      : "Locked Door",
+                      : cardId === "P03"
+                        ? "Locked Door"
+                        : "Moving Things",
                 )
                 .join("、")}
             </p>
@@ -1864,7 +1939,7 @@ function HakoTurnPanel({
         </div>
       ) : null}
 
-      {power.currentSubPhase === "MOVE" ? (
+      {!power.pendingP04 && power.currentSubPhase === "MOVE" ? (
         <div className="power-phase-card power-move-phase">
           <div className="power-movement-summary">
             <strong>
@@ -1916,7 +1991,7 @@ function HakoTurnPanel({
         </div>
       ) : null}
 
-      {power.currentSubPhase === "HAKO_TURN_END" ? (
+      {!power.pendingP04 && power.currentSubPhase === "HAKO_TURN_END" ? (
         <div className="power-phase-card">
           <p>
             {state.allHakobitoReady
@@ -1945,6 +2020,296 @@ function HakoTurnPanel({
             setBarrierPower(null);
           }}
         />
+      ) : null}
+    </section>
+  );
+}
+
+function P04RearrangePanel({
+  state,
+  board,
+  preview,
+  busy,
+  onPreview,
+  onCancelPreview,
+  onResolve,
+}: {
+  state: HakoTurnView;
+  board: PublicBoardView;
+  preview: P04RoomPreview | null;
+  busy: boolean;
+  onPreview: (roomId: string) => void;
+  onCancelPreview: () => void;
+  onResolve: (
+    roomId: string,
+    moves: Array<{
+      sourceShadowId: string;
+      tileId: string;
+      targetShadowId: string;
+    }>,
+    flipFaceDown: string[],
+  ) => void;
+}) {
+  const pending = state.power.pendingP04;
+  const [selectedTile, setSelectedTile] = useState<{
+    sourceShadowId: string;
+    tileId: string;
+  } | null>(null);
+  const [moves, setMoves] = useState<
+    Array<{
+      sourceShadowId: string;
+      tileId: string;
+      targetShadowId: string;
+    }>
+  >([]);
+  const [flipFaceDown, setFlipFaceDown] = useState<string[]>([]);
+
+  useEffect(() => {
+    setSelectedTile(null);
+    setMoves([]);
+    setFlipFaceDown([]);
+  }, [preview?.roomId]);
+
+  if (!pending) {
+    return null;
+  }
+
+  const roomLabel = (roomId: string) =>
+    board.rooms.find((room) => room.roomId === roomId)?.name ?? roomId;
+  const shadowNumber = (shadowId: string) =>
+    shadowId.split("-shadow-")[1] ?? shadowId;
+  const movedTileIds = new Set(moves.map((move) => move.tileId));
+  const selectedTargets = selectedTile
+    ? preview?.shadows.filter(
+        (shadow) => shadow.shadowId !== selectedTile.sourceShadowId,
+      ) ?? []
+    : [];
+
+  return (
+    <section className="p04-panel" aria-label="Moving Things 私密重排">
+      <div className="p04-panel-head">
+        <div>
+          <p className="eyebrow">P04 · MOVING THINGS · HAKO ONNA ONLY</p>
+          <h3>
+            {pending.stage === "PENDING_P04_ROOM"
+              ? "选择一个房间"
+              : preview
+                ? roomLabel(preview.roomId)
+                : "正在恢复私密预览"}
+          </h3>
+          <p>
+            官方规则允许查看任意一个房间。板块只能移到同一房间内的其他
+            Shadow；可以同时把正面板块翻回背面。访客不会收到房间、板块或草稿。
+          </p>
+        </div>
+        {pending.stage === "PENDING_P04_REARRANGE" ? (
+          <button
+            className="text-button"
+            type="button"
+            disabled={busy}
+            onClick={onCancelPreview}
+          >
+            取消预览
+          </button>
+        ) : null}
+      </div>
+
+      {pending.stage === "PENDING_P04_ROOM" ? (
+        <div className="p04-room-grid">
+          {board.rooms.map((room) => (
+            <button
+              key={room.roomId}
+              type="button"
+              disabled={busy}
+              onClick={() => onPreview(room.roomId)}
+            >
+              <span>PRIVATE ROOM</span>
+              <strong>{room.name}</strong>
+              <small>查看全部 Shadow 与真实板块</small>
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {pending.stage === "PENDING_P04_REARRANGE" && !preview ? (
+        <p className="p04-loading">服务器正在恢复该房间的私密预览…</p>
+      ) : null}
+
+      {preview ? (
+        <>
+          <div className="p04-help">
+            <strong>移动流程</strong>
+            <span>先点一个板块，再点目标 Shadow；手机上无需拖拽。</span>
+          </div>
+
+          {selectedTile ? (
+            <div className="p04-target-builder" aria-live="polite">
+              <span>
+                已选{" "}
+                {preview.shadows
+                  .flatMap((shadow) => shadow.tiles)
+                  .find((tile) => tile.tile.id === selectedTile.tileId)?.tile
+                  .displayName ?? "板块"}
+              </span>
+              <div>
+                {selectedTargets.map((shadow) => (
+                  <button
+                    key={shadow.shadowId}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setMoves((current) => [
+                        ...current,
+                        {
+                          sourceShadowId: selectedTile.sourceShadowId,
+                          tileId: selectedTile.tileId,
+                          targetShadowId: shadow.shadowId,
+                        },
+                      ]);
+                      setSelectedTile(null);
+                    }}
+                  >
+                    移至 {shadow.label ?? `Shadow ${shadowNumber(shadow.shadowId)}`}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          <div className="p04-shadow-grid">
+            {preview.shadows.map((shadow) => (
+              <article className="p04-shadow-card" key={shadow.shadowId}>
+                <div className="p04-shadow-heading">
+                  <span>Shadow {shadowNumber(shadow.shadowId)}</span>
+                  <strong>
+                    {shadow.label ?? `Shadow ${shadowNumber(shadow.shadowId)}`}
+                  </strong>
+                  {shadow.labelVerification === "pending" ? (
+                    <small>位置名称待确认</small>
+                  ) : null}
+                </div>
+                {shadow.tiles.length > 0 ? (
+                  <div className="p04-tile-list">
+                    {shadow.tiles.map((entry) => {
+                      const selected =
+                        selectedTile?.sourceShadowId === shadow.shadowId &&
+                        selectedTile.tileId === entry.tile.id;
+                      const alreadyMoved = movedTileIds.has(entry.tile.id);
+                      return (
+                        <button
+                          key={entry.tile.id}
+                          type="button"
+                          className={selected ? "selected" : ""}
+                          disabled={busy || alreadyMoved}
+                          aria-pressed={selected}
+                          onClick={() =>
+                            setSelectedTile({
+                              sourceShadowId: shadow.shadowId,
+                              tileId: entry.tile.id,
+                            })
+                          }
+                        >
+                          <StoryTileArt
+                            src={storyTileFrontAsset(entry.tile.id)}
+                            alt={`${entry.tile.displayName} 正面`}
+                            missingAlt={`${entry.tile.displayName} 正面图片缺失`}
+                          />
+                          <span>{entry.tile.displayName}</span>
+                          <small>
+                            {entry.faceUp ? "正面" : "背面"}
+                            {alreadyMoved ? " · 已计划移动" : ""}
+                          </small>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <span className="p04-shadow-empty">空 Shadow</span>
+                )}
+              </article>
+            ))}
+          </div>
+
+          {moves.length > 0 ? (
+            <section className="p04-draft">
+              <p className="eyebrow">待提交移动 · 尚未改变棋盘</p>
+              {moves.map((move, index) => (
+                <div key={`${move.tileId}-${index}`}>
+                  <span>
+                    {shadowNumber(move.sourceShadowId)} →{" "}
+                    {shadowNumber(move.targetShadowId)} ·{" "}
+                    {preview.shadows
+                      .flatMap((shadow) => shadow.tiles)
+                      .find((entry) => entry.tile.id === move.tileId)?.tile
+                      .displayName ?? move.tileId}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      setMoves((current) =>
+                        current.filter((_, candidate) => candidate !== index),
+                      )
+                    }
+                  >
+                    撤销
+                  </button>
+                </div>
+              ))}
+            </section>
+          ) : null}
+
+          <fieldset className="p04-flip-list">
+            <legend>可翻回背面的正面板块</legend>
+            {preview.shadows.some((shadow) =>
+              shadow.tiles.some((entry) => entry.faceUp),
+            ) ? (
+              preview.shadows.flatMap((shadow) =>
+                shadow.tiles
+                  .filter((entry) => entry.faceUp)
+                  .map((entry) => (
+                    <label key={entry.tile.id}>
+                      <input
+                        type="checkbox"
+                        checked={flipFaceDown.includes(entry.tile.id)}
+                        disabled={busy}
+                        onChange={(event) =>
+                          setFlipFaceDown((current) =>
+                            event.target.checked
+                              ? [...current, entry.tile.id]
+                              : current.filter(
+                                  (tileId) => tileId !== entry.tile.id,
+                                ),
+                          )
+                        }
+                      />
+                      <span>
+                        {entry.tile.displayName} · Shadow{" "}
+                        {shadowNumber(shadow.shadowId)}
+                      </span>
+                    </label>
+                  )),
+              )
+            ) : (
+              <p>该房间目前没有正面板块。</p>
+            )}
+          </fieldset>
+
+          <div className="p04-confirm">
+            <p>
+              {moves.length} 次移动，{flipFaceDown.length} 个翻面。
+              可以零操作并直接确认；非法组合会让整次操作失败。
+            </p>
+            <button
+              className="danger-button compact"
+              type="button"
+              disabled={busy}
+              onClick={() => onResolve(preview.roomId, moves, flipFaceDown)}
+            >
+              {busy ? "服务器结算中…" : "确认 Moving Things"}
+            </button>
+          </div>
+        </>
       ) : null}
     </section>
   );
@@ -2126,6 +2491,11 @@ function HakoPublicProgress({
       />
       <div className="hako-public-meta">
         <span>SET POWER 槽：{table.filledSetPowerSlots} / 2</span>
+        {table.secretPowerPending ? (
+          <span className="secret-power-public">
+            箱女正在处理秘密 Power，完成后才会进入公开移动。
+          </span>
+        ) : null}
         {scream ? <span>Scream：{scream.roomName}</span> : null}
         {table.doorBarrier ? (
           <span className="door-barrier-public">

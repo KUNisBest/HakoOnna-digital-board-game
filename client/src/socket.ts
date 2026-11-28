@@ -8,6 +8,7 @@ import type {
   HakoMovePreview,
   HakoStartPreview,
   HakobitoMovePreview,
+  P04RoomPreview,
   ReconnectResponse,
   RoomSnapshot,
   ServerToClientEvents,
@@ -129,6 +130,20 @@ export async function previewHakoMove(
 export async function cancelHakoMovePreview(): Promise<null> {
   return emitAck((respond) => {
     socket.emit("hako.move.cancel", {}, respond);
+  });
+}
+
+export async function previewP04Room(
+  roomId: string,
+): Promise<P04RoomPreview> {
+  return emitAck((respond) => {
+    socket.emit("power.p04.preview", { roomId }, respond);
+  });
+}
+
+export async function cancelP04Preview(): Promise<null> {
+  return emitAck((respond) => {
+    socket.emit("power.p04.cancel", {}, respond);
   });
 }
 

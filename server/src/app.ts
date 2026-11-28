@@ -11,6 +11,7 @@ import {
   gameActionPayloadSchema,
   hakoStartPreviewPayloadSchema,
   hakoMovePreviewPayloadSchema,
+  p04PreviewPayloadSchema,
   hakobitoMovePreviewPayloadSchema,
   joinRoomPayloadSchema,
   reconnectPayloadSchema,
@@ -206,6 +207,32 @@ export function createGameServer(
       reply(respond, () => {
         const identity = requireSocketIdentity(socket);
         const result = rooms.cancelHakoMovePreview(
+          identity.roomCode,
+          identity.playerId,
+        );
+        broadcast(io, rooms, identity.roomCode);
+        return result;
+      });
+    });
+
+    socket.on("power.p04.preview", (payload, respond) => {
+      reply(respond, () => {
+        const identity = requireSocketIdentity(socket);
+        const input = p04PreviewPayloadSchema.parse(payload);
+        const preview = rooms.previewP04Room(
+          identity.roomCode,
+          identity.playerId,
+          input.roomId,
+        );
+        broadcast(io, rooms, identity.roomCode);
+        return preview;
+      });
+    });
+
+    socket.on("power.p04.cancel", (_payload, respond) => {
+      reply(respond, () => {
+        const identity = requireSocketIdentity(socket);
+        const result = rooms.cancelP04Preview(
           identity.roomCode,
           identity.playerId,
         );

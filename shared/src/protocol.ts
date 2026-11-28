@@ -82,6 +82,15 @@ export const hakoMovePreviewPayloadSchema = z
   .strict();
 export const hakobitoMovePreviewPayloadSchema = hakoMovePreviewPayloadSchema;
 export const hakoStartPreviewPayloadSchema = hakoMovePreviewPayloadSchema;
+export const p04PreviewPayloadSchema = hakoMovePreviewPayloadSchema;
+
+const p04MoveSchema = z
+  .object({
+    sourceShadowId: shadowIdSchema,
+    tileId: storyTileIdSchema,
+    targetShadowId: shadowIdSchema,
+  })
+  .strict();
 
 export const gameActionPayloadSchema = z.discriminatedUnion("type", [
   z
@@ -246,6 +255,28 @@ export const gameActionPayloadSchema = z.discriminatedUnion("type", [
     .strict(),
   z
     .object({
+      type: z.literal("power.p04.resolve"),
+      roomId: roomIdSchema,
+      moves: z
+        .array(p04MoveSchema)
+        .max(58)
+        .refine(
+          (moves) =>
+            new Set(moves.map((move) => move.tileId)).size === moves.length,
+          "同一板块不能在同一个 P04 批次中移动两次。",
+        ),
+      flipFaceDown: z
+        .array(storyTileIdSchema)
+        .max(58)
+        .refine(
+          (tileIds) => new Set(tileIds).size === tileIds.length,
+          "翻回背面的板块不能重复。",
+        ),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
       type: z.literal("hako.advanceSubPhase"),
       actionId: actionIdSchema,
     })
@@ -285,6 +316,7 @@ export type HakobitoMovePreviewPayload = z.infer<
 export type HakoStartPreviewPayload = z.infer<
   typeof hakoStartPreviewPayloadSchema
 >;
+export type P04PreviewPayload = z.infer<typeof p04PreviewPayloadSchema>;
 export type GameActionPayload = z.infer<typeof gameActionPayloadSchema>;
 
 export interface SocketError {

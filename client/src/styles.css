@@ -2758,6 +2758,290 @@ input:focus {
   box-shadow: none;
 }
 
+.p04-panel {
+  display: grid;
+  gap: 0.8rem;
+  margin-top: 0.9rem;
+  border: 1px solid rgba(214, 181, 117, 0.5);
+  padding: 0.8rem;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(165, 130, 77, 0.15), transparent 40%),
+    rgba(9, 8, 7, 0.62);
+}
+
+.p04-panel-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.p04-panel-head h3 {
+  margin: 0.2rem 0 0.4rem;
+  color: var(--paper);
+  font-family: Georgia, "Microsoft YaHei", serif;
+  font-weight: 500;
+}
+
+.p04-panel-head p:last-child {
+  max-width: 39rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1.6;
+}
+
+.p04-room-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.7rem, 1fr));
+  gap: 0.45rem;
+}
+
+.p04-room-grid button {
+  display: grid;
+  gap: 0.22rem;
+  min-width: 0;
+  border: 1px solid rgba(216, 201, 174, 0.17);
+  padding: 0.65rem;
+  color: var(--paper);
+  background: rgba(12, 10, 9, 0.58);
+  text-align: left;
+}
+
+.p04-room-grid button:hover:not(:disabled),
+.p04-room-grid button:focus-visible {
+  border-color: var(--brass);
+  background: rgba(101, 70, 36, 0.28);
+}
+
+.p04-room-grid button > span {
+  color: var(--brass);
+  font-size: 0.52rem;
+  letter-spacing: 0.12em;
+}
+
+.p04-room-grid button > strong {
+  overflow-wrap: anywhere;
+  font-family: Georgia, serif;
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.p04-room-grid button > small,
+.p04-loading {
+  color: var(--muted);
+  font-size: 0.6rem;
+  line-height: 1.45;
+}
+
+.p04-loading {
+  margin: 0;
+}
+
+.p04-help {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.7rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.7rem;
+  color: var(--muted);
+  font-size: 0.66rem;
+}
+
+.p04-help strong {
+  color: var(--brass);
+  font-weight: 500;
+}
+
+.p04-target-builder {
+  display: grid;
+  gap: 0.45rem;
+  border: 1px solid rgba(135, 154, 113, 0.32);
+  padding: 0.6rem;
+  background: rgba(54, 70, 45, 0.14);
+}
+
+.p04-target-builder > span {
+  color: #c9d7ba;
+  font-size: 0.7rem;
+}
+
+.p04-target-builder > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.p04-target-builder button {
+  border: 1px solid rgba(165, 130, 77, 0.42);
+  padding: 0.45rem 0.55rem;
+  color: var(--paper);
+  background: rgba(101, 70, 36, 0.2);
+  font-size: 0.64rem;
+}
+
+.p04-shadow-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.55rem;
+}
+
+.p04-shadow-card {
+  display: grid;
+  gap: 0.5rem;
+  align-content: start;
+  min-width: 0;
+  border: 1px solid rgba(216, 201, 174, 0.17);
+  padding: 0.6rem;
+  background: rgba(10, 9, 8, 0.55);
+}
+
+.p04-shadow-heading {
+  display: grid;
+  gap: 0.12rem;
+  min-width: 0;
+}
+
+.p04-shadow-heading > span {
+  color: var(--brass);
+  font-size: 0.54rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.p04-shadow-heading > strong {
+  overflow-wrap: anywhere;
+  color: var(--paper);
+  font-family: Georgia, serif;
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.p04-shadow-heading > small,
+.p04-shadow-empty {
+  color: var(--muted);
+  font-size: 0.58rem;
+}
+
+.p04-shadow-empty {
+  display: grid;
+  min-height: 4.5rem;
+  place-items: center;
+  border: 1px dashed rgba(216, 201, 174, 0.2);
+}
+
+.p04-tile-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(4.8rem, 1fr));
+  gap: 0.35rem;
+}
+
+.p04-tile-list button {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+  border: 1px solid rgba(216, 201, 174, 0.14);
+  padding: 0.3rem;
+  color: var(--paper-deep);
+  background: rgba(15, 12, 10, 0.7);
+  text-align: left;
+}
+
+.p04-tile-list button.selected {
+  border-color: #d6b575;
+  background: rgba(101, 70, 36, 0.34);
+  box-shadow: 0 0 0 2px rgba(214, 181, 117, 0.13);
+}
+
+.p04-tile-list button > span {
+  overflow-wrap: anywhere;
+  font-family: Georgia, serif;
+  font-size: 0.62rem;
+  line-height: 1.3;
+}
+
+.p04-tile-list button > small {
+  color: var(--muted);
+  font-size: 0.52rem;
+}
+
+.p04-draft {
+  display: grid;
+  gap: 0.35rem;
+  border: 1px solid rgba(190, 74, 79, 0.25);
+  padding: 0.6rem;
+  background: rgba(72, 27, 27, 0.12);
+}
+
+.p04-draft > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  align-items: center;
+  color: var(--paper-deep);
+  font-size: 0.62rem;
+}
+
+.p04-draft button {
+  border: 1px solid rgba(216, 201, 174, 0.2);
+  padding: 0.25rem 0.4rem;
+  color: var(--muted);
+  background: transparent;
+  font-size: 0.58rem;
+}
+
+.p04-flip-list {
+  display: grid;
+  gap: 0.35rem;
+  border: 1px solid rgba(216, 201, 174, 0.13);
+  margin: 0;
+  padding: 0.6rem;
+}
+
+.p04-flip-list legend {
+  padding: 0 0.3rem;
+  color: var(--brass);
+  font-size: 0.62rem;
+}
+
+.p04-flip-list label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.45rem;
+  align-items: center;
+  color: var(--paper-deep);
+  font-size: 0.65rem;
+}
+
+.p04-flip-list input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--brass);
+}
+
+.p04-flip-list p,
+.p04-confirm p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.64rem;
+  line-height: 1.5;
+}
+
+.p04-confirm {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8rem;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding-top: 0.7rem;
+}
+
+.secret-power-public {
+  color: #d8b2ad;
+}
+
 .power-sheet-backdrop {
   position: fixed;
   z-index: 120;
@@ -3373,6 +3657,36 @@ input:focus {
   .power-movement-summary,
   .power-sheet-head {
     align-items: stretch;
+    flex-direction: column;
+  }
+
+  .p04-panel-head,
+  .p04-confirm {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .p04-room-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .p04-shadow-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .p04-target-builder > div {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .p04-target-builder button,
+  .p04-confirm .compact {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .p04-draft > div {
+    align-items: flex-start;
     flex-direction: column;
   }
 

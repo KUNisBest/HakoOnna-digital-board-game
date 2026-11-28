@@ -9,6 +9,7 @@ import type {
   HakobitoMovePreview,
   HakobitoTurnView,
   MapShadowSnapshot,
+  P04RoomPreview,
   PeekResultView,
   SafeAttemptView,
   StoryTileCategory,
@@ -72,6 +73,8 @@ export interface StoryState {
   slots: Record<string, string[]>;
   /** 这里只记录服务端真实朝向；对外结果通过个人 Peek 视图下发。 */
   faceUp: Record<string, boolean>;
+  /** P04 后的逐板块朝向；缺省时兼容既有 Shadow 级状态。 */
+  tileFaceUp: Record<string, boolean>;
   carried: Record<string, string[]>;
   diaryTiles: string[];
   pendingPeek: PendingPeek | null;
@@ -118,6 +121,18 @@ export interface HakoMoveSelection {
 }
 
 export interface HakobitoMoveSelection extends HakoMoveSelection {}
+
+export interface P04MoveSelection {
+  sourceShadowId: string;
+  tileId: string;
+  targetShadowId: string;
+}
+
+export interface P04RearrangeSelection {
+  roomId: string;
+  moves: P04MoveSelection[];
+  flipFaceDown: string[];
+}
 
 export interface DangerousItemUsePlan {
   playerId: string;
@@ -292,6 +307,7 @@ export function createPendingStorySetupState(
   return {
     slots,
     faceUp,
+    tileFaceUp: {},
     carried: {},
     diaryTiles: [],
     pendingPeek: null,
@@ -620,6 +636,8 @@ export function placeHakoStart(
   const remaining = tileIds.filter((candidate) => candidate !== tileId);
   story.slots[shadowId] = [...remaining, HAKO_TILE_ID];
   story.faceUp[shadowId] = false;
+  story.tileFaceUp[tileId] = false;
+  story.tileFaceUp[HAKO_TILE_ID] = false;
   story.locationTiles = [{ tileId, faceUp }];
   story.hakoShadowId = shadowId;
   board.hakoRoomId = roomId;
@@ -678,6 +696,7 @@ export function createHakobitoFromDeath(
     tileId,
   ];
   story.faceUp[shadowId] = false;
+  story.tileFaceUp[tileId] = false;
   const record: HakobitoState = {
     playerId,
     tileId,
@@ -701,8 +720,11 @@ export function publicShadows(
   const currentRoomId = board.positions[playerId];
   return board.shadowSlots.map((slot) => {
     const tileIds = story.slots[slot.shadowId] ?? [];
-    const faceUp = story.faceUp[slot.shadowId] ?? false;
-    const revealedTileId = faceUp ? tileIds[0] : undefined;
+    const faceUpTileIds = tileIds.filter((tileId) =>
+      isTileFaceUp(story, tileId),
+    );
+    const faceUp = faceUpTileIds.length > 0;
+    const revealedTileId = faceUpTileIds[0];
     return {
       shadowId: slot.shadowId,
       roomId: slot.roomId,
@@ -751,6 +773,226 @@ export function createHakoMovePreview(
     roomId,
     legalRoomIds,
   );
+}
+
+/**
+ * P04 官方正文允许箱女查看任意一个房间的全部板块。
+ * 本函数只构造私有预览，不写入板块、朝向或角色位置。
+ */
+export function createP04RoomPreview(
+  board: BoardState,
+  story: StoryState,
+  roomId: string,
+): P04RoomPreview {
+  const roomSlots = board.shadowSlots.filter(
+    (slot) => slot.roomId === roomId,
+  );
+  if (roomSlots.length === 0) {
+    throw new RuleError(
+      "INVALID_P04_ROOM",
+      "必须选择一个当前地图上的房间。",
+    );
+  }
+  return {
+    roomId,
+    roomName: roomName(roomId),
+    shadows: roomSlots.map((slot) => ({
+      shadowId: slot.shadowId,
+      roomId: slot.roomId,
+      mapTileId: slot.tileId,
+      label: slot.label,
+      labelVerification: slot.labelVerification,
+      tiles: (story.slots[slot.shadowId] ?? []).map((tileId) => ({
+        tile: publicTile(requireTile(tileId)),
+        sourceShadowId: slot.shadowId,
+        faceUp: isTileFaceUp(story, tileId),
+        legalTargetShadowIds: roomSlots
+          .filter((target) => target.shadowId !== slot.shadowId)
+          .map((target) => target.shadowId),
+      })),
+    })),
+  };
+}
+
+/**
+ * 在同房间内原子重排 P04 所见板块，并把选中的正面板块翻回背面。
+ * 所有校验均针对事务开始时的快照；函数成功返回前不会暴露半写入状态。
+ */
+export function applyP04Rearrange(
+  board: BoardState,
+  story: StoryState,
+  selection: P04RearrangeSelection,
+): void {
+  const roomSlots = board.shadowSlots.filter(
+    (slot) => slot.roomId === selection.roomId,
+  );
+  if (roomSlots.length === 0) {
+    throw new RuleError(
+      "INVALID_P04_ROOM",
+      "必须选择一个当前地图上的房间。",
+    );
+  }
+  const roomShadowIds = new Set(
+    roomSlots.map((slot) => slot.shadowId),
+  );
+  const originalTilesByShadow = new Map(
+    roomSlots.map((slot) => [
+      slot.shadowId,
+      [...(story.slots[slot.shadowId] ?? [])],
+    ]),
+  );
+  const roomTileIds = [...originalTilesByShadow.values()].flat();
+  const roomTileSet = new Set(roomTileIds);
+  const orientation = new Map(
+    roomTileIds.map((tileId) => [
+      tileId,
+      isTileFaceUp(story, tileId),
+    ]),
+  );
+  const movedTileIds = new Set<string>();
+  const normalizedMoves: P04MoveSelection[] = [];
+
+  for (const move of selection.moves) {
+    if (
+      !roomShadowIds.has(move.sourceShadowId) ||
+      !roomShadowIds.has(move.targetShadowId)
+    ) {
+      throw new RuleError(
+        "P04_MOVE_OUTSIDE_ROOM",
+        "板块来源和目标 Shadow 必须属于 P04 选定的同一房间。",
+      );
+    }
+    if (move.sourceShadowId === move.targetShadowId) {
+      throw new RuleError(
+        "P04_TARGET_NOT_DIFFERENT",
+        "移动目标必须是与来源不同的 Shadow。",
+      );
+    }
+    if (
+      !(originalTilesByShadow.get(move.sourceShadowId) ?? []).includes(
+        move.tileId,
+      )
+    ) {
+      throw new RuleError(
+        "P04_TILE_NOT_IN_SOURCE",
+        "指定板块不在该来源 Shadow 中。",
+      );
+    }
+    if (movedTileIds.has(move.tileId)) {
+      throw new RuleError(
+        "P04_TILE_MOVED_TWICE",
+        "同一板块不能在同一个 P04 批次中移动两次。",
+      );
+    }
+    movedTileIds.add(move.tileId);
+    normalizedMoves.push({ ...move });
+  }
+
+  const flippedTileIds = new Set<string>();
+  for (const tileId of selection.flipFaceDown) {
+    if (flippedTileIds.has(tileId)) {
+      throw new RuleError(
+        "P04_DUPLICATE_FLIP",
+        "同一板块不能在同一个 P04 批次中翻面两次。",
+      );
+    }
+    if (!roomTileSet.has(tileId) || !orientation.get(tileId)) {
+      throw new RuleError(
+        "INVALID_P04_FLIP_TARGET",
+        "只能翻回所选房间中当前正面朝上的板块。",
+      );
+    }
+    flippedTileIds.add(tileId);
+  }
+
+  const nextSlots = Object.fromEntries(
+    Object.entries(story.slots).map(([shadowId, tileIds]) => [
+      shadowId,
+      [...tileIds],
+    ]),
+  );
+  for (const shadowId of roomShadowIds) {
+    nextSlots[shadowId] = (nextSlots[shadowId] ?? []).filter(
+      (tileId) => !movedTileIds.has(tileId),
+    );
+  }
+  for (const move of normalizedMoves) {
+    nextSlots[move.targetShadowId] = [
+      ...(nextSlots[move.targetShadowId] ?? []),
+      move.tileId,
+    ];
+  }
+  for (const tileId of flippedTileIds) {
+    orientation.set(tileId, false);
+  }
+
+  const allTileIds = Object.values(nextSlots).flat();
+  if (new Set(allTileIds).size !== allTileIds.length) {
+    throw new RuleError(
+      "P04_DUPLICATE_TILE_STATE",
+      "P04 重排后出现了重复板块，操作未提交。",
+    );
+  }
+  const findInNextSlots = (tileId: string): string | null =>
+    (
+      Object.entries(nextSlots).find(([, tileIds]) =>
+        tileIds.includes(tileId),
+      )?.[0] ?? null
+    );
+  const hakoShadowId = findInNextSlots(HAKO_TILE_ID);
+  if (!hakoShadowId) {
+    throw new RuleError(
+      "P04_HAKO_TILE_MISSING",
+      "P04 重排后找不到唯一的 Hako Onna 板块，操作未提交。",
+    );
+  }
+  const hakoSlot = board.shadowSlots.find(
+    (slot) => slot.shadowId === hakoShadowId,
+  );
+  if (!hakoSlot) {
+    throw new RuleError(
+      "P04_HAKO_POSITION_INCONSISTENT",
+      "P04 重排后的 Hako Onna 位置不在当前地图上。",
+    );
+  }
+  const hakobitoPositions = Object.values(story.hakobitoByPlayer).map(
+    (record) => {
+      const shadowId = findInNextSlots(record.tileId);
+      const slot = board.shadowSlots.find(
+        (candidate) => candidate.shadowId === shadowId,
+      );
+      if (!slot) {
+        throw new RuleError(
+          "P04_HAKOBITO_TILE_MISSING",
+          "P04 重排后无法同步 Hakobito 的真实位置，操作未提交。",
+        );
+      }
+      return { record, slot };
+    },
+  );
+
+  const nextFaceUp = { ...story.faceUp };
+  const nextTileFaceUp = { ...story.tileFaceUp };
+  for (const [tileId, faceUp] of orientation) {
+    nextTileFaceUp[tileId] = faceUp;
+  }
+  for (const shadowId of roomShadowIds) {
+    nextFaceUp[shadowId] = (nextSlots[shadowId] ?? []).some(
+      (tileId) => orientation.get(tileId) ?? false,
+    );
+  }
+
+  story.slots = nextSlots;
+  story.faceUp = nextFaceUp;
+  story.tileFaceUp = nextTileFaceUp;
+  story.safeShadowId = findTileShadow(story, SAFE_TILE_ID);
+  story.bonesShadowId = findTileShadow(story, BONES_TILE_ID);
+  story.hakoShadowId = hakoShadowId;
+  board.hakoRoomId = hakoSlot.roomId;
+  for (const { record, slot } of hakobitoPositions) {
+    record.shadowId = slot.shadowId;
+    record.roomId = slot.roomId;
+  }
 }
 
 export function createHakobitoMovePreview(
@@ -868,6 +1110,7 @@ export function hakoTurnView(
       ...(allHakobitoReady ? ["turn.endHakoOnna"] : []),
     ],
     preview,
+    p04Preview: null,
     allHakobitoReady,
   };
 }
@@ -1100,7 +1343,7 @@ function moveEnemyTile(
         slot.roomId === selection.roomId &&
         (story.slots[slot.shadowId] ?? []).includes(tileId),
     );
-    if (!tileSlot || !story.faceUp[tileSlot.shadowId]) {
+    if (!tileSlot || !isTileFaceUp(story, tileId)) {
       throw new RuleError(
         `INVALID_${errorPrefix}_FLIP_TARGET`,
         "只能翻回目标房间中当前正面朝上的板块。",
@@ -1116,6 +1359,7 @@ function moveEnemyTile(
     ]),
   );
   const nextFaceUp = { ...story.faceUp };
+  const nextTileFaceUp = { ...story.tileFaceUp };
   for (const tileId of flipSet) {
     const tileSlot = board.shadowSlots.find((slot) =>
       nextSlots[slot.shadowId]?.includes(tileId),
@@ -1153,6 +1397,19 @@ function moveEnemyTile(
     currentSlot.shadowId === targetSlot.shadowId
       ? context.locationTiles.some((tile) => tile.faceUp)
       : (nextFaceUp[targetSlot.shadowId] ?? false);
+  const targetOrientation = new Map(
+    targetSource.map((tileId) => {
+      const locationEntry = context.locationTiles.find(
+        (entry) => entry.tileId === tileId,
+      );
+      return [
+        tileId,
+        flipSet.has(tileId)
+          ? false
+          : (locationEntry?.faceUp ?? isTileFaceUp(story, tileId)),
+      ];
+    }),
+  );
   const targetEnemyTiles = targetSource.filter((tileId) =>
     isEnemyTile(tileId),
   );
@@ -1164,14 +1421,21 @@ function moveEnemyTile(
     ...targetEnemyTiles,
     context.tileId,
   ];
-  nextFaceUp[targetSlot.shadowId] = false;
+  nextFaceUp[targetSlot.shadowId] = targetEnemyTiles.some(
+    (tileId) => targetOrientation.get(tileId) ?? false,
+  );
   const nextLocationTiles = targetToLocation.map((tileId) => ({
     tileId,
-    faceUp: targetFaceUp,
+    faceUp: targetOrientation.get(tileId) ?? targetFaceUp,
   }));
+  for (const [tileId, faceUp] of targetOrientation) {
+    nextTileFaceUp[tileId] = faceUp;
+  }
+  nextTileFaceUp[context.tileId] = false;
 
   story.slots = nextSlots;
   story.faceUp = nextFaceUp;
+  story.tileFaceUp = nextTileFaceUp;
   story.safeShadowId = findTileShadow(story, SAFE_TILE_ID);
   return {
     shadowId: targetSlot.shadowId,
@@ -1245,6 +1509,7 @@ export function peekShadow(
   } else if (secretExit) {
     if (hasCarried(story, playerId, KEY_RING_TILE_ID)) {
       story.faceUp[shadowId] = true;
+      story.tileFaceUp[SECRET_EXIT_TILE_ID] = true;
       message = "使用 Key Ring 打开了 Secret Exit，访客阵营获胜。";
     } else {
       message = "没有 Key Ring，Secret Exit 保持面朝下。";
@@ -1252,6 +1517,7 @@ export function peekShadow(
   } else if (bones) {
     if (hasCarried(story, playerId, DOLL_MARY_TILE_ID)) {
       story.faceUp[shadowId] = true;
+      story.tileFaceUp[BONES_TILE_ID] = true;
       message = "带着 Doll Mary 找到了 Bones，访客阵营获胜。";
     } else {
       message = "没有 Doll Mary，Bones 保持面朝下。";
@@ -1317,6 +1583,13 @@ export function resolvePendingPeek(
       pending.tileIds,
     );
   }
+  for (const tileId of pending.tileIds) {
+    story.tileFaceUp[tileId] = false;
+  }
+  story.faceUp[pending.shadowId] =
+    (story.slots[pending.shadowId] ?? []).some((tileId) =>
+      isTileFaceUp(story, tileId),
+    );
   story.pendingPeek = null;
   const tiles = pending.tileIds.map(requireTile);
   const result: PeekResultView = {
@@ -1420,6 +1693,7 @@ export function attemptSafe(
   if (correct && !story.safeOpened) {
     story.safeOpened = true;
     story.faceUp[shadowId] = true;
+    story.tileFaceUp[SAFE_TILE_ID] = true;
     const carried = story.carried[playerId] ?? [];
     if (!carried.includes(KEY_RING_TILE_ID)) {
       story.carried[playerId] = [...carried, KEY_RING_TILE_ID];
@@ -1769,6 +2043,9 @@ function removeTilesAndReplace(
   removedTileIds: string[],
 ): void {
   const removed = new Set(removedTileIds);
+  for (const tileId of removedTileIds) {
+    delete story.tileFaceUp[tileId];
+  }
   const remaining = (story.slots[shadowId] ?? []).filter(
     (tileId) => !removed.has(tileId),
   );
@@ -1781,6 +2058,21 @@ function removeTilesAndReplace(
         ? [emptyTileId]
         : [];
   story.faceUp[shadowId] = false;
+  if (emptyTileId && story.slots[shadowId]?.[0] === emptyTileId) {
+    story.tileFaceUp[emptyTileId] = false;
+  }
+}
+
+function isTileFaceUp(
+  story: StoryState,
+  tileId: string,
+): boolean {
+  const explicit = story.tileFaceUp[tileId];
+  if (explicit !== undefined) {
+    return explicit;
+  }
+  const shadowId = findTileShadow(story, tileId);
+  return shadowId ? (story.faceUp[shadowId] ?? false) : false;
 }
 
 function publicTile(tile: StoryTileDefinition): StoryTileSnapshot {

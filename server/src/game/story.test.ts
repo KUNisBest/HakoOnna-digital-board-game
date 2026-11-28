@@ -4,10 +4,12 @@ import test from "node:test";
 import { createBoard } from "./board.ts";
 import {
   attemptSafe,
+  applyP04Rearrange,
   carriedItems,
   carriedTiles,
   createHakoMovePreview,
   createHakoStartPreview,
+  createP04RoomPreview,
   createHakobitoFromDeath,
   createHakobitoMovePreview,
   createStoryState,
@@ -255,6 +257,246 @@ test("Hako preview reveals target-room Shadows without changing board state", ()
   assert.equal(story.hakoPreviewRoomId, null);
 });
 
+test("P04 preview exposes every room Shadow and tile without mutating state", () => {
+  const { board, story } = setup();
+  const before = JSON.stringify({ board, story });
+  const preview = createP04RoomPreview(board, story, "living-room");
+
+  assert.equal(preview.roomId, "living-room");
+  assert.equal(preview.roomName, "Living Room");
+  assert.equal(preview.shadows.length, 3);
+  assert.ok(
+    preview.shadows.every((shadow) =>
+      shadow.tiles.every(
+        (entry) =>
+          entry.sourceShadowId === shadow.shadowId &&
+          entry.legalTargetShadowIds.length === 2,
+      ),
+    ),
+  );
+  assert.equal(JSON.stringify({ board, story }), before);
+});
+
+test("P04 moves any room tile to another Shadow and applies flips atomically", () => {
+  const { board, story } = setup();
+  const living = board.shadowSlots.filter(
+    (slot) => slot.roomId === "living-room",
+  );
+  const first = living[0];
+  const second = living[1];
+  const third = living[2];
+  assert.ok(first);
+  assert.ok(second);
+  assert.ok(third);
+  const hakoEntry = Object.entries(story.slots).find(([, tileIds]) =>
+    tileIds.includes("ST-HAKO-01"),
+  );
+  assert.ok(hakoEntry);
+  for (const shadowId of Object.keys(story.slots)) {
+    story.slots[shadowId] = [];
+  }
+  story.slots[hakoEntry[0]] = ["ST-HAKO-01"];
+  story.slots[first.shadowId] = ["ST-DIARY-01", "ST-ITEM-05"];
+  story.slots[second.shadowId] = ["ST-DIARY-02"];
+  story.slots[third.shadowId] = [];
+  story.faceUp[first.shadowId] = true;
+  story.tileFaceUp["ST-DIARY-01"] = true;
+  story.tileFaceUp["ST-ITEM-05"] = false;
+  story.faceUp[second.shadowId] = true;
+  story.tileFaceUp["ST-DIARY-02"] = true;
+  const locationBefore = JSON.stringify(story.locationTiles);
+
+  applyP04Rearrange(board, story, {
+    roomId: "living-room",
+    moves: [
+      {
+        sourceShadowId: first.shadowId,
+        tileId: "ST-DIARY-01",
+        targetShadowId: third.shadowId,
+      },
+    ],
+    flipFaceDown: ["ST-DIARY-01"],
+  });
+
+  assert.deepEqual(story.slots[first.shadowId], ["ST-ITEM-05"]);
+  assert.deepEqual(story.slots[second.shadowId], ["ST-DIARY-02"]);
+  assert.deepEqual(story.slots[third.shadowId], ["ST-DIARY-01"]);
+  assert.equal(story.tileFaceUp["ST-DIARY-01"], false);
+  assert.equal(story.tileFaceUp["ST-ITEM-05"], false);
+  assert.equal(story.tileFaceUp["ST-DIARY-02"], true);
+  assert.equal(JSON.stringify(story.locationTiles), locationBefore);
+  assert.equal(
+    createP04RoomPreview(board, story, "living-room").shadows
+      .find((shadow) => shadow.shadowId === second.shadowId)
+      ?.tiles[0]?.faceUp,
+    true,
+  );
+});
+
+test("P04 invalid room, source, duplicate tile, and flip batches are atomic", () => {
+  const { board, story } = setup();
+  const living = board.shadowSlots.filter(
+    (slot) => slot.roomId === "living-room",
+  );
+  const first = living[0];
+  const second = living[1];
+  assert.ok(first);
+  assert.ok(second);
+  story.slots[first.shadowId] = ["ST-DIARY-01"];
+  story.slots[second.shadowId] = ["ST-DIARY-02"];
+  story.faceUp[first.shadowId] = false;
+  const before = JSON.stringify({ board, story });
+
+  const invalidSelections = [
+    {
+      roomId: "not-a-room",
+      moves: [],
+      flipFaceDown: [],
+    },
+    {
+      roomId: "living-room",
+      moves: [
+        {
+          sourceShadowId: first.shadowId,
+          tileId: "ST-DIARY-02",
+          targetShadowId: second.shadowId,
+        },
+      ],
+      flipFaceDown: [],
+    },
+    {
+      roomId: "living-room",
+      moves: [
+        {
+          sourceShadowId: first.shadowId,
+          tileId: "ST-DIARY-01",
+          targetShadowId: second.shadowId,
+        },
+        {
+          sourceShadowId: second.shadowId,
+          tileId: "ST-DIARY-01",
+          targetShadowId: first.shadowId,
+        },
+      ],
+      flipFaceDown: [],
+    },
+    {
+      roomId: "living-room",
+      moves: [],
+      flipFaceDown: ["ST-DIARY-01"],
+    },
+    {
+      roomId: "living-room",
+      moves: [
+        {
+          sourceShadowId: first.shadowId,
+          tileId: "ST-DIARY-01",
+          targetShadowId: first.shadowId,
+        },
+      ],
+      flipFaceDown: [],
+    },
+  ];
+
+  for (const selection of invalidSelections) {
+    assert.throws(() => applyP04Rearrange(board, story, selection));
+    assert.equal(JSON.stringify({ board, story }), before);
+  }
+});
+
+test("P04 synchronizes Hako Onna and Hakobito positions without changing action state", () => {
+  const { board, story } = setup();
+  const hakoSlot = board.shadowSlots.find((slot) =>
+    story.slots[slot.shadowId]?.includes("ST-HAKO-01"),
+  );
+  assert.ok(hakoSlot);
+  const sameRoom = board.shadowSlots.filter(
+    (slot) =>
+      slot.roomId === hakoSlot.roomId &&
+      slot.shadowId !== hakoSlot.shadowId,
+  );
+  const target = sameRoom[0];
+  const other = sameRoom[1];
+  assert.ok(target);
+  assert.ok(other);
+  const first = createHakobitoFromDeath(
+    board,
+    story,
+    "v1",
+    hakoSlot.shadowId,
+  );
+  const second = createHakobitoFromDeath(
+    board,
+    story,
+    "v2",
+    hakoSlot.shadowId,
+  );
+  first.moveUsed = true;
+  first.ready = true;
+  const locationBefore = JSON.stringify(first.locationTiles);
+
+  applyP04Rearrange(board, story, {
+    roomId: hakoSlot.roomId,
+    moves: [
+      {
+        sourceShadowId: hakoSlot.shadowId,
+        tileId: "ST-HAKO-01",
+        targetShadowId: target.shadowId,
+      },
+      {
+        sourceShadowId: hakoSlot.shadowId,
+        tileId: first.tileId,
+        targetShadowId: other.shadowId,
+      },
+    ],
+    flipFaceDown: [],
+  });
+
+  assert.equal(story.hakoShadowId, target.shadowId);
+  assert.equal(board.hakoRoomId, hakoSlot.roomId);
+  assert.equal(first.roomId, hakoSlot.roomId);
+  assert.equal(first.shadowId, other.shadowId);
+  assert.equal(second.roomId, hakoSlot.roomId);
+  assert.equal(second.shadowId, hakoSlot.shadowId);
+  assert.equal(first.moveUsed, true);
+  assert.equal(first.ready, true);
+  assert.equal(JSON.stringify(first.locationTiles), locationBefore);
+});
+
+test("P04 moving Safe refreshes its true Shadow and leaves Safe state untouched", () => {
+  const { board, story } = setup();
+  const originalSafeShadow = story.safeShadowId;
+  assert.ok(originalSafeShadow);
+  story.slots[originalSafeShadow] = [];
+  const living = board.shadowSlots.filter(
+    (slot) => slot.roomId === "living-room",
+  );
+  const safeSlot = living[0];
+  const target = living[1];
+  assert.ok(safeSlot);
+  assert.ok(target);
+  story.slots[safeSlot.shadowId] = ["ST-ITEM-03"];
+  story.safeShadowId = safeSlot.shadowId;
+  story.safeOpened = true;
+  story.carried.v1 = ["ST-ITEM-04"];
+
+  applyP04Rearrange(board, story, {
+    roomId: "living-room",
+    moves: [
+      {
+        sourceShadowId: safeSlot.shadowId,
+        tileId: "ST-ITEM-03",
+        targetShadowId: target.shadowId,
+      },
+    ],
+    flipFaceDown: [],
+  });
+
+  assert.equal(story.safeShadowId, target.shadowId);
+  assert.equal(story.safeOpened, true);
+  assert.deepEqual(story.carried.v1, ["ST-ITEM-04"]);
+});
+
 test("Hako moves within the same room and moves replaced tiles to LOCATION", () => {
   const { board, story } = setup();
   const hakoSlot = board.shadowSlots.find((slot) =>
@@ -338,6 +580,70 @@ test("invalid Hako flip target fails before any movement is written", () => {
       hakoRoomId: board.hakoRoomId,
     }),
     before,
+  );
+});
+
+test("normal Hako Move respects mixed per-tile orientation created by P04", () => {
+  const { board, story } = setup();
+  const hakoSlot = board.shadowSlots.find((slot) =>
+    story.slots[slot.shadowId]?.includes("ST-HAKO-01"),
+  );
+  const targetSlot = board.shadowSlots.find(
+    (slot) => slot.roomId === "living-room",
+  );
+  assert.ok(hakoSlot);
+  assert.ok(targetSlot);
+  story.slots[targetSlot.shadowId] = [
+    "ST-DIARY-01",
+    "ST-DIARY-02",
+  ];
+  story.tileFaceUp["ST-DIARY-01"] = true;
+  story.tileFaceUp["ST-DIARY-02"] = false;
+  story.faceUp[targetSlot.shadowId] = true;
+  setHakoPreviewRoom(story, "living-room");
+  const before = JSON.stringify({
+    slots: story.slots,
+    faceUp: story.faceUp,
+    tileFaceUp: story.tileFaceUp,
+    locationTiles: story.locationTiles,
+  });
+
+  assert.throws(
+    () =>
+      moveHakoOnna(board, story, {
+        roomId: "living-room",
+        shadowId: targetSlot.shadowId,
+        flipFaceDown: ["ST-DIARY-02"],
+      }, { legalRoomIds: ["living-room"] }),
+    (error: unknown) =>
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "INVALID_HAKO_FLIP_TARGET",
+  );
+  assert.equal(
+    JSON.stringify({
+      slots: story.slots,
+      faceUp: story.faceUp,
+      tileFaceUp: story.tileFaceUp,
+      locationTiles: story.locationTiles,
+    }),
+    before,
+  );
+
+  moveHakoOnna(board, story, {
+    roomId: "living-room",
+    shadowId: targetSlot.shadowId,
+    flipFaceDown: ["ST-DIARY-01"],
+  }, { legalRoomIds: ["living-room"] });
+  assert.deepEqual(
+    story.locationTiles.map((entry) => ({
+      id: entry.tileId,
+      faceUp: entry.faceUp,
+    })),
+    [
+      { id: "ST-DIARY-01", faceUp: false },
+      { id: "ST-DIARY-02", faceUp: false },
+    ],
   );
 });
 

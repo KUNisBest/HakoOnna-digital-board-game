@@ -8,12 +8,15 @@ import {
   advancePowerSubPhase,
   beginHakoPowerTurn,
   chooseInitialPower,
+  clearP04PreviewRoom,
+  completeP04Resolution,
   createPowerState,
   doorBarrierCandidates,
   finishPowerTurn,
   hakoMoveRules,
   powerCardSnapshot,
   screamPower,
+  setP04PreviewRoom,
   setPowerCard,
   takeBackPowerCard,
   type PowerState,
@@ -306,8 +309,8 @@ test("P02 cannot activate before three Powers are unlocked", () => {
   );
 });
 
-test("P04-P10 activation returns PENDING_POWER_EFFECT without mutating state", () => {
-  for (const cardId of ["P04", "P05", "P06", "P07", "P08", "P09", "P10"]) {
+test("P05-P10 activation returns PENDING_POWER_EFFECT without mutating state", () => {
+  for (const cardId of ["P05", "P06", "P07", "P08", "P09", "P10"]) {
     const state = setPowerCard(
       toPowerSet(started([cardId])),
       cardId,
@@ -320,6 +323,63 @@ test("P04-P10 activation returns PENDING_POWER_EFFECT without mutating state", (
     );
     assert.equal(JSON.stringify(state), before);
   }
+});
+
+test("P04 opens a private pending effect and returns to hand only after completion", () => {
+  const set = setPowerCard(
+    toPowerSet(started(["P04"])),
+    "P04",
+    "left",
+  );
+  const activated = activatePowerCard(
+    set,
+    board(),
+    "P04",
+    undefined,
+    0,
+  ).state;
+  assert.equal(
+    activated.pendingP04?.stage,
+    "PENDING_P04_ROOM",
+  );
+  assert.equal(activated.setPowers.left, "P04");
+  assert.deepEqual(activated.hand, []);
+  assert.deepEqual(activated.currentTurn?.activatedPowerIds, ["P04"]);
+  assert.throws(
+    () => advancePowerSubPhase(activated, true),
+    ruleError("P04_EFFECT_PENDING"),
+  );
+  assert.throws(
+    () =>
+      activatePowerCard(
+        {
+          ...activated,
+          setPowers: { left: "P04", right: "P01" },
+        },
+        board(),
+        "P01",
+        undefined,
+        0,
+      ),
+    ruleError("P04_EFFECT_PENDING"),
+  );
+
+  const previewed = setP04PreviewRoom(activated, "living-room");
+  assert.equal(
+    previewed.pendingP04?.stage,
+    "PENDING_P04_REARRANGE",
+  );
+  assert.equal(previewed.pendingP04?.roomId, "living-room");
+  const cleared = clearP04PreviewRoom(previewed);
+  assert.equal(cleared.pendingP04?.stage, "PENDING_P04_ROOM");
+  const completed = completeP04Resolution({
+    ...previewed,
+    currentTurn: previewed.currentTurn,
+  });
+  assert.equal(completed.pendingP04, null);
+  assert.deepEqual(completed.hand, ["P04"]);
+  assert.equal(completed.setPowers.left, null);
+  assert.deepEqual(completed.currentTurn?.activatedPowerIds, ["P04"]);
 });
 
 test("P03 places a server-validated Door Barrier and cannot activate on consecutive turns", () => {
@@ -418,6 +478,6 @@ test("Power snapshots expose unlock status without changing official wording", (
     powerCardSnapshot("P01", ["ST-DIARY-01"]).unlocked,
     true,
   );
-  assert.equal(powerCardSnapshot("P04", []).effectStatus, "pending");
+  assert.equal(powerCardSnapshot("P04", []).effectStatus, "implemented");
   assert.equal(powerCardSnapshot("P11", []).verification, "conflict");
 });

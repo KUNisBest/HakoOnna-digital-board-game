@@ -15,6 +15,7 @@ import type {
   HakobitoMovePreview,
   HakobitoTurnView,
   JoinRoomPayload,
+  P04RoomPreview,
   PeekResultView,
   PlayerRole,
   PublicBoardView,
@@ -50,6 +51,8 @@ import {
   beginHakoPowerTurn,
   blockedVisitorLinkIds,
   chooseInitialPower,
+  clearP04PreviewRoom,
+  completeP04Resolution,
   createPowerState,
   finishPowerTurn,
   hakoMoveRules,
@@ -57,6 +60,7 @@ import {
   powerCardSnapshot,
   publicPowerTableView,
   publicScreamView,
+  setP04PreviewRoom,
   screamPower,
   setPowerCard,
   syncHakoMoveCompletion,
@@ -66,6 +70,7 @@ import {
 } from "../game/powers.ts";
 import {
   applyDangerousItemUse,
+  applyP04Rearrange,
   attemptSafe,
   bonesCandidateSlots,
   carriedItems,
@@ -78,6 +83,7 @@ import {
   createHakobitoMovePreview,
   createHakoStartPreview,
   createPendingStorySetupState,
+  createP04RoomPreview,
   createHakoMovePreview,
   currentFireExtinguisherResponder,
   dangerousItemTargets,
@@ -731,6 +737,44 @@ export class RoomManager {
       };
     }
 
+    if (action.type === "power.p04.resolve") {
+      const { game, board, story, powers } = this.#requireStoryGame(room);
+      this.#requireHakoPowerActor(game, playerId);
+      if (
+        !powers.currentTurn ||
+        powers.currentTurn.currentSubPhase !== "POWER_ACTIVATE" ||
+        powers.pendingP04?.stage !== "PENDING_P04_REARRANGE" ||
+        powers.pendingP04.roomId !== action.roomId
+      ) {
+        throw new RuleError(
+          "P04_PREVIEW_REQUIRED",
+          "必须先由服务器完成所选房间的私有预览，才能提交 Moving Things。",
+        );
+      }
+
+      const nextBoard = structuredClone(board);
+      const nextStory = structuredClone(story);
+      const nextPowers = structuredClone(powers);
+      applyP04Rearrange(nextBoard, nextStory, {
+        roomId: action.roomId,
+        moves: action.moves,
+        flipFaceDown: action.flipFaceDown,
+      });
+      const resolvedPowers = completeP04Resolution(nextPowers);
+
+      Object.assign(room.board, nextBoard);
+      Object.assign(room.story, nextStory);
+      room.powers = resolvedPowers;
+      room.revision += 1;
+      room.processedActions[action.actionId] = signature;
+      this.#appendLog(room, "箱女使用了 Moving Things。");
+      this.#touch(room);
+      return {
+        snapshot: this.#snapshotFor(room, playerId),
+        duplicate: false,
+      };
+    }
+
     if (action.type === "hako.advanceSubPhase") {
       const { game, story, powers } = this.#requireStoryGame(room);
       this.#requireHakoPowerActor(game, playerId);
@@ -1356,6 +1400,51 @@ export class RoomManager {
     return null;
   }
 
+  previewP04Room(
+    roomCode: string,
+    playerId: string,
+    roomId: string,
+  ): P04RoomPreview {
+    const room = this.#requireRoom(roomCode);
+    this.#requirePlayer(room, playerId);
+    const { game, board, story, powers } = this.#requireStoryGame(room);
+    this.#requireHakoPowerActor(game, playerId);
+    if (
+      !powers.currentTurn ||
+      powers.currentTurn.currentSubPhase !== "POWER_ACTIVATE" ||
+      !powers.pendingP04
+    ) {
+      throw new RuleError(
+        "P04_NOT_PENDING",
+        "当前没有等待查看房间的 Moving Things 效果。",
+      );
+    }
+    const preview = createP04RoomPreview(board, story, roomId);
+    room.powers = setP04PreviewRoom(powers, roomId);
+    this.#touch(room);
+    return preview;
+  }
+
+  cancelP04Preview(roomCode: string, playerId: string): null {
+    const room = this.#requireRoom(roomCode);
+    this.#requirePlayer(room, playerId);
+    const { game, powers } = this.#requireStoryGame(room);
+    this.#requireHakoPowerActor(game, playerId);
+    if (
+      !powers.currentTurn ||
+      powers.currentTurn.currentSubPhase !== "POWER_ACTIVATE" ||
+      powers.pendingP04?.stage !== "PENDING_P04_REARRANGE"
+    ) {
+      throw new RuleError(
+        "P04_NOT_PENDING",
+        "当前没有可取消的 Moving Things 房间预览。",
+      );
+    }
+    room.powers = clearP04PreviewRoom(powers);
+    this.#touch(room);
+    return null;
+  }
+
   previewHakobitoMove(
     roomCode: string,
     playerId: string,
@@ -1925,37 +2014,53 @@ export class RoomManager {
           base.allHakobitoReady,
         );
         const contextActions: string[] = [];
-        switch (power.currentSubPhase) {
-          case "SCREAM":
-            contextActions.push("hako.scream", "hako.advanceSubPhase");
-            break;
-          case "POWER_SET":
-            contextActions.push(
-              "power.set",
-              "power.takeBack",
-              "hako.advanceSubPhase",
-            );
-            break;
-          case "POWER_ACTIVATE":
-            contextActions.push("power.activate", "hako.advanceSubPhase");
-            break;
-          case "MOVE":
-            if (!base.hakoMoveFinished) {
-              if (base.canMove) {
-                contextActions.push("hako.move.preview", "hako.move");
+        if (power.pendingP04) {
+          contextActions.push("power.p04.preview");
+          if (power.pendingP04.stage === "PENDING_P04_REARRANGE") {
+            contextActions.push("power.p04.resolve");
+          }
+        } else {
+          switch (power.currentSubPhase) {
+            case "SCREAM":
+              contextActions.push("hako.scream", "hako.advanceSubPhase");
+              break;
+            case "POWER_SET":
+              contextActions.push(
+                "power.set",
+                "power.takeBack",
+                "hako.advanceSubPhase",
+              );
+              break;
+            case "POWER_ACTIVATE":
+              contextActions.push("power.activate", "hako.advanceSubPhase");
+              break;
+            case "MOVE":
+              if (!base.hakoMoveFinished) {
+                if (base.canMove) {
+                  contextActions.push("hako.move.preview", "hako.move");
+                }
+                contextActions.push("hako.advanceSubPhase");
               }
-              contextActions.push("hako.advanceSubPhase");
-            }
-            break;
-          case "HAKO_TURN_END":
-            if (base.allHakobitoReady) {
-              contextActions.push("turn.endHakoOnna");
-            }
-            break;
+              break;
+            case "HAKO_TURN_END":
+              if (base.allHakobitoReady) {
+                contextActions.push("turn.endHakoOnna");
+              }
+              break;
+          }
         }
         hakoState = {
           ...base,
           power,
+          p04Preview:
+            powers.pendingP04?.stage === "PENDING_P04_REARRANGE" &&
+            powers.pendingP04.roomId
+              ? createP04RoomPreview(
+                  room.board,
+                  room.story,
+                  powers.pendingP04.roomId,
+                )
+              : null,
           allowedActions: contextActions,
         };
         game.allowedActions = [...hakoState.allowedActions];
@@ -2342,6 +2447,13 @@ function actionSignature(
       return `${action.type}:${playerId}:${action.cardId}`;
     case "power.activate":
       return `${action.type}:${playerId}:${action.cardId}:${action.doorLinkId ?? ""}`;
+    case "power.p04.resolve":
+      return `${action.type}:${playerId}:${action.roomId}:${action.moves
+        .map(
+          (move) =>
+            `${move.sourceShadowId}>${move.tileId}>${move.targetShadowId}`,
+        )
+        .join(",")}:${[...action.flipFaceDown].sort().join(",")}`;
     case "hako.move":
       return `${action.type}:${playerId}:${action.roomId}:${action.shadowId}:${[...action.flipFaceDown].sort().join(",")}`;
     case "hakobito.move":

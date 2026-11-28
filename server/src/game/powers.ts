@@ -4,6 +4,7 @@ import type {
   HakoPowerTurnView,
   HakoScreamResultView,
   HakoTurnSubPhase,
+  PendingP04View,
   PowerCardGroup,
   PowerCardSnapshot,
   PowerEffectStatus,
@@ -60,6 +61,12 @@ export interface PowerState {
   turnCount: number;
   lastP03ActivationTurn: number | null;
   doorBarrier: DoorBarrierView | null;
+  pendingP04: PendingP04Effect | null;
+}
+
+export interface PendingP04Effect {
+  stage: "PENDING_P04_ROOM" | "PENDING_P04_REARRANGE";
+  roomId: string | null;
 }
 
 export interface CreatePowerStateOptions {
@@ -102,7 +109,7 @@ const BASIC_POWER_IDS = [
 
 /**
  * 官方文字均来自本地规则书第 3、5、24 页与已核对的美术资料清单。
- * 本阶段只执行 P01-P03；其余牌保留准确卡文但禁止产生未实现效果。
+ * 本阶段执行 P01-P04；其余牌保留准确卡文但禁止产生未实现效果。
  */
 export const POWER_CARD_DEFINITIONS: readonly PowerCardDefinition[] =
   Object.freeze([
@@ -144,7 +151,7 @@ export const POWER_CARD_DEFINITIONS: readonly PowerCardDefinition[] =
       "Moving Things",
       "This may not be your starting card. Look at all the tiles in a room. You may move them to different Shadows in the same room. You may flip any faceup tiles in that room facedown.",
       "basic",
-      "pending",
+      "implemented",
       "ST-DIARY-04",
     ),
     power(
@@ -296,6 +303,7 @@ export function createPowerState(
     turnCount: 0,
     lastP03ActivationTurn: null,
     doorBarrier: null,
+    pendingP04: null,
   };
 }
 
@@ -533,6 +541,12 @@ export function activatePowerCard(
   unlockedPowerCount: number,
 ): PowerActivationResolution {
   const turn = requirePowerTurn(state, "POWER_ACTIVATE");
+  if (state.pendingP04) {
+    throw new RuleError(
+      "P04_EFFECT_PENDING",
+      "必须先完成 Moving Things 的私有重排，才能继续激活或进入移动。",
+    );
+  }
   const slot = (["left", "right"] as const).find(
     (candidate) => state.setPowers[candidate] === cardId,
   );
@@ -566,6 +580,25 @@ export function activatePowerCard(
       "POWER_NOT_UNLOCKED",
       `${card.officialName} 需要 ${card.requiredUnlockedPowers} 个已解锁 Power。`,
     );
+  }
+
+  if (cardId === "P04") {
+    return {
+      state: {
+        ...state,
+        pendingP04: {
+          stage: "PENDING_P04_ROOM",
+          roomId: null,
+        },
+        currentTurn: {
+          ...turn,
+          activatedPowerIds: [...turn.activatedPowerIds, cardId],
+        },
+      },
+      activatedCardId: cardId,
+      message:
+        "Moving Things 生效：请选择一个房间并秘密重排其中的板块。",
+    };
   }
 
   let doorBarrier = state.doorBarrier;
@@ -627,6 +660,12 @@ export function advancePowerSubPhase(
   allHakobitoReady: boolean,
 ): PowerState {
   const turn = requireCurrentPowerTurn(state);
+  if (state.pendingP04) {
+    throw new RuleError(
+      "P04_EFFECT_PENDING",
+      "必须先完成 Moving Things 的私有重排，才能推进子阶段。",
+    );
+  }
   switch (turn.currentSubPhase) {
     case "SCREAM":
       return withSubPhase(state, "POWER_SET");
@@ -670,8 +709,71 @@ export function syncHakoMoveCompletion(
 }
 
 export function finishPowerTurn(state: PowerState): PowerState {
+  if (state.pendingP04) {
+    throw new RuleError(
+      "P04_EFFECT_PENDING",
+      "Moving Things 尚未结算，不能结束箱女回合。",
+    );
+  }
   requirePowerTurn(state, "HAKO_TURN_END");
   return { ...state, currentTurn: null };
+}
+
+export function setP04PreviewRoom(
+  state: PowerState,
+  roomId: string,
+): PowerState {
+  const pending = requirePendingP04(state);
+  return {
+    ...state,
+    pendingP04: {
+      stage: "PENDING_P04_REARRANGE",
+      roomId,
+    },
+  };
+}
+
+export function clearP04PreviewRoom(state: PowerState): PowerState {
+  requirePendingP04(state);
+  return {
+    ...state,
+    pendingP04: {
+      stage: "PENDING_P04_ROOM",
+      roomId: null,
+    },
+  };
+}
+
+/**
+ * P04 已经完成的最终写入成功后，Power 才按官方第 17-18 页规则
+ * 返回私有手牌，并从 Set Power 槽移除。
+ */
+export function completeP04Resolution(state: PowerState): PowerState {
+  const pending = requirePendingP04(state);
+  if (
+    pending.stage !== "PENDING_P04_REARRANGE" ||
+    pending.roomId === null
+  ) {
+    throw new RuleError(
+      "P04_PREVIEW_REQUIRED",
+      "必须先查看并确认一个房间，才能完成 Moving Things。",
+    );
+  }
+  const slot = (["left", "right"] as const).find(
+    (candidate) => state.setPowers[candidate] === "P04",
+  );
+  if (!slot) {
+    throw new RuleError(
+      "POWER_NOT_SET",
+      "Moving Things 已不在 Set Power 槽中。",
+    );
+  }
+  return {
+    ...state,
+    hand: [...state.hand, "P04"],
+    setPowers: { ...state.setPowers, [slot]: null },
+    pendingP04: null,
+  };
 }
 
 export function hakoMoveRules(state: PowerState): HakoMoveRules {
@@ -720,6 +822,7 @@ export function hakoPowerTurnView(
     moveLimit: hakoMoveRules(state).moveLimit,
     hakoMoveFinished:
       turn.hakoMoveFinished || (turn.currentSubPhase === "HAKO_TURN_END" && allHakobitoReady),
+    pendingP04: pendingP04View(state.pendingP04),
   };
 }
 
@@ -732,6 +835,7 @@ export function publicPowerTableView(
       Number(state.setPowers.left !== null) +
       Number(state.setPowers.right !== null),
     doorBarrier: state.doorBarrier,
+    secretPowerPending: state.pendingP04 !== null,
   };
 }
 
@@ -823,6 +927,27 @@ function requireCurrentPowerTurn(state: PowerState): HakoPowerTurnState {
     throw new RuleError("POWER_TURN_NOT_ACTIVE", "当前没有箱女 Power 回合。");
   }
   return state.currentTurn;
+}
+
+function requirePendingP04(state: PowerState): PendingP04Effect {
+  if (!state.pendingP04) {
+    throw new RuleError(
+      "P04_NOT_PENDING",
+      "当前没有等待处理的 Moving Things 效果。",
+    );
+  }
+  return state.pendingP04;
+}
+
+function pendingP04View(
+  pending: PendingP04Effect | null,
+): PendingP04View | null {
+  return pending
+    ? {
+        stage: pending.stage,
+        roomId: pending.roomId,
+      }
+    : null;
 }
 
 function requirePowerTurn(

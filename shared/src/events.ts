@@ -4,6 +4,7 @@ import type {
   HakoStartPreview,
   HakoMovePreview,
   HakobitoMovePreview,
+  P04RoomPreview,
   ReconnectResponse,
   RoomSnapshot,
   SessionResponse,
@@ -13,6 +14,7 @@ import type {
   GameActionPayload,
   HakoStartPreviewPayload,
   HakoMovePreviewPayload,
+  P04PreviewPayload,
   HakobitoMovePreviewPayload,
   JoinRoomPayload,
   SocketAck,
@@ -50,6 +52,14 @@ export interface ClientToServerEvents {
     respond: (ack: SocketAck<HakoMovePreview>) => void,
   ) => void;
   "hako.move.cancel": (
+    payload: EmptyPayload,
+    respond: (ack: SocketAck<null>) => void,
+  ) => void;
+  "power.p04.preview": (
+    payload: P04PreviewPayload,
+    respond: (ack: SocketAck<P04RoomPreview>) => void,
+  ) => void;
+  "power.p04.cancel": (
     payload: EmptyPayload,
     respond: (ack: SocketAck<null>) => void,
   ) => void;

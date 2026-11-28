@@ -150,6 +150,34 @@ export interface HakoMovePreviewShadow {
   faceUp: boolean;
 }
 
+export interface P04TilePreview {
+  tile: StoryTileSnapshot;
+  sourceShadowId: string;
+  faceUp: boolean;
+  legalTargetShadowIds: string[];
+}
+
+export interface P04ShadowPreview {
+  shadowId: string;
+  roomId: string;
+  mapTileId: string;
+  label: string | null;
+  labelVerification: "confirmed" | "pending";
+  tiles: P04TilePreview[];
+}
+
+/** 只通过箱女私有预览回执与箱女快照发送。 */
+export interface P04RoomPreview {
+  roomId: string;
+  roomName: string;
+  shadows: P04ShadowPreview[];
+}
+
+export interface PendingP04View {
+  stage: "PENDING_P04_ROOM" | "PENDING_P04_REARRANGE";
+  roomId: string | null;
+}
+
 /** 只发送给箱女本人的目标房间调查结果。 */
 export interface HakoMovePreview {
   roomId: string;
@@ -278,12 +306,14 @@ export interface HakoPowerTurnView {
   p03BlockedThisTurn: boolean;
   moveLimit: number;
   hakoMoveFinished: boolean;
+  pendingP04: PendingP04View | null;
 }
 
 export interface PublicPowerTableView {
   currentSubPhase: HakoTurnSubPhase | null;
   filledSetPowerSlots: number;
   doorBarrier: DoorBarrierView | null;
+  secretPowerPending: boolean;
 }
 
 export interface LocationTileView {
@@ -304,6 +334,8 @@ export interface HakoTurnView {
   hakoMoveFinished: boolean;
   allowedActions: string[];
   preview: HakoMovePreview | null;
+  /** P04 的私有房间预览；普通访客永远收到 null。 */
+  p04Preview: P04RoomPreview | null;
   allHakobitoReady: boolean;
   power: HakoPowerTurnView;
 }

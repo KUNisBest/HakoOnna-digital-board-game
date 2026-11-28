@@ -5,6 +5,7 @@ import {
   createRoomPayloadSchema,
   gameActionPayloadSchema,
   hakoMovePreviewPayloadSchema,
+  p04PreviewPayloadSchema,
   hakobitoMovePreviewPayloadSchema,
   joinRoomPayloadSchema,
   reconnectPayloadSchema,
@@ -153,6 +154,19 @@ test("all supported game actions require a usable actionId", () => {
       cardId: "P03",
       doorLinkId: "door:study__red-bedroom",
       actionId: "action-016",
+    },
+    {
+      type: "power.p04.resolve",
+      roomId: "living-room",
+      moves: [
+        {
+          sourceShadowId: "living-room-shadow-1",
+          tileId: "ST-DIARY-01",
+          targetShadowId: "living-room-shadow-2",
+        },
+      ],
+      flipFaceDown: ["ST-DIARY-02"],
+      actionId: "action-016-p04",
     },
     {
       type: "hako.advanceSubPhase",
@@ -310,6 +324,39 @@ test("all supported game actions require a usable actionId", () => {
   assert.deepEqual(
     hakobitoMovePreviewPayloadSchema.parse({ roomId: "living-room" }),
     { roomId: "living-room" },
+  );
+  assert.deepEqual(
+    p04PreviewPayloadSchema.parse({ roomId: "living-room" }),
+    { roomId: "living-room" },
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "power.p04.resolve",
+      roomId: "living-room",
+      moves: [
+        {
+          sourceShadowId: "living-room-shadow-1",
+          tileId: "ST-DIARY-01",
+          targetShadowId: "living-room-shadow-2",
+        },
+        {
+          sourceShadowId: "living-room-shadow-2",
+          tileId: "ST-DIARY-01",
+          targetShadowId: "living-room-shadow-3",
+        },
+      ],
+      flipFaceDown: [],
+      actionId: "action-p04-duplicate",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "power.p04.resolve",
+      roomId: "living-room",
+      moves: [],
+      flipFaceDown: ["ST-DIARY-01", "ST-DIARY-01"],
+      actionId: "action-p04-duplicate-flip",
+    }),
   );
 });
 
