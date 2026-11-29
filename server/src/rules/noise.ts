@@ -247,7 +247,12 @@ export function endVisitorTurn(
     return { state: current, events: duplicate, duplicate: true };
   }
 
-  assertPhase(current, "VISITOR_MAIN_ACTION");
+  if (!isVisitorTurnPhase(current.phase)) {
+    throw new RuleError(
+      "INVALID_PHASE",
+      `当前阶段为 ${current.phase}，不能结束访客回合。`,
+    );
+  }
   assertCurrentVisitor(current, command.playerId);
 
   const state = copyState(current);
@@ -324,7 +329,7 @@ export function publicNoiseView(state: NoiseGameState): PublicNoiseView {
     if (canPass) {
       allowedActions.push("noise.pass");
     }
-  } else if (state.phase === "VISITOR_MAIN_ACTION") {
+  } else if (isVisitorTurnPhase(state.phase)) {
     allowedActions.push("turn.endVisitor");
   } else if (state.phase === "FIRE_EXTINGUISHER_RESPONSE") {
     // 响应动作只通过个人快照发送，公共动作列表不区分是否持有物品。
@@ -342,7 +347,9 @@ export function publicNoiseView(state: NoiseGameState): PublicNoiseView {
           ? null
         : state.phase === "HAKO_TURN"
           ? state.hakoOnnaId
-          : activeVisitorId,
+          : state.phase === "P06_INTERRUPT_WINDOW"
+            ? state.hakoOnnaId
+            : activeVisitorId,
     currentVisitorId: activeVisitorId,
     visitorOrder: [...state.visitorOrder],
     hakoOnnaId: state.hakoOnnaId,
@@ -622,6 +629,14 @@ function assertPhase(state: NoiseGameState, phase: GamePhase): void {
       `当前阶段为 ${state.phase}，不能执行要求 ${phase} 的动作。`,
     );
   }
+}
+
+export function isVisitorTurnPhase(phase: GamePhase): boolean {
+  return (
+    phase === "VISITOR_MAIN_ACTION" ||
+    phase === "VISITOR_ACTION_DECLARED" ||
+    phase === "FORCED_PEEK"
+  );
 }
 
 function assertCurrentVisitor(state: NoiseGameState, playerId: string): void {

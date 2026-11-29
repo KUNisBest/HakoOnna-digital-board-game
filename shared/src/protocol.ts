@@ -92,6 +92,28 @@ const p04MoveSchema = z
   })
   .strict();
 
+export const visitorDeclaredActionSchema = z.discriminatedUnion("type", [
+  z
+    .object({
+      type: z.literal("move"),
+      roomId: roomIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("peek"),
+      shadowId: shadowIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("useItem"),
+      itemId: dangerousItemIdSchema,
+      shadowId: shadowIdSchema,
+    })
+    .strict(),
+]);
+
 export const gameActionPayloadSchema = z.discriminatedUnion("type", [
   z
     .object({
@@ -277,6 +299,38 @@ export const gameActionPayloadSchema = z.discriminatedUnion("type", [
     .strict(),
   z
     .object({
+      type: z.literal("visitor.action.declare"),
+      actionId: actionIdSchema,
+      action: visitorDeclaredActionSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("power.p06.decline"),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("power.p06.interrupt"),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("visitor.action.resolve"),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("power.p06.peek"),
+      shadowId: shadowIdSchema,
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
       type: z.literal("hako.advanceSubPhase"),
       actionId: actionIdSchema,
     })
@@ -317,6 +371,9 @@ export type HakoStartPreviewPayload = z.infer<
   typeof hakoStartPreviewPayloadSchema
 >;
 export type P04PreviewPayload = z.infer<typeof p04PreviewPayloadSchema>;
+export type VisitorDeclaredAction = z.infer<
+  typeof visitorDeclaredActionSchema
+>;
 export type GameActionPayload = z.infer<typeof gameActionPayloadSchema>;
 
 export interface SocketError {

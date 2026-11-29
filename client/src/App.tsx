@@ -44,6 +44,7 @@ import type {
   RoomSnapshot,
   SetupSubPhase,
   StoryTileSnapshot,
+  VisitorDeclaredAction,
 } from "@hako/shared";
 
 import { mapTileAsset } from "./mapAssets.ts";
@@ -74,6 +75,10 @@ export function App() {
   const [selectedCard, setSelectedCard] = useState<number | null>(null);
   const [selectedDangerousItemId, setSelectedDangerousItemId] =
     useState<DangerousItemId | null>(null);
+  const [visitorDraft, setVisitorDraft] =
+    useState<VisitorDeclaredAction | null>(null);
+  const [forcedPeekShadowId, setForcedPeekShadowId] =
+    useState<string | null>(null);
   const [hakoStartPreview, setHakoStartPreview] =
     useState<HakoStartPreview | null>(null);
   const [p04Preview, setP04Preview] = useState<P04RoomPreview | null>(null);
@@ -162,10 +167,21 @@ export function App() {
     if (snapshot?.game?.phase !== "VISITOR_NOISE_STEP") {
       setSelectedCard(null);
     }
-    if (snapshot?.game?.phase !== "VISITOR_MAIN_ACTION") {
+    if (
+      snapshot?.game?.phase !== "VISITOR_MAIN_ACTION" ||
+      snapshot.visitorAction !== null
+    ) {
       setSelectedDangerousItemId(null);
+      setVisitorDraft(null);
     }
-  }, [snapshot?.game?.phase, snapshot?.revision]);
+    if (snapshot?.game?.phase !== "FORCED_PEEK") {
+      setForcedPeekShadowId(null);
+    }
+  }, [
+    snapshot?.game?.phase,
+    snapshot?.visitorAction,
+    snapshot?.revision,
+  ]);
 
   useEffect(() => {
     if (
@@ -230,6 +246,13 @@ export function App() {
         setSelectedCard(null);
         if (action.type === "item.useDangerous") {
           setSelectedDangerousItemId(null);
+        }
+        if (action.type === "visitor.action.declare") {
+          setSelectedDangerousItemId(null);
+          setVisitorDraft(null);
+        }
+        if (action.type === "power.p06.peek") {
+          setForcedPeekShadowId(null);
         }
       }
     });
@@ -424,7 +447,21 @@ export function App() {
   const canUseDangerous =
     Boolean(snapshot.you.canAct) &&
     game?.phase === "VISITOR_MAIN_ACTION" &&
+    snapshot.visitorAction === null &&
     !snapshot.board?.mainActionUsed &&
+    !snapshot.pendingPeek &&
+    !snapshot.safeAttempt;
+  const canDeclareMainAction =
+    Boolean(snapshot.you.canAct) &&
+    game?.phase === "VISITOR_MAIN_ACTION" &&
+    snapshot.visitorAction === null &&
+    !snapshot.board?.mainActionUsed &&
+    !snapshot.pendingPeek &&
+    !snapshot.safeAttempt;
+  const canChooseForcedPeek =
+    Boolean(snapshot.you.canAct) &&
+    game?.phase === "FORCED_PEEK" &&
+    snapshot.forcedPeek?.status === "pending" &&
     !snapshot.pendingPeek &&
     !snapshot.safeAttempt;
   const shadowNameFor = (shadowId: string) =>
@@ -590,6 +627,18 @@ export function App() {
                       : game.pendingTrigger === "time-overdue"
                       ? "Time Overdue 已待处理。完成本回合后进入箱女回合。"
                       : "你避开了声音。移动到高亮房间，或点击当前房间的暗格。"
+                    : game.phase === "P06_INTERRUPT_WINDOW"
+                      ? snapshot.you.role === "hako-onna"
+                        ? "访客已经公开声明行动和目标。你可以在结算前决定是否使用已设置的 Open This。"
+                        : "访客已经公开声明行动与目标。等待箱女决定是否中断。"
+                      : game.phase === "VISITOR_ACTION_DECLARED"
+                        ? snapshot.visitorAction?.status === "resolved"
+                          ? "已声明行动完成。处理必要结果后结束访客回合。"
+                          : "箱女没有中断。服务器会按声明重新校验并结算原行动。"
+                        : game.phase === "FORCED_PEEK"
+                          ? snapshot.forcedPeek?.status === "pending"
+                            ? "Open This 取消了原行动。被中断访客只能在自己当前房间选择有板块的 Shadow。"
+                            : "强制 Peek 已完成，结果只向调查者显示。"
                     : game.phase === "GAME_OVER"
                       ? game.winner === "hako-onna"
                         ? "所有访客都已死亡，箱女获胜。"
@@ -611,6 +660,27 @@ export function App() {
                 table={snapshot.powerTable}
                 scream={snapshot.lastScream}
                 rooms={snapshot.board?.rooms ?? []}
+              />
+            ) : null}
+
+            {snapshot.visitorAction ||
+            game.phase === "P06_INTERRUPT_WINDOW" ||
+            game.phase === "FORCED_PEEK" ? (
+              <VisitorActionStatusPanel
+                snapshot={snapshot}
+                busy={busy}
+                onInterrupt={() =>
+                  void handleAction({
+                    type: "power.p06.interrupt",
+                    actionId: newActionId(),
+                  })
+                }
+                onDecline={() =>
+                  void handleAction({
+                    type: "power.p06.decline",
+                    actionId: newActionId(),
+                  })
+                }
               />
             ) : null}
 
@@ -802,23 +872,23 @@ export function App() {
                 ) : null}
                 <MapBoard
                   board={snapshot.board}
-                  canMove={snapshot.you.canAct}
+                  canMove={
+                    canDeclareMainAction || canChooseForcedPeek
+                  }
                   busy={busy}
                   visitorIds={visitorIds}
                   doorBarrier={snapshot.powerTable?.doorBarrier ?? null}
                   onMove={(roomId) => {
-                    void handleAction({
-                      type: "visitor.move",
-                      roomId,
-                      actionId: newActionId(),
-                    });
+                    if (canDeclareMainAction) {
+                      setVisitorDraft({ type: "move", roomId });
+                    }
                   }}
                   onPeek={(shadowId) => {
-                    void handleAction({
-                      type: "shadow.peek",
-                      shadowId,
-                      actionId: newActionId(),
-                    });
+                    if (canChooseForcedPeek) {
+                      setForcedPeekShadowId(shadowId);
+                    } else if (canDeclareMainAction) {
+                      setVisitorDraft({ type: "peek", shadowId });
+                    }
                   }}
                 />
                 <TableAssetReference />
@@ -913,12 +983,12 @@ export function App() {
                 busy={busy}
                 onClose={() => setSelectedDangerousItemId(null)}
                 onConfirm={(shadowId) => {
-                  void handleAction({
-                    type: "item.useDangerous",
+                  setVisitorDraft({
+                    type: "useItem",
                     itemId: selectedDangerousItemId,
                     shadowId,
-                    actionId: newActionId(),
                   });
+                  setSelectedDangerousItemId(null);
                 }}
               />
             ) : null}
@@ -938,7 +1008,26 @@ export function App() {
                           ? "输入 Safe 组合"
                           : snapshot.board?.mainActionUsed
                             ? "主动作已完成"
-                            : "选择移动或查看暗格"
+                            : visitorDraft
+                              ? visitorActionDraftLabel(
+                                  visitorDraft,
+                                  snapshot,
+                                )
+                              : "选择移动、查看暗格或物品"
+                      : game.phase === "P06_INTERRUPT_WINDOW"
+                        ? snapshot.visitorAction
+                          ? "等待箱女决定是否中断"
+                          : "等待中断窗口"
+                      : game.phase === "VISITOR_ACTION_DECLARED"
+                        ? snapshot.visitorAction?.status === "resolved"
+                          ? "已声明行动已结算"
+                          : "已声明行动等待执行"
+                      : game.phase === "FORCED_PEEK"
+                        ? snapshot.forcedPeek?.status === "pending"
+                          ? forcedPeekShadowId
+                            ? shadowNumberLabel(forcedPeekShadowId)
+                            : "选择当前房间 Shadow"
+                          : "Open This 强制 Peek 已结算"
                       : game.phase === "FIRE_EXTINGUISHER_RESPONSE"
                         ? snapshot.fireExtinguisherResponse?.canRespond
                           ? "响应声音"
@@ -1006,9 +1095,114 @@ export function App() {
                   >
                     结束访客回合
                   </button>
+                ) : visitorDraft ? (
+                  <>
+                    <button
+                      className="primary-button compact"
+                      disabled={busy}
+                      onClick={() =>
+                        void handleAction({
+                          type: "visitor.action.declare",
+                          action: visitorDraft,
+                          actionId: newActionId(),
+                        })
+                      }
+                    >
+                      声明行动
+                    </button>
+                    <button
+                      className="secondary-button compact"
+                      disabled={busy}
+                      onClick={() =>
+                        void handleAction({
+                          type: "turn.endVisitor",
+                          actionId: newActionId(),
+                        })
+                      }
+                    >
+                      结束回合
+                    </button>
+                  </>
                 ) : (
                   <button
                     className="secondary-button compact"
+                    disabled={busy}
+                    onClick={() =>
+                      void handleAction({
+                        type: "turn.endVisitor",
+                        actionId: newActionId(),
+                      })
+                    }
+                  >
+                    结束访客回合
+                  </button>
+                )
+              ) : snapshot.you.canAct &&
+                game.phase === "P06_INTERRUPT_WINDOW" ? (
+                <span className="waiting-chip">
+                  {snapshot.you.role === "hako-onna"
+                    ? "在上方决定是否使用 Open This 或选择不中断"
+                    : "行动已公开声明，等待箱女决定"}
+                </span>
+              ) : snapshot.you.canAct &&
+                game.phase === "VISITOR_ACTION_DECLARED" ? (
+                snapshot.pendingPeek ? (
+                  <span className="waiting-chip">请处理暗格结果</span>
+                ) : snapshot.safeAttempt ? (
+                  <span className="waiting-chip">请完成 Safe 组合</span>
+                ) : snapshot.visitorAction?.status === "declared" ? (
+                  <button
+                    className="primary-button compact"
+                    disabled={busy}
+                    onClick={() =>
+                      void handleAction({
+                        type: "visitor.action.resolve",
+                        actionId: newActionId(),
+                      })
+                    }
+                  >
+                    执行已声明行动
+                  </button>
+                ) : snapshot.board?.mainActionUsed ? (
+                  <button
+                    className="primary-button compact"
+                    disabled={busy}
+                    onClick={() =>
+                      void handleAction({
+                        type: "turn.endVisitor",
+                        actionId: newActionId(),
+                      })
+                    }
+                  >
+                    结束访客回合
+                  </button>
+                ) : (
+                  <span className="waiting-chip">等待服务器状态</span>
+                )
+              ) : snapshot.you.canAct &&
+                game.phase === "FORCED_PEEK" ? (
+                snapshot.pendingPeek ? (
+                  <span className="waiting-chip">请处理强制 Peek 结果</span>
+                ) : snapshot.safeAttempt ? (
+                  <span className="waiting-chip">请完成 Safe 组合</span>
+                ) : snapshot.forcedPeek?.status === "pending" ? (
+                  <button
+                    className="danger-button compact"
+                    disabled={busy || !forcedPeekShadowId}
+                    onClick={() =>
+                      forcedPeekShadowId &&
+                      void handleAction({
+                        type: "power.p06.peek",
+                        shadowId: forcedPeekShadowId,
+                        actionId: newActionId(),
+                      })
+                    }
+                  >
+                    执行强制 Peek
+                  </button>
+                ) : (
+                  <button
+                    className="primary-button compact"
                     disabled={busy}
                     onClick={() =>
                       void handleAction({
@@ -2361,7 +2555,9 @@ function PowerSetSlots({
                     busy ||
                     (mode === "activate" &&
                       card.id === "P03" &&
-                      p03Blocked)
+                      p03Blocked) ||
+                    (mode === "activate" &&
+                      (card.id === "P05" || card.id === "P06"))
                   }
                   onClick={() =>
                     mode === "take-back"
@@ -2371,6 +2567,10 @@ function PowerSetSlots({
                 >
                   {mode === "take-back"
                     ? "收回手牌"
+                    : card.id === "P06"
+                      ? "访客回合中断"
+                      : card.id === "P05"
+                        ? "Made Noise 自动"
                     : card.id === "P03" && p03Blocked
                       ? "连续回合禁用"
                       : card.effectStatus !== "implemented"
@@ -2514,6 +2714,160 @@ function HakoPublicProgress({
       </div>
     </section>
   );
+}
+
+function VisitorActionStatusPanel({
+  snapshot,
+  busy,
+  onInterrupt,
+  onDecline,
+}: {
+  snapshot: RoomSnapshot;
+  busy: boolean;
+  onInterrupt: () => void;
+  onDecline: () => void;
+}) {
+  const game = snapshot.game;
+  const declaration = snapshot.visitorAction;
+  const forced = snapshot.forcedPeek;
+  if (
+    !game ||
+    (!declaration &&
+      game.phase !== "P06_INTERRUPT_WINDOW" &&
+      game.phase !== "FORCED_PEEK")
+  ) {
+    return null;
+  }
+  const actor = snapshot.players.find(
+    (player) => player.playerId === declaration?.playerId,
+  );
+  const hakoDecision =
+    snapshot.you.canAct &&
+    snapshot.you.role === "hako-onna" &&
+    game.phase === "P06_INTERRUPT_WINDOW";
+  const canInterrupt = game.allowedActions.includes(
+    "power.p06.interrupt",
+  );
+  const isInterruptedVisitor =
+    forced?.playerId === snapshot.you.playerId;
+
+  return (
+    <section
+      className={`visitor-action-panel phase-${game.phase.toLowerCase()}`}
+      aria-live="polite"
+    >
+      <div className="visitor-action-panel-copy">
+        <p className="eyebrow">
+          {game.phase === "P06_INTERRUPT_WINDOW"
+            ? "VISITOR ACTION · 公开声明"
+            : game.phase === "FORCED_PEEK"
+              ? "OPEN THIS · 强制调查"
+              : "DECLARED ACTION"}
+        </p>
+        <h3>
+          {game.phase === "P06_INTERRUPT_WINDOW"
+            ? "等待箱女决定是否中断"
+            : game.phase === "FORCED_PEEK"
+              ? "你的行动被 Open This 中断"
+              : declaration?.status === "resolved"
+                ? "声明行动已结算"
+                : "声明行动尚未结算"}
+        </h3>
+        {declaration ? (
+          <p>
+            <strong>{actor?.displayName ?? "一名访客"}</strong>
+            {" · "}
+            {visitorActionViewLabel(declaration)}
+          </p>
+        ) : null}
+        <small>
+          {game.phase === "P06_INTERRUPT_WINDOW"
+            ? "目标已经公开。箱女不中断时，服务器会重新校验并结算原行动。"
+            : game.phase === "FORCED_PEEK" && forced?.status === "pending"
+              ? isInterruptedVisitor
+                ? "只能在自己当前房间选择有板块的 Shadow。原 Move、Peek 或物品行动不会执行。"
+                : "等待被中断访客选择其当前房间中的一个 Shadow。具体结果不会发送给你。"
+              : declaration?.message ?? ""}
+        </small>
+      </div>
+
+      {hakoDecision ? (
+        <div className="visitor-action-panel-actions">
+          {canInterrupt ? (
+            <button
+              className="danger-button compact"
+              type="button"
+              disabled={busy}
+              onClick={onInterrupt}
+            >
+              使用 Open This
+            </button>
+          ) : null}
+          <button
+            className="secondary-button compact"
+            type="button"
+            disabled={busy}
+            onClick={onDecline}
+          >
+            不中断
+          </button>
+        </div>
+      ) : (
+        <span className="visitor-action-waiting">
+          {game.phase === "P06_INTERRUPT_WINDOW"
+            ? "等待中断窗口关闭"
+            : game.phase === "FORCED_PEEK" && forced?.status === "pending"
+              ? "等待被中断访客选择"
+              : "按行动区继续"}
+        </span>
+      )}
+    </section>
+  );
+}
+
+function visitorActionViewLabel(
+  declaration: NonNullable<RoomSnapshot["visitorAction"]>,
+): string {
+  const target = declaration.shadowLabel
+    ? `Shadow ${declaration.shadowId?.split("-shadow-")[1] ?? ""} · ${declaration.shadowLabel}`
+    : declaration.shadowId
+      ? shadowNumberLabel(declaration.shadowId)
+      : null;
+  if (declaration.kind === "move") {
+    return `声明移动到 ${declaration.roomName}`;
+  }
+  if (declaration.kind === "peek") {
+    return `声明查看 ${declaration.roomName} 的 ${target ?? "一个 Shadow"}`;
+  }
+  return `声明使用 ${declaration.itemName ?? "物品"} 对 ${declaration.roomName} 的 ${target ?? "一个 Shadow"}`;
+}
+
+function visitorActionDraftLabel(
+  action: VisitorDeclaredAction,
+  snapshot: RoomSnapshot,
+): string {
+  if (action.type === "move") {
+    const room = snapshot.board?.rooms.find(
+      (candidate) => candidate.roomId === action.roomId,
+    );
+    return room ? `移动到 ${room.name}` : "已选择移动目标";
+  }
+  const shadow = snapshot.board?.shadows.find(
+    (candidate) => candidate.shadowId === action.shadowId,
+  );
+  const room = snapshot.board?.rooms.find(
+    (candidate) => candidate.roomId === shadow?.roomId,
+  );
+  const shadowLabel = shadow?.label
+    ? `${shadowNumberLabel(action.shadowId)} · ${shadow.label}`
+    : shadowNumberLabel(action.shadowId);
+  if (action.type === "peek") {
+    return `查看 ${room?.name ?? "当前房间"} 的 ${shadowLabel}`;
+  }
+  const itemName =
+    snapshot.yourItems.find((tile) => tile.id === action.itemId)
+      ?.displayName ?? "物品";
+  return `使用 ${itemName} 对 ${room?.name ?? "当前房间"} 的 ${shadowLabel}`;
 }
 
 function HakoSubPhaseTrack({
@@ -2878,8 +3232,10 @@ function MapBoard({
           <strong>{currentRoom?.name ?? "箱女席位"}</strong>
         </div>
         <p>
-          {canMove && !board.mainActionUsed
+          {canMove && !board.mainActionUsed && board.availableMoves.length > 0
             ? "高亮房间可通过门或楼梯到达。"
+            : canMove && !board.mainActionUsed
+              ? "点击当前房间中有板块的 Shadow 选择目标。"
             : "访客位置已同步。"}
         </p>
       </div>
@@ -3507,8 +3863,8 @@ function DangerousItemUseSheet({
             <p className="eyebrow">DANGEROUS ITEM · 仅你可见</p>
             <h3 id="dangerous-use-title">对当前房间的 Shadow 使用 {itemName}</h3>
             <p>
-              服务器会按物品 ID 与真实弱点判定。命中、错误弱点或目标不是箱女，
-              都会立即结算。
+              先选择目标并加入公开行动声明。箱女结束中断窗口后，
+              服务器才会按物品 ID 与真实位置判定。
             </p>
           </div>
           <button
@@ -3562,7 +3918,7 @@ function DangerousItemUseSheet({
               }
             }}
           >
-            {busy ? "服务器结算中…" : "确认使用"}
+            {busy ? "处理中…" : "加入行动声明"}
           </button>
         </div>
       </section>
@@ -3914,6 +4270,12 @@ function phaseLabel(phase: string): string {
       return "访客 · 杂音";
     case "VISITOR_MAIN_ACTION":
       return "访客 · 主动作";
+    case "P06_INTERRUPT_WINDOW":
+      return "访客 · 中断窗口";
+    case "VISITOR_ACTION_DECLARED":
+      return "访客 · 已声明";
+    case "FORCED_PEEK":
+      return "Open This · 强制 Peek";
     case "FIRE_EXTINGUISHER_RESPONSE":
       return "声音响应";
     case "HAKO_TURN":

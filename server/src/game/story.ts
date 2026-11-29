@@ -9,12 +9,15 @@ import type {
   HakobitoMovePreview,
   HakobitoTurnView,
   MapShadowSnapshot,
+  P06ForcedPeekView,
   P04RoomPreview,
   PeekResultView,
   PowerInterruptResultView,
   SafeAttemptView,
   StoryTileCategory,
   StoryTileSnapshot,
+  VisitorActionDeclarationView,
+  VisitorDeclaredAction,
 } from "@hako/shared";
 
 import {
@@ -47,6 +50,22 @@ interface PendingPeek {
 interface PendingSafe {
   playerId: string;
   shadowId: string;
+}
+
+export interface VisitorActionIntentState {
+  playerId: string;
+  actionId: string;
+  roomId: string;
+  action: VisitorDeclaredAction;
+  status: "interrupt-window" | "declared" | "resolved" | "interrupted";
+}
+
+export interface P06ForcedPeekState {
+  playerId: string;
+  roomId: string;
+  source: "P06";
+  status: "pending" | "resolved";
+  resolvedByActionId: string | null;
 }
 
 export interface PendingFireExtinguisherResponse {
@@ -111,6 +130,8 @@ export interface StoryState {
   fireExtinguisherResponse: PendingFireExtinguisherResponse | null;
   fireExtinguisherResult: FireExtinguisherResultView | null;
   powerInterrupt: PowerInterruptState | null;
+  visitorActionIntent: VisitorActionIntentState | null;
+  p06ForcedPeek: P06ForcedPeekState | null;
 }
 
 export interface StorySetupOptions {
@@ -344,6 +365,8 @@ export function createPendingStorySetupState(
     fireExtinguisherResponse: null,
     fireExtinguisherResult: null,
     powerInterrupt: null,
+    visitorActionIntent: null,
+    p06ForcedPeek: null,
   };
 }
 
@@ -759,6 +782,149 @@ export function publicShadows(
         tileIds.length > 0,
     };
   });
+}
+
+export function visitorActionView(
+  board: BoardState,
+  story: StoryState,
+): VisitorActionDeclarationView | null {
+  const intent = story.visitorActionIntent;
+  if (!intent) {
+    return null;
+  }
+  const action = intent.action;
+  const roomId =
+    action.type === "move" ? action.roomId : intent.roomId;
+  const shadowId = action.type === "move" ? null : action.shadowId;
+  const shadowLabel =
+    shadowId === null
+      ? null
+      : (board.shadowSlots.find((slot) => slot.shadowId === shadowId)
+          ?.label ?? null);
+  const itemId = action.type === "useItem" ? action.itemId : null;
+  return {
+    playerId: intent.playerId,
+    kind:
+      action.type === "useItem"
+        ? "use-item"
+        : action.type,
+    roomId,
+    roomName: roomName(roomId),
+    shadowId,
+    shadowLabel,
+    itemId,
+    itemName: itemId ? requireTile(itemId).displayName : null,
+    status: intent.status,
+    message: visitorActionMessage(intent),
+  };
+}
+
+export function forcedPeekView(
+  story: StoryState,
+): P06ForcedPeekView | null {
+  const forced = story.p06ForcedPeek;
+  if (!forced) {
+    return null;
+  }
+  return {
+    playerId: forced.playerId,
+    roomId: forced.roomId,
+    roomName: roomName(forced.roomId),
+    source: "P06",
+    status: forced.status,
+    message:
+      forced.status === "pending"
+        ? "你的行动被 Open This 中断。必须在自己当前房间选择一个有板块的 Shadow 进行 Peek。"
+        : "Open This 强制 Peek 已结算；原声明行动不会执行。",
+  };
+}
+
+export function declareVisitorAction(
+  story: StoryState,
+  playerId: string,
+  actionId: string,
+  action: VisitorDeclaredAction,
+  roomId: string,
+): VisitorActionIntentState {
+  if (story.visitorActionIntent) {
+    throw new RuleError(
+      "VISITOR_ACTION_ALREADY_DECLARED",
+      "当前访客回合已经声明了一个主动作。",
+    );
+  }
+  const intent: VisitorActionIntentState = {
+    playerId,
+    actionId,
+    roomId,
+    action: structuredClone(action),
+    status: "interrupt-window",
+  };
+  story.visitorActionIntent = intent;
+  return intent;
+}
+
+export function declineP06Interrupt(story: StoryState): void {
+  const intent = requireVisitorActionIntent(story);
+  if (intent.status !== "interrupt-window") {
+    throw new RuleError(
+      "P06_INTERRUPT_WINDOW_CLOSED",
+      "当前已不在 Open This 中断窗口。",
+    );
+  }
+  intent.status = "declared";
+}
+
+export function interruptVisitorActionWithP06(
+  story: StoryState,
+): P06ForcedPeekState {
+  const intent = requireVisitorActionIntent(story);
+  if (intent.status !== "interrupt-window") {
+    throw new RuleError(
+      "P06_INTERRUPT_WINDOW_CLOSED",
+      "当前已不在 Open This 中断窗口。",
+    );
+  }
+  intent.status = "interrupted";
+  const forced: P06ForcedPeekState = {
+    playerId: intent.playerId,
+    roomId: intent.roomId,
+    source: "P06",
+    status: "pending",
+    resolvedByActionId: null,
+  };
+  story.p06ForcedPeek = forced;
+  return forced;
+}
+
+export function markVisitorActionResolved(story: StoryState): void {
+  const intent = requireVisitorActionIntent(story);
+  intent.status = "resolved";
+}
+
+export function markP06ForcedPeekResolved(
+  story: StoryState,
+  actionId: string,
+): void {
+  const intent = requireVisitorActionIntent(story);
+  const forced = story.p06ForcedPeek;
+  if (
+    !forced ||
+    forced.status !== "pending" ||
+    intent.status !== "interrupted"
+  ) {
+    throw new RuleError(
+      "P06_FORCED_PEEK_NOT_PENDING",
+      "当前没有等待处理的 Open This 强制 Peek。",
+    );
+  }
+  forced.status = "resolved";
+  forced.resolvedByActionId = actionId;
+  intent.status = "resolved";
+}
+
+export function clearVisitorActionState(story: StoryState): void {
+  story.visitorActionIntent = null;
+  story.p06ForcedPeek = null;
 }
 
 export function createHakoMovePreview(
@@ -1932,6 +2098,30 @@ export function applyDangerousItemUse(
   return result;
 }
 
+/**
+ * 规则书第 14 页：箱女与物品使用者同房时先杀死使用者，物品不结算。
+ * 携带物由统一死亡流程随后公开并移出；这里只记录私有结果。
+ */
+export function recordSameRoomDangerousUse(
+  story: StoryState,
+  playerId: string,
+  itemId: DangerousItemId,
+  targetShadowId: string,
+  targetRoomId: string,
+): DangerousItemUseResultView {
+  const result: DangerousItemUseResultView = {
+    itemId,
+    itemName: requireTile(itemId).displayName,
+    targetShadowId,
+    targetRoomId,
+    outcome: "same-room-death",
+    message:
+      "箱女与该访客同房：物品在结算前被打断，该访客立即死亡并转为 Hakobito。",
+  };
+  story.dangerousItemUseByPlayer[playerId] = result;
+  return result;
+}
+
 export function openFireExtinguisherResponse(
   story: StoryState,
   responderIds: string[],
@@ -2047,6 +2237,32 @@ export function discardCarriedTiles(
 export function resetPeekState(story: StoryState): void {
   story.pendingPeek = null;
   story.pendingSafe = null;
+}
+
+function requireVisitorActionIntent(
+  story: StoryState,
+): VisitorActionIntentState {
+  const intent = story.visitorActionIntent;
+  if (!intent) {
+    throw new RuleError(
+      "VISITOR_ACTION_NOT_DECLARED",
+      "当前没有已声明的访客主动作。",
+    );
+  }
+  return intent;
+}
+
+function visitorActionMessage(intent: VisitorActionIntentState): string {
+  switch (intent.status) {
+    case "interrupt-window":
+      return "主动作已按桌面规则公开声明，等待箱女决定是否中断。";
+    case "declared":
+      return "箱女未中断该行动；服务器将重新校验声明目标后结算。";
+    case "resolved":
+      return "已声明的行动已经结算。";
+    case "interrupted":
+      return "Open This 已中断原声明行动；该访客现在必须强制 Peek。";
+  }
 }
 
 export function shadowSlotsForRoom(

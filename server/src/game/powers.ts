@@ -109,7 +109,7 @@ const BASIC_POWER_IDS = [
 
 /**
  * 官方文字均来自本地规则书第 3、5、24 页与已核对的美术资料清单。
- * 本阶段执行 P01-P04；其余牌保留准确卡文但禁止产生未实现效果。
+ * 本阶段执行 P01-P06；其余牌保留准确卡文但禁止产生未实现效果。
  */
 export const POWER_CARD_DEFINITIONS: readonly PowerCardDefinition[] =
   Object.freeze([
@@ -171,7 +171,7 @@ export const POWER_CARD_DEFINITIONS: readonly PowerCardDefinition[] =
       "Open This",
       "Use as an interrupt. The interrupted Visitor must, as their action, Peek at one of the Shadows in their room (faceup tiles can be Peeked).",
       "basic",
-      "pending",
+      "implemented",
       "ST-DIARY-06",
     ),
     power(
@@ -563,6 +563,12 @@ export function activatePowerCard(
       "I'm Behind You 只能在 Makes Noise 时自动触发，不能作为主动 Power 激活。",
     );
   }
+  if (cardId === "P06") {
+    throw new RuleError(
+      "INTERRUPT_POWER_ONLY",
+      "Open This 只能在访客主动作声明后的中断窗口使用。",
+    );
+  }
   if (card.effectStatus === "pending") {
     throw new RuleError(
       "PENDING_POWER_EFFECT",
@@ -779,6 +785,34 @@ export function completeP04Resolution(state: PowerState): PowerState {
     hand: [...state.hand, "P04"],
     setPowers: { ...state.setPowers, [slot]: null },
     pendingP04: null,
+  };
+}
+
+/**
+ * P06 只在访客主动作声明后使用，不经过箱女的 POWER_ACTIVATE 子阶段。
+ * 成功后按第 17 页规则清空对应 Set Power 槽并返回手牌。
+ */
+export function activateP06Interrupt(state: PowerState): PowerState {
+  const slot = (["left", "right"] as const).find(
+    (candidate) => state.setPowers[candidate] === "P06",
+  );
+  if (!slot) {
+    throw new RuleError(
+      "POWER_NOT_SET",
+      "Open This 必须先在 Set Power 槽中才能使用。",
+    );
+  }
+  const card = requirePowerCard("P06");
+  if (card.effectStatus !== "implemented") {
+    throw new RuleError(
+      "PENDING_POWER_EFFECT",
+      "Open This 的效果尚未实现。",
+    );
+  }
+  return {
+    ...state,
+    hand: [...state.hand, "P06"],
+    setPowers: { ...state.setPowers, [slot]: null },
   };
 }
 

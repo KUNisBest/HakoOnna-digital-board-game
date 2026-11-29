@@ -1975,6 +1975,76 @@ input:focus {
   gap: 0.5rem;
 }
 
+.visitor-action-panel {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: center;
+  width: 100%;
+  max-width: 48rem;
+  border: 1px solid rgba(214, 181, 117, 0.58);
+  margin: 1rem auto 0;
+  padding: clamp(0.8rem, 2.4vw, 1.1rem);
+  background:
+    radial-gradient(circle at 8% 0%, rgba(165, 130, 77, 0.16), transparent 46%),
+    linear-gradient(135deg, rgba(50, 38, 28, 0.97), rgba(17, 14, 13, 0.98));
+  box-shadow:
+    0 0 0 1px rgba(165, 130, 77, 0.08),
+    0 1rem 2.4rem rgba(0, 0, 0, 0.38);
+}
+
+.visitor-action-panel.phase-forced_peek {
+  border-color: rgba(190, 74, 79, 0.7);
+  background:
+    radial-gradient(circle at 8% 0%, rgba(190, 74, 79, 0.2), transparent 46%),
+    linear-gradient(135deg, rgba(53, 25, 25, 0.98), rgba(17, 14, 13, 0.99));
+}
+
+.visitor-action-panel-copy {
+  min-width: 0;
+}
+
+.visitor-action-panel-copy h3 {
+  margin: 0.18rem 0 0.4rem;
+  color: var(--paper);
+  font-family: Georgia, "Microsoft YaHei", serif;
+  font-size: clamp(1.05rem, 3vw, 1.4rem);
+  font-weight: 500;
+}
+
+.visitor-action-panel-copy p:not(.eyebrow) {
+  margin: 0;
+  color: var(--paper-deep);
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+
+.visitor-action-panel-copy small {
+  display: block;
+  max-width: 36rem;
+  margin-top: 0.35rem;
+  color: var(--muted);
+  font-size: 0.68rem;
+  line-height: 1.6;
+}
+
+.visitor-action-panel-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.5rem;
+}
+
+.visitor-action-waiting {
+  flex: 0 0 auto;
+  border: 1px solid var(--line);
+  padding: 0.55rem 0.7rem;
+  color: var(--muted);
+  font-size: 0.68rem;
+  text-align: center;
+}
+
 .power-interrupt-result {
   position: relative;
   z-index: 4;
@@ -3766,6 +3836,7 @@ input:focus {
   }
 
   .fire-response-panel,
+  .visitor-action-panel,
   .dangerous-confirm {
     align-items: stretch;
     flex-direction: column;
@@ -3777,6 +3848,17 @@ input:focus {
   }
 
   .fire-response-actions .compact {
+    min-width: 0;
+  }
+
+  .visitor-action-panel-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  }
+
+  .visitor-action-panel-actions .compact,
+  .visitor-action-waiting {
+    width: 100%;
     min-width: 0;
   }
 

@@ -169,6 +169,31 @@ test("all supported game actions require a usable actionId", () => {
       actionId: "action-016-p04",
     },
     {
+      type: "visitor.action.declare",
+      action: {
+        type: "move",
+        roomId: "living-room",
+      },
+      actionId: "action-visitor-declare",
+    },
+    {
+      type: "power.p06.decline",
+      actionId: "action-p06-decline",
+    },
+    {
+      type: "power.p06.interrupt",
+      actionId: "action-p06-interrupt",
+    },
+    {
+      type: "visitor.action.resolve",
+      actionId: "action-visitor-resolve",
+    },
+    {
+      type: "power.p06.peek",
+      shadowId: "living-room-shadow-1",
+      actionId: "action-p06-peek",
+    },
+    {
       type: "hako.advanceSubPhase",
       actionId: "action-017",
     },
@@ -356,6 +381,25 @@ test("all supported game actions require a usable actionId", () => {
       moves: [],
       flipFaceDown: ["ST-DIARY-01", "ST-DIARY-01"],
       actionId: "action-p04-duplicate-flip",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "visitor.action.declare",
+      action: {
+        type: "peek",
+        shadowId: "living-room-shadow-1",
+        weaknessTileId: "ST-WEAKNESS-01",
+      },
+      actionId: "action-declare-strict",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "power.p06.peek",
+      shadowId: "living-room-shadow-1",
+      resolvedBy: "client",
+      actionId: "action-p06-strict",
     }),
   );
 });

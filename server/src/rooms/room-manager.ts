@@ -16,6 +16,7 @@ import type {
   HakobitoTurnView,
   JoinRoomPayload,
   P04RoomPreview,
+  P06ForcedPeekView,
   PeekResultView,
   PlayerRole,
   PowerInterruptResultView,
@@ -30,6 +31,8 @@ import type {
   SetupSubPhase,
   SetupView,
   StoryTileSnapshot,
+  VisitorActionDeclarationView,
+  VisitorDeclaredAction,
 } from "@hako/shared";
 
 import {
@@ -47,6 +50,7 @@ import {
   type BoardState,
 } from "../game/board.ts";
 import {
+  activateP06Interrupt,
   activatePowerCard,
   advancePowerSubPhase,
   beginHakoPowerTurn,
@@ -79,6 +83,7 @@ import {
   carriedTiles,
   chooseSafeCombination,
   chooseWeakness,
+  clearVisitorActionState,
   clearHakobitoPreview,
   clearHakoPreview,
   createHakobitoFromDeath,
@@ -89,15 +94,21 @@ import {
   createHakoMovePreview,
   currentFireExtinguisherResponder,
   dangerousItemTargets,
+  declareVisitorAction,
+  declineP06Interrupt,
   declineFireExtinguisher,
   discardCarriedTiles,
   hakoTurnView,
   hakobitoTurnView,
+  forcedPeekView,
   isAllHakobitoReady,
+  interruptVisitorActionWithP06,
   lastDangerousItemUse,
   lastPeekView,
   moveHakoOnna,
   moveHakobito,
+  markP06ForcedPeekResolved,
+  markVisitorActionResolved,
   openFireExtinguisherResponse,
   peekShadow,
   planDangerousItemUse,
@@ -109,12 +120,15 @@ import {
   resetHakoMoveState,
   resolvePendingPeek,
   recordFireExtinguisherResult,
+  recordSameRoomDangerousUse,
   safeAttemptView,
   setHakoPreviewRoom,
   setHakobitoPreviewRoom,
   finishHakobitoTurn,
   shadowSlotsForRoom,
+  storyTileSnapshot,
   useFireExtinguisher,
+  visitorActionView,
   weaknessTileOptions,
   type StoryState,
 } from "../game/story.ts";
@@ -127,6 +141,7 @@ import {
   endVisitorTurn,
   enterHakoTurnAfterFireExtinguisher,
   flipNoiseCard,
+  isVisitorTurnPhase,
   passWithNoiseCard,
   publicNoiseView,
   visitorsWin,
@@ -185,6 +200,8 @@ export interface RoomManagerOptions {
   storyStateFactory?: (board: BoardState) => StoryState;
   /** 测试可注入确定性的 Power 手牌与牌堆。 */
   powerStateFactory?: () => PowerState;
+  /** 既有单元测试可继续直达动作；生产默认关闭，必须先公开声明。 */
+  allowLegacyUnannouncedVisitorActions?: boolean;
   now?: () => number;
 }
 
@@ -208,6 +225,7 @@ export class RoomManager {
   readonly #storyStateFactory: ((board: BoardState) => StoryState) | undefined;
   readonly #shufflePowers: (<T>(values: T[]) => T[]) | undefined;
   readonly #powerStateFactory: (() => PowerState) | undefined;
+  readonly #allowLegacyUnannouncedVisitorActions: boolean;
   readonly #autoCompleteHakoStartSetup: boolean;
   readonly #now: () => number;
 
@@ -221,6 +239,8 @@ export class RoomManager {
     this.#storyStateFactory = options.storyStateFactory;
     this.#shufflePowers = options.shufflePowers;
     this.#powerStateFactory = options.powerStateFactory;
+    this.#allowLegacyUnannouncedVisitorActions =
+      options.allowLegacyUnannouncedVisitorActions ?? false;
     this.#autoCompleteHakoStartSetup =
       options.autoCompleteHakoStartSetup ?? false;
     this.#now = options.now ?? Date.now;
@@ -454,6 +474,33 @@ export class RoomManager {
       throw new RuleError(
         "SAFE_DECISION_PENDING",
         "请先完成 Safe 组合尝试或结束本回合。",
+      );
+    }
+
+    if (
+      action.type === "visitor.action.declare" ||
+      action.type === "visitor.action.resolve" ||
+      action.type === "power.p06.decline" ||
+      action.type === "power.p06.interrupt" ||
+      action.type === "power.p06.peek"
+    ) {
+      return this.#performVisitorActionProtocol(
+        room,
+        playerId,
+        action,
+        signature,
+      );
+    }
+
+    if (
+      (action.type === "visitor.move" ||
+        action.type === "shadow.peek" ||
+        action.type === "item.useDangerous") &&
+      !this.#allowLegacyUnannouncedVisitorActions
+    ) {
+      throw new RuleError(
+        "VISITOR_ACTION_DECLARATION_REQUIRED",
+        "访客必须先公开声明主动作和目标，再通过中断窗口结算。",
       );
     }
 
@@ -936,7 +983,7 @@ export class RoomManager {
     }
 
     if (action.type === "safe.attempt") {
-      if (room.game.phase !== "VISITOR_MAIN_ACTION") {
+      if (!isVisitorTurnPhase(room.game.phase)) {
         throw new RuleError(
           "INVALID_PHASE",
           "只有访客主动作阶段查看 Safe 后才能尝试组合。",
@@ -1057,7 +1104,7 @@ export class RoomManager {
       action.type === "shadow.take" ||
       action.type === "shadow.leave"
     ) {
-      if (room.game.phase !== "VISITOR_MAIN_ACTION") {
+      if (!isVisitorTurnPhase(room.game.phase)) {
         throw new RuleError(
           "INVALID_PHASE",
           "当前阶段不能处理暗格结果。",
@@ -1107,6 +1154,28 @@ export class RoomManager {
       throw new RuleError(
         "INVALID_HAKO_SUB_PHASE",
         "必须依次完成 Scream、Set Power、Activate Power 和 Move 后才能结束箱女回合。",
+      );
+    }
+
+    if (
+      action.type === "turn.endVisitor" &&
+      room.game.phase === "VISITOR_ACTION_DECLARED" &&
+      room.story.visitorActionIntent?.status === "declared"
+    ) {
+      throw new RuleError(
+        "DECLARED_ACTION_RESOLUTION_REQUIRED",
+        "已声明行动必须先结算，不能直接结束访客回合。",
+      );
+    }
+
+    if (
+      action.type === "turn.endVisitor" &&
+      room.game.phase === "FORCED_PEEK" &&
+      room.story.p06ForcedPeek?.status === "pending"
+    ) {
+      throw new RuleError(
+        "P06_FORCED_PEEK_REQUIRED",
+        "P06 强制 Peek 尚未完成，不能结束访客回合。",
       );
     }
 
@@ -1186,6 +1255,12 @@ export class RoomManager {
       } else if (previousPhase !== "VISITOR_MAIN_ACTION") {
         room.board.mainActionUsed = false;
       }
+      if (
+        !isVisitorTurnPhase(room.game.phase) &&
+        room.game.phase !== "P06_INTERRUPT_WINDOW"
+      ) {
+        clearVisitorActionState(room.story);
+      }
       room.revision += 1;
       room.processedActions[action.actionId] = signature;
       this.#appendGameEvents(room, playerId, result.events);
@@ -1196,6 +1271,629 @@ export class RoomManager {
       snapshot: this.#snapshotFor(room, playerId),
       duplicate: result.duplicate,
     };
+  }
+
+  #performVisitorActionProtocol(
+    room: RoomRecord,
+    playerId: string,
+    action: Extract<
+      GameActionPayload,
+      {
+        type:
+          | "visitor.action.declare"
+          | "visitor.action.resolve"
+          | "power.p06.decline"
+          | "power.p06.interrupt"
+          | "power.p06.peek";
+      }
+    >,
+    signature: string,
+  ): ActionResult {
+    if (
+      !room.game ||
+      !room.board ||
+      !room.story ||
+      !room.powers
+    ) {
+      throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
+    }
+
+    switch (action.type) {
+      case "visitor.action.declare": {
+        if (room.game.phase !== "VISITOR_MAIN_ACTION") {
+          throw new RuleError(
+            "INVALID_PHASE",
+            "只有访客成功避开杂音后的主动作阶段可以声明行动。",
+          );
+        }
+        if (currentVisitorId(room.game) !== playerId) {
+          throw new RuleError(
+            "NOT_CURRENT_VISITOR",
+            "只有当前访客可以声明主动作。",
+          );
+        }
+        if (room.board.mainActionUsed) {
+          throw new RuleError(
+            "MAIN_ACTION_ALREADY_USED",
+            "本回合的主动作已经使用。",
+          );
+        }
+        if (room.story.pendingPeek || room.story.pendingSafe) {
+          throw new RuleError(
+            "PEEK_DECISION_PENDING",
+            "请先处理当前调查结果。",
+          );
+        }
+
+        const nextBoard = structuredClone(room.board);
+        const nextStory = structuredClone(room.story);
+        const target = this.#validateDeclaredAction(
+          nextBoard,
+          nextStory,
+          playerId,
+          action.action,
+          blockedVisitorLinkIds(room.powers),
+        );
+        declareVisitorAction(
+          nextStory,
+          playerId,
+          action.actionId,
+          action.action,
+          target.roomId,
+        );
+        const nextGame = structuredClone(room.game);
+        nextGame.phase = "P06_INTERRUPT_WINDOW";
+        Object.assign(room.board, nextBoard);
+        Object.assign(room.story, nextStory);
+        room.game = nextGame;
+        room.revision += 1;
+        room.processedActions[action.actionId] = signature;
+        this.#appendVisitorDeclarationLog(
+          room,
+          playerId,
+          action.action,
+          target.roomId,
+        );
+        this.#appendLog(
+          room,
+          "访客行动已声明，等待箱女决定是否中断。",
+        );
+        this.#touch(room);
+        break;
+      }
+      case "power.p06.decline": {
+        if (room.game.phase !== "P06_INTERRUPT_WINDOW") {
+          throw new RuleError(
+            "INVALID_PHASE",
+            "当前没有等待箱女决定的行动声明。",
+          );
+        }
+        if (room.game.hakoOnnaId !== playerId) {
+          throw new RuleError(
+            "NOT_HAKO_ONNA",
+            "只有箱女可以结束中断窗口。",
+          );
+        }
+        const nextStory = structuredClone(room.story);
+        declineP06Interrupt(nextStory);
+        const nextGame = structuredClone(room.game);
+        nextGame.phase = "VISITOR_ACTION_DECLARED";
+        Object.assign(room.story, nextStory);
+        room.game = nextGame;
+        room.revision += 1;
+        room.processedActions[action.actionId] = signature;
+        this.#appendLog(room, "箱女没有中断该访客的声明行动。");
+        this.#touch(room);
+        break;
+      }
+      case "power.p06.interrupt": {
+        if (room.game.phase !== "P06_INTERRUPT_WINDOW") {
+          throw new RuleError(
+            "INVALID_PHASE",
+            "Open This 只能在访客行动声明的中断窗口使用。",
+          );
+        }
+        if (room.game.hakoOnnaId !== playerId) {
+          throw new RuleError(
+            "NOT_HAKO_ONNA",
+            "只有箱女本人可以使用 Open This。",
+          );
+        }
+        if (!this.#canUseP06Interrupt(room)) {
+          throw new RuleError(
+            "P06_NOT_AVAILABLE",
+            "Open This 未设置、当前行动不可被其中断，或该房间没有可调查的 Shadow。",
+          );
+        }
+        const nextStory = structuredClone(room.story);
+        const nextPowers = structuredClone(room.powers);
+        interruptVisitorActionWithP06(nextStory);
+        const resolvedPowers = activateP06Interrupt(nextPowers);
+        const nextGame = structuredClone(room.game);
+        nextGame.phase = "FORCED_PEEK";
+        Object.assign(room.story, nextStory);
+        Object.assign(room.powers, resolvedPowers);
+        room.game = nextGame;
+        room.revision += 1;
+        room.processedActions[action.actionId] = signature;
+        this.#appendLog(
+          room,
+          "箱女使用了 Open This，该访客的原行动被中断。",
+        );
+        this.#appendLog(
+          room,
+          "Open This 已返回箱女手牌；该访客必须在自己当前房间强制 Peek。",
+        );
+        this.#touch(room);
+        break;
+      }
+      case "visitor.action.resolve": {
+        if (room.game.phase !== "VISITOR_ACTION_DECLARED") {
+          throw new RuleError(
+            "INVALID_PHASE",
+            "箱女尚未结束中断窗口，不能结算原声明行动。",
+          );
+        }
+        if (currentVisitorId(room.game) !== playerId) {
+          throw new RuleError(
+            "NOT_CURRENT_VISITOR",
+            "只有声明该行动的访客可以结算。",
+          );
+        }
+        const intent = room.story.visitorActionIntent;
+        if (!intent || intent.status !== "declared") {
+          throw new RuleError(
+            "VISITOR_ACTION_NOT_DECLARED",
+            "当前没有可以结算的原声明行动。",
+          );
+        }
+        this.#resolveDeclaredVisitorAction(
+          room,
+          action.actionId,
+          signature,
+        );
+        break;
+      }
+      case "power.p06.peek": {
+        this.#performP06ForcedPeek(
+          room,
+          playerId,
+          action.shadowId,
+          action.actionId,
+          signature,
+        );
+        break;
+      }
+    }
+
+    if (
+      room.game &&
+      room.story &&
+      !isVisitorTurnPhase(room.game.phase) &&
+      room.game.phase !== "P06_INTERRUPT_WINDOW"
+    ) {
+      clearVisitorActionState(room.story);
+    }
+
+    return {
+      snapshot: this.#snapshotFor(room, playerId),
+      duplicate: false,
+    };
+  }
+
+  #validateDeclaredAction(
+    board: BoardState,
+    story: StoryState,
+    playerId: string,
+    action: VisitorDeclaredAction,
+    blockedLinkIds: readonly string[],
+  ): { roomId: string; currentRoomId: string } {
+    const currentRoomId = board.positions[playerId];
+    if (!currentRoomId) {
+      throw new RuleError(
+        "VISITOR_POSITION_MISSING",
+        "当前访客没有可执行行动的房间位置。",
+      );
+    }
+    if (action.type === "move") {
+      const legalMoves = availableMoves(board, playerId, blockedLinkIds);
+      if (!legalMoves.includes(action.roomId)) {
+        throw new RuleError(
+          "ROOM_NOT_ADJACENT",
+          "声明的移动目标必须通过门或楼梯与当前房间相连。",
+        );
+      }
+      return {
+        // P06 的强制 Peek 使用访客声明时的当前房间，而不是移动目标。
+        roomId: currentRoomId,
+        currentRoomId,
+      };
+    }
+    const shadow = board.shadowSlots.find(
+      (slot) => slot.shadowId === action.shadowId,
+    );
+    if (!shadow || shadow.roomId !== currentRoomId) {
+      throw new RuleError(
+        "SHADOW_NOT_IN_ROOM",
+        "声明的 Shadow 必须位于访客当前房间。",
+      );
+    }
+    if ((story.slots[shadow.shadowId] ?? []).length === 0) {
+      throw new RuleError(
+        "SHADOW_EMPTY",
+        "不能对空 Shadow 执行 Peek 或物品使用。",
+      );
+    }
+    if (action.type === "useItem") {
+      planDangerousItemUse(
+        board,
+        story,
+        playerId,
+        action.itemId,
+        action.shadowId,
+      );
+    }
+    return {
+      roomId: currentRoomId,
+      currentRoomId,
+    };
+  }
+
+  #resolveDeclaredVisitorAction(
+    room: RoomRecord,
+    actionId: string,
+    signature: string,
+  ): void {
+    if (!room.game || !room.board || !room.story || !room.powers) {
+      throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
+    }
+    const intent = room.story.visitorActionIntent;
+    if (!intent || intent.status !== "declared") {
+      throw new RuleError(
+        "VISITOR_ACTION_NOT_DECLARED",
+        "当前没有已声明且可结算的主动作。",
+      );
+    }
+    const action = intent.action;
+    const player = this.#requirePlayer(room, intent.playerId);
+    const nextBoard = structuredClone(room.board);
+    const nextStory = structuredClone(room.story);
+    let nextGame = structuredClone(room.game);
+
+    if (action.type === "move") {
+      moveVisitor(
+        nextBoard,
+        intent.playerId,
+        action.roomId,
+        blockedVisitorLinkIds(room.powers),
+      );
+      markVisitorActionResolved(nextStory);
+      Object.assign(room.board, nextBoard);
+      Object.assign(room.story, nextStory);
+      room.game = nextGame;
+      room.revision += 1;
+      room.processedActions[actionId] = signature;
+      this.#appendLog(
+        room,
+        `${player.displayName} 执行已声明行动，移动到 ${roomName(action.roomId)}。`,
+      );
+      this.#touch(room);
+      return;
+    }
+
+    const currentRoomId = nextBoard.positions[intent.playerId];
+    const shadow = nextBoard.shadowSlots.find(
+      (slot) => slot.shadowId === action.shadowId,
+    );
+    if (
+      !currentRoomId ||
+      !shadow ||
+      shadow.roomId !== currentRoomId ||
+      (nextStory.slots[action.shadowId] ?? []).length === 0
+    ) {
+      throw new RuleError(
+        "DECLARED_ACTION_TARGET_INVALID",
+        "声明的行动目标已经失效，请重新开始本回合行动声明。",
+      );
+    }
+
+    if (action.type === "peek") {
+      const result = peekShadow(
+        nextStory,
+        action.shadowId,
+        intent.playerId,
+      );
+      nextBoard.mainActionUsed = true;
+      markVisitorActionResolved(nextStory);
+      let deathDiscarded: StoryTileSnapshot[] = [];
+      if (result.outcome === "hazard") {
+        const death = this.#turnVisitorIntoHakobitoState(
+          nextGame,
+          nextBoard,
+          nextStory,
+          intent.playerId,
+          action.shadowId,
+        );
+        nextGame = death.game;
+        deathDiscarded = death.discarded;
+        player.role = "hakobito";
+      } else if (result.outcome === "visitors-win") {
+        nextGame = visitorsWin(nextGame);
+      }
+      Object.assign(room.board, nextBoard);
+      Object.assign(room.story, nextStory);
+      room.game = nextGame;
+      room.revision += 1;
+      room.processedActions[actionId] = signature;
+      this.#appendLog(
+        room,
+        `${player.displayName} 执行已声明行动，查看了${roomName(shadow.roomId)}的一个暗格。`,
+      );
+      this.#appendVisitorOutcomeLog(
+        room,
+        player.displayName,
+        result.outcome,
+        deathDiscarded,
+      );
+      this.#touch(room);
+      return;
+    }
+
+    const hakoInRoom = nextBoard.hakoRoomId === currentRoomId;
+    const plan = hakoInRoom
+      ? null
+      : planDangerousItemUse(
+          nextBoard,
+          nextStory,
+          intent.playerId,
+          action.itemId,
+          action.shadowId,
+        );
+    const result = plan
+      ? applyDangerousItemUse(nextStory, plan)
+      : recordSameRoomDangerousUse(
+          nextStory,
+          intent.playerId,
+          action.itemId,
+          action.shadowId,
+          currentRoomId,
+        );
+    nextBoard.mainActionUsed = true;
+    markVisitorActionResolved(nextStory);
+    let deathDiscarded: StoryTileSnapshot[] = [];
+    if (result.outcome === "hako-defeated") {
+      nextGame = visitorsWin(nextGame);
+    } else if (
+      result.outcome === "wrong-weakness" ||
+      result.outcome === "same-room-death"
+    ) {
+      const death = this.#turnVisitorIntoHakobitoState(
+        nextGame,
+        nextBoard,
+        nextStory,
+        intent.playerId,
+        action.shadowId,
+      );
+      nextGame = death.game;
+      deathDiscarded = death.discarded;
+      player.role = "hakobito";
+    }
+    Object.assign(room.board, nextBoard);
+    Object.assign(room.story, nextStory);
+    room.game = nextGame;
+    room.revision += 1;
+    room.processedActions[actionId] = signature;
+    const targetNumber =
+      action.shadowId.split("-shadow-")[1] ?? action.shadowId;
+    this.#appendLog(
+      room,
+      `${player.displayName} 执行已声明行动，对 ${roomName(result.targetRoomId)} 的 Shadow ${targetNumber} 使用了 ${result.itemName}。`,
+    );
+    this.#appendLog(room, result.message);
+    if (result.outcome === "not-hako") {
+      this.#appendLog(
+        room,
+        `${plan?.targetTileNames.join("、") ?? action.shadowId} 与 ${result.itemName} 已移出游戏，目标 Shadow 不补 Empty。`,
+      );
+    }
+    if (
+      result.outcome === "wrong-weakness" ||
+      result.outcome === "same-room-death"
+    ) {
+      this.#appendLogVisitorDeathDiscard(
+        room,
+        player.displayName,
+        deathDiscarded,
+      );
+      this.#appendLog(
+        room,
+        result.outcome === "wrong-weakness"
+          ? `${player.displayName} 因错误使用弱点物品死亡，成为 Hakobito。`
+          : `${player.displayName} 因箱女同房而死亡，成为 Hakobito。`,
+      );
+    }
+    this.#touch(room);
+  }
+
+  #performP06ForcedPeek(
+    room: RoomRecord,
+    playerId: string,
+    shadowId: string,
+    actionId: string,
+    signature: string,
+  ): void {
+    if (!room.game || !room.board || !room.story) {
+      throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
+    }
+    if (room.game.phase !== "FORCED_PEEK") {
+      throw new RuleError(
+        "INVALID_PHASE",
+        "当前没有等待执行的 Open This 强制 Peek。",
+      );
+    }
+    if (currentVisitorId(room.game) !== playerId) {
+      throw new RuleError(
+        "NOT_CURRENT_VISITOR",
+        "只有被中断的当前访客可以选择强制 Peek 的 Shadow。",
+      );
+    }
+    const forced = room.story.p06ForcedPeek;
+    const intent = room.story.visitorActionIntent;
+    if (
+      !forced ||
+      forced.status !== "pending" ||
+      forced.playerId !== playerId ||
+      !intent ||
+      intent.status !== "interrupted"
+    ) {
+      throw new RuleError(
+        "P06_FORCED_PEEK_NOT_PENDING",
+        "当前没有由 Open This 产生的待处理强制 Peek。",
+      );
+    }
+    const currentRoomId = room.board.positions[playerId];
+    const shadow = room.board.shadowSlots.find(
+      (slot) => slot.shadowId === shadowId,
+    );
+    if (
+      !currentRoomId ||
+      currentRoomId !== forced.roomId ||
+      !shadow ||
+      shadow.roomId !== currentRoomId ||
+      (room.story.slots[shadowId] ?? []).length === 0
+    ) {
+      throw new RuleError(
+        "P06_SHADOW_NOT_LEGAL",
+        "强制 Peek 只能选择被中断访客当前房间中有板块的 Shadow。",
+      );
+    }
+
+    const nextBoard = structuredClone(room.board);
+    const nextStory = structuredClone(room.story);
+    const result = peekShadow(nextStory, shadowId, playerId);
+    nextBoard.mainActionUsed = true;
+    markP06ForcedPeekResolved(nextStory, actionId);
+    let nextGame = structuredClone(room.game);
+    let deathDiscarded: StoryTileSnapshot[] = [];
+    if (result.outcome === "hazard") {
+      const death = this.#turnVisitorIntoHakobitoState(
+        nextGame,
+        nextBoard,
+        nextStory,
+        playerId,
+        shadowId,
+      );
+      nextGame = death.game;
+      deathDiscarded = death.discarded;
+      this.#requirePlayer(room, playerId).role = "hakobito";
+    } else if (result.outcome === "visitors-win") {
+      nextGame = visitorsWin(nextGame);
+    }
+    Object.assign(room.board, nextBoard);
+    Object.assign(room.story, nextStory);
+    room.game = nextGame;
+    room.revision += 1;
+    room.processedActions[actionId] = signature;
+    const playerName = this.#requirePlayer(room, playerId).displayName;
+    this.#appendLog(
+      room,
+      `${playerName} 因 Open This 强制查看了${roomName(shadow.roomId)}的一个暗格。`,
+    );
+    this.#appendVisitorOutcomeLog(
+      room,
+      playerName,
+      result.outcome,
+      deathDiscarded,
+    );
+    this.#touch(room);
+  }
+
+  #appendVisitorDeclarationLog(
+    room: RoomRecord,
+    playerId: string,
+    action: VisitorDeclaredAction,
+    roomId: string,
+  ): void {
+    const name = this.#requirePlayer(room, playerId).displayName;
+    if (action.type === "move") {
+      this.#appendLog(
+        room,
+        `${name} 声明要移动到 ${roomName(action.roomId)}。`,
+      );
+      return;
+    }
+    const number = action.shadowId.split("-shadow-")[1] ?? action.shadowId;
+    if (action.type === "peek") {
+      this.#appendLog(
+        room,
+        `${name} 声明要查看 ${roomName(roomId)} 的 Shadow ${number}。`,
+      );
+      return;
+    }
+    this.#appendLog(
+      room,
+      `${name} 声明要使用 ${storyTileSnapshot(action.itemId).displayName} 对 ${roomName(roomId)} 的 Shadow ${number}。`,
+    );
+  }
+
+  #appendVisitorOutcomeLog(
+    room: RoomRecord,
+    playerName: string,
+    outcome: PeekResultView["outcome"],
+    discarded: readonly StoryTileSnapshot[],
+  ): void {
+    if (outcome === "hazard") {
+      this.#appendLogVisitorDeathDiscard(room, playerName, discarded);
+      this.#appendLog(
+        room,
+        `${playerName} 发现了敌人板块并死亡，成为 Hakobito。`,
+      );
+    } else if (outcome === "visitors-win") {
+      this.#appendLog(
+        room,
+        `${playerName} 触发了访客胜利条件，访客阵营获胜。`,
+      );
+    }
+  }
+
+  #appendLogVisitorDeathDiscard(
+    room: RoomRecord,
+    playerName: string,
+    discarded: readonly StoryTileSnapshot[],
+  ): void {
+    if (discarded.length > 0) {
+      this.#appendLog(
+        room,
+        `${playerName} 公开并移出全部物品：${discarded
+          .map((tile) => tile.displayName)
+          .join("、")}。`,
+      );
+    }
+  }
+
+  #canUseP06Interrupt(room: RoomRecord): boolean {
+    if (
+      !room.game ||
+      !room.board ||
+      !room.story ||
+      !room.powers ||
+      room.game.phase !== "P06_INTERRUPT_WINDOW" ||
+      room.story.visitorActionIntent?.status !== "interrupt-window" ||
+      (room.powers.setPowers.left !== "P06" &&
+        room.powers.setPowers.right !== "P06")
+    ) {
+      return false;
+    }
+    const intent = room.story.visitorActionIntent;
+    if (
+      intent.action.type === "useItem" &&
+      room.board.hakoRoomId === intent.roomId
+    ) {
+      return false;
+    }
+    return shadowSlotsForRoom(room.board, intent.roomId).some(
+      (slot) => (room.story?.slots[slot.shadowId]?.length ?? 0) > 0,
+    );
   }
 
   #performSetupAction(
@@ -2018,6 +2716,8 @@ export class RoomManager {
       room.story?.powerInterrupt?.status === "resolved"
         ? room.story.powerInterrupt.result
         : null;
+    let visitorAction: VisitorActionDeclarationView | null = null;
+    let forcedPeek: P06ForcedPeekView | null = null;
     let hakoState: HakoTurnView | null = null;
     let hakobitoState: HakobitoTurnView | null = null;
     let powerTable = !isSetup && room.powers
@@ -2031,10 +2731,13 @@ export class RoomManager {
     if (room.board && room.game && room.story) {
       const pending = room.story.pendingPeek !== null;
       const pendingSafe = room.story.pendingSafe !== null;
+      const intent = room.story.visitorActionIntent;
+      const forced = room.story.p06ForcedPeek;
       const moves =
         !isSetup &&
         canAct &&
         room.game.phase === "VISITOR_MAIN_ACTION" &&
+        !intent &&
         !pending &&
         !pendingSafe &&
         !room.board.mainActionUsed
@@ -2047,30 +2750,82 @@ export class RoomManager {
       const canPeek =
         !isSetup &&
         canAct &&
-        room.game.phase === "VISITOR_MAIN_ACTION" &&
+        ((room.game.phase === "VISITOR_MAIN_ACTION" && !intent) ||
+          (room.game.phase === "FORCED_PEEK" &&
+            forced?.status === "pending")) &&
         !pending &&
         !pendingSafe &&
         !room.board.mainActionUsed;
-      if (game && canAct && room.game.phase === "VISITOR_MAIN_ACTION") {
+      if (game && canAct && room.game.phase === "P06_INTERRUPT_WINDOW") {
+        if (viewer.role === "hako-onna") {
+          game.allowedActions = [
+            ...(this.#canUseP06Interrupt(room)
+              ? ["power.p06.interrupt"]
+              : []),
+            "power.p06.decline",
+          ];
+        } else {
+          game.allowedActions = [];
+        }
+      } else if (
+        game &&
+        canAct &&
+        room.game.phase === "VISITOR_ACTION_DECLARED"
+      ) {
         if (pending) {
           game.allowedActions = ["shadow.take", "shadow.leave"];
         } else if (pendingSafe) {
           game.allowedActions = ["safe.attempt", "turn.endVisitor"];
+        } else if (intent?.status === "declared") {
+          game.allowedActions = ["visitor.action.resolve"];
+        } else if (room.board.mainActionUsed) {
+          game.allowedActions = ["turn.endVisitor"];
+        } else {
+          game.allowedActions = [];
+        }
+      } else if (
+        game &&
+        canAct &&
+        room.game.phase === "FORCED_PEEK"
+      ) {
+        if (pending) {
+          game.allowedActions = ["shadow.take", "shadow.leave"];
+        } else if (pendingSafe) {
+          game.allowedActions = ["safe.attempt", "turn.endVisitor"];
+        } else if (forced?.status === "pending") {
+          game.allowedActions = ["power.p06.peek"];
         } else if (!room.board.mainActionUsed) {
-          game.allowedActions = [
-            ...(moves.length > 0 ? ["visitor.move"] : []),
-            ...(shadowSlotsForRoom(
-              room.board,
-              room.board.positions[viewerId] ?? "",
-            ).some(
-              (slot) =>
-                (room.story?.slots[slot.shadowId]?.length ?? 0) > 0,
-            )
-              ? ["shadow.peek"]
-              : []),
-          ];
+          game.allowedActions = ["power.p06.peek"];
         } else {
           game.allowedActions = ["turn.endVisitor"];
+        }
+      } else if (game && canAct && room.game.phase === "VISITOR_MAIN_ACTION") {
+        if (this.#allowLegacyUnannouncedVisitorActions) {
+          if (pending) {
+            game.allowedActions = ["shadow.take", "shadow.leave"];
+          } else if (pendingSafe) {
+            game.allowedActions = ["safe.attempt", "turn.endVisitor"];
+          } else if (!room.board.mainActionUsed) {
+            game.allowedActions = [
+              ...(moves.length > 0 ? ["visitor.move"] : []),
+              ...(shadowSlotsForRoom(
+                room.board,
+                room.board.positions[viewerId] ?? "",
+              ).some(
+                (slot) =>
+                  (room.story?.slots[slot.shadowId]?.length ?? 0) > 0,
+              )
+                ? ["shadow.peek"]
+                : []),
+            ];
+          } else {
+            game.allowedActions = ["turn.endVisitor"];
+          }
+        } else {
+          game.allowedActions = ["visitor.action.declare"];
+          if (moves.length === 0) {
+            game.allowedActions.push("turn.endVisitor");
+          }
         }
       } else if (
         game &&
@@ -2187,6 +2942,8 @@ export class RoomManager {
         mainActionUsed: room.board.mainActionUsed,
       };
       pendingPeek = pendingPeekView(room.story, viewerId);
+      visitorAction = visitorActionView(room.board, room.story);
+      forcedPeek = forcedPeekView(room.story);
       lastPeek = lastPeekView(room.story, viewerId);
       yourTiles = carriedTiles(room.story, viewerId);
       yourItems = carriedItems(room.story, viewerId);
@@ -2197,6 +2954,7 @@ export class RoomManager {
         room.game.phase === "VISITOR_MAIN_ACTION" &&
         !pending &&
         !pendingSafe &&
+        !intent &&
         !room.board.mainActionUsed
       ) {
         dangerousTargets = dangerousItemTargets(
@@ -2294,6 +3052,8 @@ export class RoomManager {
       fireExtinguisherResponse,
       lastFireExtinguisherResult,
       lastPowerInterruptResult,
+      visitorAction,
+      forcedPeek,
       hakoOnnaState: hakoState,
       hakobitoState,
       powerTable,
@@ -2532,6 +3292,18 @@ function actionSignature(
             `${move.sourceShadowId}>${move.tileId}>${move.targetShadowId}`,
         )
         .join(",")}:${[...action.flipFaceDown].sort().join(",")}`;
+    case "visitor.action.declare":
+      return `${action.type}:${playerId}:${action.action.type}:${
+        action.action.type === "move"
+          ? action.action.roomId
+          : `${action.action.shadowId}:${action.action.type === "useItem" ? action.action.itemId : ""}`
+      }`;
+    case "power.p06.peek":
+      return `${action.type}:${playerId}:${action.shadowId}`;
+    case "power.p06.decline":
+    case "power.p06.interrupt":
+    case "visitor.action.resolve":
+      return `${action.type}:${playerId}`;
     case "hako.move":
       return `${action.type}:${playerId}:${action.roomId}:${action.shadowId}:${[...action.flipFaceDown].sort().join(",")}`;
     case "hakobito.move":

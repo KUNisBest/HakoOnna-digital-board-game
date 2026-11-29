@@ -9,6 +9,9 @@ export type PlayerRole =
 export type GamePhase =
   | "VISITOR_NOISE_STEP"
   | "VISITOR_MAIN_ACTION"
+  | "P06_INTERRUPT_WINDOW"
+  | "VISITOR_ACTION_DECLARED"
+  | "FORCED_PEEK"
   | "FIRE_EXTINGUISHER_RESPONSE"
   | "HAKO_TURN"
   | "GAME_OVER";
@@ -107,6 +110,31 @@ export interface PeekResultView {
   message: string;
 }
 
+export type VisitorDeclaredActionType = "move" | "peek" | "use-item";
+
+export interface VisitorActionDeclarationView {
+  playerId: string;
+  kind: VisitorDeclaredActionType;
+  /** 桌面规则要求公开的声明目标。 */
+  roomId: string;
+  roomName: string;
+  shadowId: string | null;
+  shadowLabel: string | null;
+  itemId: DangerousItemId | null;
+  itemName: string | null;
+  status: "interrupt-window" | "declared" | "resolved" | "interrupted";
+  message: string;
+}
+
+export interface P06ForcedPeekView {
+  playerId: string;
+  roomId: string;
+  roomName: string;
+  source: "P06";
+  status: "pending" | "resolved";
+  message: string;
+}
+
 /** 仅供当前猜码访客使用，不包含真实密码或历史猜测。 */
 export interface SafeAttemptView {
   shadowId: string;
@@ -123,7 +151,11 @@ export interface DangerousItemUseResultView {
   itemName: string;
   targetShadowId: string;
   targetRoomId: string;
-  outcome: "hako-defeated" | "wrong-weakness" | "not-hako";
+  outcome:
+    | "hako-defeated"
+    | "wrong-weakness"
+    | "not-hako"
+    | "same-room-death";
   message: string;
 }
 
@@ -422,6 +454,10 @@ export interface RoomSnapshot {
   lastFireExtinguisherResult: FireExtinguisherResultView | null;
   /** P05 已自动结算后的公开结果；触发前始终为 null。 */
   lastPowerInterruptResult: PowerInterruptResultView | null;
+  /** 访客公开声明与 P06 中断状态；不含箱女手牌或 P06 是否设置。 */
+  visitorAction: VisitorActionDeclarationView | null;
+  /** P06 强制 Peek 的公开等待状态；调查结果仍只走 lastPeek/pendingPeek。 */
+  forcedPeek: P06ForcedPeekView | null;
   /** 仅在箱女本人的 HAKO_TURN 中带有秘密位置和预览。 */
   hakoOnnaState: HakoTurnView | null;
   /** 仅发送给对应死亡玩家本人。 */

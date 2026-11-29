@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   POWER_CARD_DEFINITIONS,
   TIME_OF_DESPAIR_DEFINITION,
+  activateP06Interrupt,
   activatePowerCard,
   advancePowerSubPhase,
   beginHakoPowerTurn,
@@ -348,8 +349,8 @@ test("a rejected P05 activation does not consume the normal Power activation ste
   assert.deepEqual(activated.currentTurn?.activatedPowerIds, ["P01"]);
 });
 
-test("P06-P10 activation returns PENDING_POWER_EFFECT without mutating state", () => {
-  for (const cardId of ["P06", "P07", "P08", "P09", "P10"]) {
+test("P07-P10 activation returns PENDING_POWER_EFFECT without mutating state", () => {
+  for (const cardId of ["P07", "P08", "P09", "P10"]) {
     const state = setPowerCard(
       toPowerSet(started([cardId])),
       cardId,
@@ -362,6 +363,28 @@ test("P06-P10 activation returns PENDING_POWER_EFFECT without mutating state", (
     );
     assert.equal(JSON.stringify(state), before);
   }
+});
+
+test("P06 cannot use the Hako Power phase and returns to hand from a set interrupt slot", () => {
+  const set = setPowerCard(
+    toPowerSet(started(["P06"])),
+    "P06",
+    "right",
+  );
+  const before = JSON.stringify(set);
+  assert.throws(
+    () => activatePowerCard(set, board(), "P06", undefined, 10),
+    ruleError("INTERRUPT_POWER_ONLY"),
+  );
+  assert.equal(JSON.stringify(set), before);
+
+  const spent = activateP06Interrupt(set);
+  assert.deepEqual(spent.hand, ["P06"]);
+  assert.deepEqual(spent.setPowers, { left: null, right: null });
+  assert.throws(
+    () => activateP06Interrupt(spent),
+    ruleError("POWER_NOT_SET"),
+  );
 });
 
 test("P04 opens a private pending effect and returns to hand only after completion", () => {

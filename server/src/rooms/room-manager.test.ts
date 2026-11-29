@@ -28,6 +28,7 @@ function createManager() {
     shuffleStoryTiles: <T>(values: T[]) => [...values],
     selectHakoOnna: (playerIds) => playerIds[2] ?? playerIds[0] ?? "",
     autoCompleteHakoStartSetup: true,
+    allowLegacyUnannouncedVisitorActions: true,
     now: () => 1_800_000_000_000,
   });
 }
@@ -49,6 +50,7 @@ function createManualSetupManager() {
       storyState = story;
       return story;
     },
+    allowLegacyUnannouncedVisitorActions: true,
     now: () => 1_800_000_000_000,
   });
   return {
@@ -72,6 +74,7 @@ function createManagerWithHallTile(tileId: string) {
     shuffleStoryTiles: <T>(values: T[]) => [...values],
     selectHakoOnna: (playerIds) => playerIds[2] ?? playerIds[0] ?? "",
     autoCompleteHakoStartSetup: true,
+    allowLegacyUnannouncedVisitorActions: true,
     storyStateFactory: (board) => {
       const story = createStoryState(board, {
         shuffle: (values) => [...values],
@@ -101,6 +104,7 @@ function createManagerWithStoryState(
     shuffleStoryTiles: <T>(values: T[]) => [...values],
     selectHakoOnna: (playerIds) => playerIds[2] ?? playerIds[0] ?? "",
     autoCompleteHakoStartSetup: true,
+    allowLegacyUnannouncedVisitorActions: true,
     storyStateFactory: (board) => {
       const story = createStoryState(board, {
         shuffle: (values) => [...values],
