@@ -442,6 +442,69 @@ export function eliminateVisitor(
   return state;
 }
 
+/**
+ * 中断类 Power 可以一次移除多名当前或非当前访客。
+ * 此处只更新存活访客顺序；调用方决定随后进入 Hako 回合还是终局。
+ */
+export function eliminateVisitors(
+  current: NoiseGameState,
+  playerIds: readonly string[],
+): NoiseGameState {
+  if (current.phase === "GAME_OVER") {
+    throw new RuleError("GAME_OVER", "游戏已经结束。");
+  }
+  const victims = new Set(playerIds);
+  if (victims.size === 0) {
+    return current;
+  }
+  for (const playerId of victims) {
+    if (!current.visitorOrder.includes(playerId)) {
+      throw new RuleError(
+        "NOT_A_VISITOR",
+        "中断死亡只能移除仍在访客顺序中的玩家。",
+      );
+    }
+  }
+
+  const state = copyState(current);
+  const previousVisitorId = currentVisitorIdOrNull(current);
+  const previousOrder = [...current.visitorOrder];
+  const previousIndex = current.currentVisitorIndex;
+  state.visitorOrder = state.visitorOrder.filter(
+    (playerId) => !victims.has(playerId),
+  );
+
+  if (state.visitorOrder.length === 0) {
+    state.phase = "GAME_OVER";
+    state.winner = "hako-onna";
+    state.currentVisitorIndex = 0;
+    return state;
+  }
+
+  let nextVisitorId =
+    previousVisitorId && !victims.has(previousVisitorId)
+      ? previousVisitorId
+      : null;
+  if (!nextVisitorId) {
+    for (let offset = 1; offset <= previousOrder.length; offset += 1) {
+      const candidate =
+        previousOrder[(previousIndex + offset) % previousOrder.length];
+      if (candidate && !victims.has(candidate)) {
+        nextVisitorId = candidate;
+        break;
+      }
+    }
+  }
+  if (!nextVisitorId) {
+    throw new RuleError(
+      "INVALID_VISITOR_ORDER",
+      "无法从死亡结算后的访客顺序中确定下一位访客。",
+    );
+  }
+  state.currentVisitorIndex = state.visitorOrder.indexOf(nextVisitorId);
+  return state;
+}
+
 export function visitorsWin(current: NoiseGameState): NoiseGameState {
   if (current.phase === "GAME_OVER") {
     return current;

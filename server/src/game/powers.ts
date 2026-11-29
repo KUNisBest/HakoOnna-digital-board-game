@@ -161,7 +161,7 @@ export const POWER_CARD_DEFINITIONS: readonly PowerCardDefinition[] =
       "I'm Behind You",
       "Activates the moment Noise is made, as an interrupt. All Visitors in the same room as you die. If there are 8 unlocked powers, all Visitors in the same room as a Hakobito also die. (Reveal the tile(s) to the Visitors then return them facedown.)",
       "basic",
-      "pending",
+      "implemented",
       "ST-DIARY-05",
     ),
     power(
@@ -557,6 +557,12 @@ export function activatePowerCard(
     );
   }
   const card = requirePowerCard(cardId);
+  if (cardId === "P05") {
+    throw new RuleError(
+      "P05_AUTOMATIC_ONLY",
+      "I'm Behind You 只能在 Makes Noise 时自动触发，不能作为主动 Power 激活。",
+    );
+  }
   if (card.effectStatus === "pending") {
     throw new RuleError(
       "PENDING_POWER_EFFECT",

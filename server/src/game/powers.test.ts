@@ -309,8 +309,47 @@ test("P02 cannot activate before three Powers are unlocked", () => {
   );
 });
 
-test("P05-P10 activation returns PENDING_POWER_EFFECT without mutating state", () => {
-  for (const cardId of ["P05", "P06", "P07", "P08", "P09", "P10"]) {
+test("P05 is automatic-only and never consumes its Set Power slot", () => {
+  const state = setPowerCard(
+    toPowerSet(started(["P05"])),
+    "P05",
+    "left",
+  );
+  const before = JSON.stringify(state);
+  assert.throws(
+    () => activatePowerCard(state, board(), "P05", undefined, 10),
+    ruleError("P05_AUTOMATIC_ONLY"),
+  );
+  assert.equal(JSON.stringify(state), before);
+  assert.equal(
+    POWER_CARD_DEFINITIONS.find((card) => card.id === "P05")
+      ?.effectStatus,
+    "implemented",
+  );
+});
+
+test("a rejected P05 activation does not consume the normal Power activation step", () => {
+  const state = toPowerActivate(started(["P01", "P05"]));
+  state.setPowers = { left: "P05", right: "P01" };
+  state.hand = [];
+  assert.throws(
+    () => activatePowerCard(state, board(), "P05", undefined, 10),
+    ruleError("P05_AUTOMATIC_ONLY"),
+  );
+  const activated = activatePowerCard(
+    state,
+    board(),
+    "P01",
+    undefined,
+    10,
+  ).state;
+  assert.deepEqual(activated.setPowers, { left: "P05", right: null });
+  assert.deepEqual(activated.hand, ["P01"]);
+  assert.deepEqual(activated.currentTurn?.activatedPowerIds, ["P01"]);
+});
+
+test("P06-P10 activation returns PENDING_POWER_EFFECT without mutating state", () => {
+  for (const cardId of ["P06", "P07", "P08", "P09", "P10"]) {
     const state = setPowerCard(
       toPowerSet(started([cardId])),
       cardId,

@@ -291,6 +291,39 @@ function triggerHakoTurnForVisitor(
   }).snapshot;
 }
 
+function configureP05(
+  setup: ReturnType<typeof createManagerWithStoryState>,
+  unlockedPowerCount = 7,
+) {
+  const board = setup.getBoard();
+  const story = setup.getStory();
+  const powers = setup.getPowers();
+  const hallShadow = board.shadowSlots.find(
+    (slot) => slot.roomId === "1f-hall",
+  );
+  assert.ok(hallShadow);
+
+  for (const [, tileIds] of Object.entries(story.slots)) {
+    const index = tileIds.indexOf("ST-HAKO-01");
+    if (index >= 0) {
+      tileIds.splice(index, 1);
+    }
+  }
+  story.slots[hallShadow.shadowId] = [
+    ...(story.slots[hallShadow.shadowId] ?? []),
+    "ST-HAKO-01",
+  ];
+  story.faceUp[hallShadow.shadowId] = false;
+  story.hakoShadowId = hallShadow.shadowId;
+  board.hakoRoomId = "1f-hall";
+  powers.setPowers = { left: "P05", right: null };
+  story.diaryTiles = Array.from(
+    { length: unlockedPowerCount },
+    (_, index) => `ST-DIARY-${String(index + 1).padStart(2, "0")}`,
+  );
+  return { board, story, powers, hallShadow };
+}
+
 test("room snapshots never expose reconnect tokens or private socket ids", () => {
   const { host } = createThreePlayerRoom();
   const serialized = JSON.stringify(host.snapshot);
@@ -2564,6 +2597,261 @@ test("Time Overdue never opens the Fire Extinguisher response", () => {
   assert.equal(fifth.snapshot.lastFireExtinguisherResult, null);
 });
 
+test("P05 triggers automatically after Made Noise and preserves its Set Power slot", () => {
+  const setup = createManagerWithPowers();
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  const { board, powers, hallShadow } = configureP05(setup);
+  board.positions[players.host.session.playerId] = "1f-hall";
+  board.positions[players.second.session.playerId] = "kitchen";
+  const beforeNoise = setup.rooms.getSnapshot(
+    "TEST24",
+    players.host.session.playerId,
+  );
+  assert.equal(beforeNoise.hakoOnnaState, null);
+  assert.equal(JSON.stringify(beforeNoise).includes("hakoShadowId"), false);
+  assert.equal(JSON.stringify(beforeNoise).includes("hakoRoomId"), false);
+  assert.equal(JSON.stringify(beforeNoise).includes("ST-HAKO-01"), false);
+
+  const snapshot = enterHakoTurn(
+    setup.rooms,
+    players.host,
+    players.second,
+  );
+
+  assert.equal(snapshot.game?.phase, "HAKO_TURN");
+  assert.deepEqual(
+    snapshot.lastPowerInterruptResult?.victimPlayerIds,
+    [players.host.session.playerId],
+  );
+  assert.equal(
+    snapshot.lastPowerInterruptResult?.revealedEnemies[0]?.tile.id,
+    "ST-HAKO-01",
+  );
+  assert.equal(
+    setup.getStory().slots[hallShadow.shadowId]?.includes("ST-HAKO-01"),
+    true,
+  );
+  assert.equal(setup.getStory().faceUp[hallShadow.shadowId], false);
+  assert.equal(
+    JSON.stringify(snapshot.log).includes(hallShadow.shadowId),
+    false,
+  );
+  assert.deepEqual(powers.setPowers, { left: "P05", right: null });
+  assert.equal(
+    setup.rooms.getSnapshot(
+      "TEST24",
+      players.third.session.playerId,
+    ).hakoOnnaState?.power.activatedPowerIds.includes("P05"),
+    false,
+  );
+  assert.equal(
+    setup.rooms.getSnapshot(
+      "TEST24",
+      players.host.session.playerId,
+    ).lastPowerInterruptResult?.kind,
+    "P05_IMMEDIATELY_BEHIND_YOU",
+  );
+});
+
+test("Fire Extinguisher suppresses P05 and leaves it set face down", () => {
+  const setup = createManagerWithPowers();
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  configureP05(setup);
+  setup.getStory().carried[players.host.session.playerId] = ["ST-ITEM-06"];
+  setup.getBoard().positions[players.second.session.playerId] = "kitchen";
+
+  enterHakoTurn(setup.rooms, players.host, players.second);
+  const used = setup.rooms.performAction(
+    "TEST24",
+    players.host.session.playerId,
+    {
+      type: "fireExtinguisher.use",
+      actionId: "p05-fire-use",
+    },
+  );
+
+  assert.equal(used.snapshot.game?.phase, "VISITOR_NOISE_STEP");
+  assert.equal(used.snapshot.lastPowerInterruptResult, null);
+  assert.deepEqual(setup.getPowers().setPowers, {
+    left: "P05",
+    right: null,
+  });
+  assert.equal(
+    setup.getStory().hakobitoByPlayer[players.host.session.playerId],
+    undefined,
+  );
+});
+
+test("declining the final Fire Extinguisher holder resolves P05 exactly once", () => {
+  const setup = createManagerWithPowers();
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  configureP05(setup);
+  setup.getStory().carried[players.host.session.playerId] = ["ST-ITEM-06"];
+  setup.getBoard().positions[players.second.session.playerId] = "kitchen";
+
+  enterHakoTurn(setup.rooms, players.host, players.second);
+  const action: GameActionPayload = {
+    type: "fireExtinguisher.decline",
+    actionId: "p05-fire-decline",
+  };
+  const declined = setup.rooms.performAction(
+    "TEST24",
+    players.host.session.playerId,
+    action,
+  );
+  assert.equal(declined.snapshot.game?.phase, "HAKO_TURN");
+  assert.deepEqual(
+    declined.snapshot.lastPowerInterruptResult?.victimPlayerIds,
+    [players.host.session.playerId],
+  );
+
+  const duplicate = setup.rooms.performAction(
+    "TEST24",
+    players.host.session.playerId,
+    action,
+  );
+  assert.equal(duplicate.duplicate, true);
+  assert.deepEqual(
+    duplicate.snapshot.lastPowerInterruptResult?.victimPlayerIds,
+    [players.host.session.playerId],
+  );
+  assert.equal(
+    Object.keys(setup.getStory().hakobitoByPlayer).length,
+    1,
+  );
+});
+
+test("multiple Fire Extinguisher holders defer P05 until every holder declines", () => {
+  const setup = createManagerWithPowers();
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  configureP05(setup);
+  setup.getStory().carried[players.host.session.playerId] = ["ST-ITEM-06"];
+  setup.getStory().carried[players.second.session.playerId] = ["ST-ITEM-06"];
+  setup.getBoard().positions[players.second.session.playerId] = "kitchen";
+
+  enterHakoTurn(setup.rooms, players.host, players.second);
+  const first = setup.rooms.performAction(
+    "TEST24",
+    players.host.session.playerId,
+    {
+      type: "fireExtinguisher.decline",
+      actionId: "p05-multi-first",
+    },
+  );
+  assert.equal(first.snapshot.game?.phase, "FIRE_EXTINGUISHER_RESPONSE");
+  assert.equal(first.snapshot.lastPowerInterruptResult, null);
+
+  const final = setup.rooms.performAction(
+    "TEST24",
+    players.second.session.playerId,
+    {
+      type: "fireExtinguisher.decline",
+      actionId: "p05-multi-final",
+    },
+  );
+  assert.equal(final.snapshot.game?.phase, "HAKO_TURN");
+  assert.ok(final.snapshot.lastPowerInterruptResult);
+});
+
+test("P05 does not trigger on Time Overdue", () => {
+  const setup = createManagerWithPowers();
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  configureP05(setup);
+  setup.getStory().carried[players.host.session.playerId] = ["ST-ITEM-06"];
+  const passes = [
+    [players.host.session.playerId, 0],
+    [players.second.session.playerId, 1],
+    [players.host.session.playerId, 2],
+    [players.second.session.playerId, 3],
+  ] as const;
+  for (const [playerId, cardPosition] of passes) {
+    setup.rooms.performAction("TEST24", playerId, {
+      type: "noise.pass",
+      cardPosition,
+      actionId: `p05-timeoverdue-pass-${cardPosition}`,
+    });
+  }
+  const fifth = setup.rooms.performAction(
+    "TEST24",
+    players.host.session.playerId,
+    {
+      type: "noise.pass",
+      cardPosition: 4,
+      actionId: "p05-timeoverdue-fifth",
+    },
+  );
+
+  assert.equal(fifth.snapshot.game?.phase, "HAKO_TURN");
+  assert.equal(fifth.snapshot.lastPowerInterruptResult, null);
+  assert.equal(Object.keys(setup.getStory().hakobitoByPlayer).length, 0);
+});
+
+test("P05 ending every visitor ends the game before a Hako turn starts", () => {
+  const setup = createManagerWithPowers();
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  const { board } = configureP05(setup);
+  board.positions[players.host.session.playerId] = "1f-hall";
+  board.positions[players.second.session.playerId] = "1f-hall";
+
+  const snapshot = enterHakoTurn(
+    setup.rooms,
+    players.host,
+    players.second,
+  );
+
+  assert.equal(snapshot.game?.phase, "GAME_OVER");
+  assert.equal(snapshot.game?.winner, "hako-onna");
+  assert.equal(snapshot.hakoOnnaState, null);
+  assert.equal(snapshot.powerTable?.currentSubPhase, null);
+  assert.equal(
+    setup.rooms.getSnapshot("TEST24", players.third.session.playerId)
+      .powerTable?.currentSubPhase,
+    null,
+  );
+});
+
+test("P05 result survives reconnect without repeating deaths", () => {
+  const setup = createManagerWithPowers();
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  configureP05(setup);
+  setup.getStory().carried[players.host.session.playerId] = ["ST-ITEM-06"];
+  setup.getBoard().positions[players.second.session.playerId] = "kitchen";
+  enterHakoTurn(setup.rooms, players.host, players.second);
+  setup.rooms.performAction(
+    "TEST24",
+    players.host.session.playerId,
+    {
+      type: "fireExtinguisher.decline",
+      actionId: "p05-reconnect-decline",
+    },
+  );
+  const before = setup.rooms.getSnapshot(
+    "TEST24",
+    players.second.session.playerId,
+  );
+  const resumed = setup.rooms.reconnect(
+    {
+      roomCode: "TEST24",
+      playerId: players.second.session.playerId,
+      reconnectToken: players.second.session.reconnectToken,
+    },
+    "socket-p05-resume",
+  );
+
+  assert.deepEqual(
+    resumed.snapshot.lastPowerInterruptResult,
+    before.lastPowerInterruptResult,
+  );
+  assert.equal(Object.keys(setup.getStory().hakobitoByPlayer).length, 1);
+});
+
 test("Hako Power subphases enforce order and keep hand/set cards private", () => {
   const setup = createManagerWithPowers(["P01"]);
   const players = createThreePlayerRoom(setup.rooms);
@@ -2680,7 +2968,7 @@ test("Scream publicly identifies the room but not Shadow, drawn card, or hand", 
   assert.equal(visitor.hakoOnnaState, null);
 });
 
-test("P05-P10 activation returns PENDING_POWER_EFFECT and preserves the set card", () => {
+test("P05 cannot be activated manually and preserves the set card", () => {
   const setup = createManagerWithPowers(["P05"]);
   const players = createThreePlayerRoom(setup.rooms);
   setup.rooms.startGame("TEST24", players.host.session.playerId);
@@ -2705,7 +2993,7 @@ test("P05-P10 activation returns PENDING_POWER_EFFECT and preserves the set card
         actionId: "pending-power-activate",
       }),
     (error: unknown) =>
-      error instanceof RuleError && error.code === "PENDING_POWER_EFFECT",
+      error instanceof RuleError && error.code === "P05_AUTOMATIC_ONLY",
   );
   const after = setup.rooms.getSnapshot("TEST24", hakoId);
   assert.equal(after.revision, before);

@@ -18,6 +18,7 @@ import type {
   P04RoomPreview,
   PeekResultView,
   PlayerRole,
+  PowerInterruptResultView,
   PublicBoardView,
   ReconnectPayload,
   ReconnectResponse,
@@ -68,6 +69,7 @@ import {
   unlockedPowerIdsFromDiary,
   type PowerState,
 } from "../game/powers.ts";
+import { resolveP05PowerInterrupt } from "../game/power-interrupts.ts";
 import {
   applyDangerousItemUse,
   applyP04Rearrange,
@@ -590,14 +592,22 @@ export class RoomManager {
         const allDeclined = declineFireExtinguisher(nextStory, playerId);
         Object.assign(room.story, nextStory);
         if (allDeclined) {
-          room.game = enterHakoTurnAfterFireExtinguisher(room.game);
           room.board.mainActionUsed = false;
           resetPeekState(room.story);
-          this.#beginHakoTurn(room);
-          this.#appendLog(
+          const phaseAfterInterrupt = this.#resolveP05AfterResponse(
             room,
-            "声音响应已放弃，箱女开始正常回合。",
+            action.actionId,
           );
+          if (phaseAfterInterrupt === "GAME_OVER") {
+            this.#appendLog(room, "所有访客均已死亡，箱女获胜。");
+          } else {
+            room.game = enterHakoTurnAfterFireExtinguisher(room.game);
+            this.#beginHakoTurn(room);
+            this.#appendLog(
+              room,
+              "声音响应已放弃，箱女开始正常回合。",
+            );
+          }
         } else {
           this.#appendLog(
             room,
@@ -1153,7 +1163,8 @@ export class RoomManager {
     room.game = result.state;
     if (!result.duplicate) {
       if (room.game.phase === "FIRE_EXTINGUISHER_RESPONSE") {
-        this.#openFireExtinguisherResponse(room);
+        room.story.powerInterrupt = null;
+        this.#openFireExtinguisherResponse(room, action.actionId);
       }
       if (
         room.game.phase === "HAKO_TURN" &&
@@ -1566,7 +1577,10 @@ export class RoomManager {
     );
   }
 
-  #openFireExtinguisherResponse(room: RoomRecord): void {
+  #openFireExtinguisherResponse(
+    room: RoomRecord,
+    resolvedByActionId: string,
+  ): void {
     if (
       !room.game ||
       !room.story ||
@@ -1601,12 +1615,71 @@ export class RoomManager {
       return;
     }
 
+    const phaseAfterInterrupt = this.#resolveP05AfterResponse(
+      room,
+      resolvedByActionId,
+    );
+    if (phaseAfterInterrupt === "GAME_OVER") {
+      this.#appendLog(room, "所有访客均已死亡，箱女获胜。");
+      return;
+    }
     room.game = enterHakoTurnAfterFireExtinguisher(room.game);
     this.#beginHakoTurn(room);
     this.#appendLog(
       room,
       "没有可用的 Fire Extinguisher，箱女开始正常回合。",
     );
+  }
+
+  #resolveP05AfterResponse(
+    room: RoomRecord,
+    resolvedByActionId: string,
+  ): NoiseGameState["phase"] {
+    if (!room.game || !room.board || !room.story || !room.powers) {
+      throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
+    }
+    const resolution = resolveP05PowerInterrupt({
+      game: room.game,
+      board: room.board,
+      story: room.story,
+      powers: room.powers,
+      resolvedByActionId,
+    });
+    if (!resolution) {
+      return room.game.phase;
+    }
+
+    Object.assign(room.board, resolution.board);
+    Object.assign(room.story, resolution.story);
+    room.game = resolution.game;
+    room.board.mainActionUsed = false;
+    resetPeekState(room.story);
+    resetHakoMoveState(room.story);
+
+    for (const victim of resolution.result.victims) {
+      this.#requirePlayer(room, victim.playerId).role = "hakobito";
+      const player = this.#requirePlayer(room, victim.playerId);
+      if (victim.discardedTiles.length > 0) {
+        this.#appendLog(
+          room,
+          `${player.displayName} 公开并移出全部物品：${victim.discardedTiles
+            .map((tile) => tile.displayName)
+            .join("、")}。`,
+        );
+      }
+      this.#appendLog(
+        room,
+        `${player.displayName} 因 I'm Behind You 死亡，成为 Hakobito。`,
+      );
+    }
+    for (const enemy of resolution.result.revealedEnemies) {
+      this.#appendLog(
+        room,
+        `I'm Behind You 向访客揭示：${enemy.tile.displayName}（${enemy.roomName}），随后翻回背面。`,
+      );
+    }
+    this.#appendLog(room, resolution.result.message);
+    return room.game.phase;
   }
 
   #beginHakoTurn(room: RoomRecord): void {
@@ -1941,6 +2014,10 @@ export class RoomManager {
       null;
     let lastFireExtinguisherResult: FireExtinguisherResultView | null =
       room.story?.fireExtinguisherResult ?? null;
+    const lastPowerInterruptResult: PowerInterruptResultView | null =
+      room.story?.powerInterrupt?.status === "resolved"
+        ? room.story.powerInterrupt.result
+        : null;
     let hakoState: HakoTurnView | null = null;
     let hakobitoState: HakobitoTurnView | null = null;
     let powerTable = !isSetup && room.powers
@@ -2216,6 +2293,7 @@ export class RoomManager {
       lastDangerousItemUse: lastDangerousResult,
       fireExtinguisherResponse,
       lastFireExtinguisherResult,
+      lastPowerInterruptResult,
       hakoOnnaState: hakoState,
       hakobitoState,
       powerTable,

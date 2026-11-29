@@ -6,6 +6,7 @@ import {
   canPassNoise,
   createNoiseGame,
   eliminateVisitor,
+  eliminateVisitors,
   enterHakoTurnAfterFireExtinguisher,
   endHakoOnnaTurn,
   endVisitorTurn,
@@ -265,6 +266,31 @@ test("eliminating the final visitor ends the game in favor of the Hako Onna", ()
   assert.equal(state.winner, "hako-onna");
   assert.deepEqual(state.visitorOrder, []);
   assert.equal(publicNoiseView(state).actorId, null);
+});
+
+test("batch elimination preserves the noise maker or chooses the next survivor", () => {
+  const state = orderedGame();
+  const survivorPreserved = eliminateVisitors(state, ["v2"]);
+  assert.deepEqual(survivorPreserved.visitorOrder, ["v1", "v3"]);
+  assert.equal(
+    survivorPreserved.visitorOrder[survivorPreserved.currentVisitorIndex],
+    "v1",
+  );
+
+  const currentRemoved = eliminateVisitors(state, ["v1", "v2"]);
+  assert.deepEqual(currentRemoved.visitorOrder, ["v3"]);
+  assert.equal(
+    currentRemoved.visitorOrder[currentRemoved.currentVisitorIndex],
+    "v3",
+  );
+  assert.equal(currentRemoved.phase, state.phase);
+});
+
+test("batch elimination of every visitor ends the game", () => {
+  const eliminated = eliminateVisitors(orderedGame(), ["v1", "v2", "v3"]);
+  assert.equal(eliminated.phase, "GAME_OVER");
+  assert.equal(eliminated.winner, "hako-onna");
+  assert.deepEqual(eliminated.visitorOrder, []);
 });
 
 test("a visitor victory enters GAME_OVER and exposes no active actor", () => {

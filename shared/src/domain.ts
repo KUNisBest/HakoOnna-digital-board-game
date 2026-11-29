@@ -143,6 +143,35 @@ export interface FireExtinguisherResultView {
   message: string;
 }
 
+export interface PowerInterruptEnemyView {
+  tile: StoryTileSnapshot;
+  roomId: string;
+  roomName: string;
+  victimPlayerIds: string[];
+}
+
+export interface PowerInterruptVictimView {
+  playerId: string;
+  discardedTiles: StoryTileSnapshot[];
+  hakobitoTileId: string;
+  causingEnemyTileIds: string[];
+}
+
+/** P05 完成后的公开中断记录；不包含 Shadow、私有候选或内部判定数据。 */
+export interface PowerInterruptResultView {
+  kind: "P05_IMMEDIATELY_BEHIND_YOU";
+  officialName: "I'm Behind You";
+  sourceEvent: "made-noise";
+  status: "resolved";
+  unlockedPowerCount: number;
+  victimPlayerIds: string[];
+  victims: PowerInterruptVictimView[];
+  revealedEnemies: PowerInterruptEnemyView[];
+  revealedEnemyTileIds: string[];
+  winner: "visitors" | "hako-onna" | null;
+  message: string;
+}
+
 export interface HakoMovePreviewShadow {
   shadowId: string;
   roomId: string;
@@ -391,6 +420,8 @@ export interface RoomSnapshot {
   fireExtinguisherResponse: FireExtinguisherResponseView | null;
   /** 不含响应者身份，重连后仍可显示取消与重置结果。 */
   lastFireExtinguisherResult: FireExtinguisherResultView | null;
+  /** P05 已自动结算后的公开结果；触发前始终为 null。 */
+  lastPowerInterruptResult: PowerInterruptResultView | null;
   /** 仅在箱女本人的 HAKO_TURN 中带有秘密位置和预览。 */
   hakoOnnaState: HakoTurnView | null;
   /** 仅发送给对应死亡玩家本人。 */

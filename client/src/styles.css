@@ -1975,6 +1975,193 @@ input:focus {
   gap: 0.5rem;
 }
 
+.power-interrupt-result {
+  position: relative;
+  z-index: 4;
+  width: 100%;
+  max-width: 48rem;
+  overflow: hidden;
+  border: 1px solid rgba(190, 74, 79, 0.72);
+  margin: 1rem auto 0;
+  padding: clamp(0.9rem, 2.7vw, 1.3rem);
+  background:
+    radial-gradient(circle at 50% -20%, rgba(190, 74, 79, 0.24), transparent 52%),
+    repeating-linear-gradient(
+      -8deg,
+      rgba(255, 255, 255, 0.012) 0,
+      rgba(255, 255, 255, 0.012) 1px,
+      transparent 1px,
+      transparent 7px
+    ),
+    linear-gradient(145deg, rgba(43, 20, 20, 0.98), rgba(14, 12, 11, 0.99));
+  box-shadow:
+    0 0 0 1px rgba(165, 130, 77, 0.08),
+    0 1.4rem 3rem rgba(0, 0, 0, 0.45);
+  animation: p05-interrupt-breathe 1.8s ease-in-out 2;
+}
+
+.power-interrupt-result::before {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.16;
+  background: linear-gradient(
+    110deg,
+    transparent 0 42%,
+    rgba(216, 201, 174, 0.35) 49%,
+    transparent 56% 100%
+  );
+  content: "";
+}
+
+.power-interrupt-heading,
+.power-interrupt-reveals,
+.power-interrupt-victims,
+.power-interrupt-footnote,
+.power-interrupt-empty {
+  position: relative;
+  z-index: 1;
+}
+
+.power-interrupt-heading h3 {
+  margin: 0.25rem 0 0.4rem;
+  color: #f0ddd5;
+  font-family: Georgia, "Palatino Linotype", serif;
+  font-size: clamp(1.7rem, 5vw, 3rem);
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  text-shadow: 0 0 1.4rem rgba(190, 74, 79, 0.34);
+}
+
+.power-interrupt-heading > p:last-child {
+  max-width: 38rem;
+  margin: 0;
+  color: #bcaaa0;
+  font-size: 0.78rem;
+  line-height: 1.65;
+}
+
+.power-interrupt-reveals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
+  gap: 0.7rem;
+  margin-top: 0.95rem;
+}
+
+.power-interrupt-reveals article {
+  display: grid;
+  grid-template-columns: minmax(5rem, 7.5rem) minmax(0, 1fr);
+  gap: 0.7rem;
+  align-items: center;
+  min-width: 0;
+  border: 1px solid rgba(216, 201, 174, 0.16);
+  padding: 0.55rem;
+  background: rgba(8, 7, 6, 0.48);
+}
+
+.power-interrupt-reveals .story-tile-art {
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.power-interrupt-reveals article > div {
+  display: grid;
+  min-width: 0;
+  gap: 0.25rem;
+}
+
+.power-interrupt-reveals article span {
+  color: var(--brass);
+  font-size: 0.59rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.power-interrupt-reveals article strong {
+  color: var(--paper);
+  font-family: Georgia, "Microsoft YaHei", serif;
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.power-interrupt-reveals article small {
+  color: var(--muted);
+  font-size: 0.65rem;
+  line-height: 1.5;
+}
+
+.power-interrupt-empty {
+  border-left: 2px solid rgba(190, 74, 79, 0.5);
+  margin: 0.9rem 0 0;
+  padding: 0.55rem 0.7rem;
+  color: var(--muted);
+  background: rgba(0, 0, 0, 0.18);
+  font-size: 0.72rem;
+  line-height: 1.6;
+}
+
+.power-interrupt-victims {
+  margin-top: 1rem;
+  border-top: 1px solid rgba(216, 201, 174, 0.12);
+  padding-top: 0.85rem;
+}
+
+.power-interrupt-victims .rail-title {
+  margin-bottom: 0.55rem;
+}
+
+.power-interrupt-victims ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.power-interrupt-victims li {
+  display: grid;
+  gap: 0.18rem;
+  min-width: 0;
+  border: 1px solid rgba(142, 32, 39, 0.5);
+  padding: 0.55rem 0.65rem;
+  background: rgba(77, 20, 22, 0.24);
+}
+
+.power-interrupt-victims li strong {
+  color: #efd8d3;
+}
+
+.power-interrupt-victims li span,
+.power-interrupt-victims li small {
+  color: var(--muted);
+  font-size: 0.65rem;
+  line-height: 1.5;
+}
+
+.power-interrupt-footnote {
+  margin: 0.85rem 0 0;
+  color: #8f8277;
+  font-size: 0.65rem;
+  line-height: 1.55;
+}
+
+@keyframes p05-interrupt-breathe {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgba(165, 130, 77, 0.08),
+      0 1.4rem 3rem rgba(0, 0, 0, 0.45);
+  }
+
+  50% {
+    box-shadow:
+      0 0 0 1px rgba(190, 74, 79, 0.44),
+      0 0 2.8rem rgba(142, 32, 39, 0.34),
+      0 1.4rem 3rem rgba(0, 0, 0, 0.45);
+  }
+}
+
 .item-use-result {
   position: relative;
   z-index: 3;
@@ -3591,6 +3778,22 @@ input:focus {
 
   .fire-response-actions .compact {
     min-width: 0;
+  }
+
+  .power-interrupt-result {
+    padding: 0.85rem 0.7rem;
+  }
+
+  .power-interrupt-reveals {
+    grid-template-columns: 1fr;
+  }
+
+  .power-interrupt-reveals article {
+    grid-template-columns: 5.4rem minmax(0, 1fr);
+  }
+
+  .power-interrupt-victims ul {
+    grid-template-columns: 1fr;
   }
 
   .dangerous-use-backdrop {

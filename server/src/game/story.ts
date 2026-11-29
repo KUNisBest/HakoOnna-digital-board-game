@@ -11,6 +11,7 @@ import type {
   MapShadowSnapshot,
   P04RoomPreview,
   PeekResultView,
+  PowerInterruptResultView,
   SafeAttemptView,
   StoryTileCategory,
   StoryTileSnapshot,
@@ -51,6 +52,18 @@ interface PendingSafe {
 export interface PendingFireExtinguisherResponse {
   responderIds: string[];
   declinedPlayerIds: string[];
+}
+
+export interface PowerInterruptState {
+  kind: "P05_IMMEDIATELY_BEHIND_YOU";
+  sourceEvent: "made-noise";
+  status: "pending" | "resolved";
+  triggerPlayerId: string;
+  unlockedPowerCount: number;
+  victimPlayerIds: string[];
+  revealedEnemyTileIds: string[];
+  resolvedByActionId: string | null;
+  result: PowerInterruptResultView | null;
 }
 
 export interface LocationTileEntry {
@@ -97,6 +110,7 @@ export interface StoryState {
   dangerousItemUseByPlayer: Record<string, DangerousItemUseResultView>;
   fireExtinguisherResponse: PendingFireExtinguisherResponse | null;
   fireExtinguisherResult: FireExtinguisherResultView | null;
+  powerInterrupt: PowerInterruptState | null;
 }
 
 export interface StorySetupOptions {
@@ -329,6 +343,7 @@ export function createPendingStorySetupState(
     dangerousItemUseByPlayer: {},
     fireExtinguisherResponse: null,
     fireExtinguisherResult: null,
+    powerInterrupt: null,
   };
 }
 
@@ -1742,6 +1757,10 @@ export function carriedItems(
   return carriedTiles(story, playerId).filter(
     (tile) => tile.category === "item",
   );
+}
+
+export function storyTileSnapshot(tileId: string): StoryTileSnapshot {
+  return publicTile(requireTile(tileId));
 }
 
 export function dangerousItemTargets(

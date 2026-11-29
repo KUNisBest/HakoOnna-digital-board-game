@@ -825,6 +825,13 @@ export function App() {
               </>
             ) : null}
 
+            {snapshot.lastPowerInterruptResult ? (
+              <PowerInterruptResultPanel
+                result={snapshot.lastPowerInterruptResult}
+                players={snapshot.players}
+              />
+            ) : null}
+
             {snapshot.pendingPeek ? (
               <PeekResultPanel
                 result={snapshot.pendingPeek}
@@ -3368,6 +3375,86 @@ function FireExtinguisherResponsePanel({
           </button>
         </div>
       ) : null}
+    </section>
+  );
+}
+
+function PowerInterruptResultPanel({
+  result,
+  players,
+}: {
+  result: NonNullable<RoomSnapshot["lastPowerInterruptResult"]>;
+  players: RoomSnapshot["players"];
+}) {
+  const playerName = (playerId: string) =>
+    players.find((player) => player.playerId === playerId)?.displayName ??
+    "一名访客";
+
+  return (
+    <section
+      className="power-interrupt-result"
+      aria-live="polite"
+      aria-labelledby="power-interrupt-title"
+    >
+      <div className="power-interrupt-heading">
+        <p className="eyebrow">MADE NOISE · POWER INTERRUPT · 已结算</p>
+        <h3 id="power-interrupt-title">I’m Behind You</h3>
+        <p>{result.message}</p>
+      </div>
+
+      {result.revealedEnemies.length > 0 ? (
+        <div className="power-interrupt-reveals">
+          {result.revealedEnemies.map((enemy) => (
+            <article key={`${enemy.tile.id}-${enemy.roomId}`}>
+              <StoryTileArt
+                src={storyTileFrontAsset(enemy.tile.id)}
+                alt={`P05 揭示的 ${enemy.tile.displayName}`}
+                missingAlt={`${enemy.tile.displayName} 正面图片缺失`}
+              />
+              <div>
+                <span>{enemy.roomName}</span>
+                <strong>{enemy.tile.displayName}</strong>
+                <small>
+                  {enemy.victimPlayerIds.map(playerName).join("、")}
+                </small>
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <p className="power-interrupt-empty">
+          没有访客与箱女或符合条件的 Hakobito 同房，因此没有敌人板块被公开。
+        </p>
+      )}
+
+      {result.victims.length > 0 ? (
+        <div className="power-interrupt-victims">
+          <p className="rail-title">死亡与 Hakobito 转化</p>
+          <ul>
+            {result.victims.map((victim) => (
+              <li key={victim.playerId}>
+                <strong>{playerName(victim.playerId)}</strong>
+                <span>死亡并转为 Hakobito</span>
+                {victim.discardedTiles.length > 0 ? (
+                  <small>
+                    公开移出物品：
+                    {victim.discardedTiles
+                      .map((tile) => tile.displayName)
+                      .join("、")}
+                  </small>
+                ) : (
+                  <small>没有携带物品需要公开移出</small>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      <p className="power-interrupt-footnote">
+        已解锁 Power：{result.unlockedPowerCount} · 敌人板块只在本次中断结果中揭示，
+        棋盘状态保持面朝下，未公开 Shadow 或 LOCATION。
+      </p>
     </section>
   );
 }
