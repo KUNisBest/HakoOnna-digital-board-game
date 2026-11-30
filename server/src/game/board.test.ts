@@ -5,7 +5,9 @@ import {
   availableMoves,
   connectedRoomIds,
   createBoard,
+  distanceToRoom,
   moveVisitor,
+  movesTowardRoom,
   placeVisitors,
   publicBoardRooms,
   publicBoardTiles,
@@ -251,5 +253,86 @@ test("map metadata stays attached to the shuffled tile and room identity", () =>
   assert.equal(
     kidsShadows.filter((shadow) => shadow.label === "IN THE SINK").length,
     1,
+  );
+});
+
+test("Living Room distance uses graph links and stairs rather than coordinates", () => {
+  const board = createTestBoard();
+  const hallDistance = distanceToRoom(
+    board,
+    "1f-hall",
+    "living-room",
+  );
+  const stairMoves = movesTowardRoom(
+    board,
+    "2f-hall",
+    "living-room",
+  );
+  const stairDistance = distanceToRoom(
+    board,
+    "2f-hall",
+    "living-room",
+  );
+
+  assert.ok(hallDistance !== null && hallDistance > 0);
+  assert.ok(stairDistance !== null && stairDistance > 0);
+  assert.equal(distanceToRoom(board, "living-room", "living-room"), 0);
+  assert.ok(stairMoves.includes("1f-hall"));
+  assert.ok(
+    stairMoves.every(
+      (roomId) =>
+        distanceToRoom(board, roomId, "living-room") ===
+        stairDistance - 1,
+    ),
+  );
+});
+
+test("all equal-length shortest Living Room routes remain legal", () => {
+  const board = createTestBoard();
+  board.links = [
+    {
+      linkId: "door:a__b",
+      fromRoomId: "a",
+      toRoomId: "b",
+      kind: "door",
+    },
+    {
+      linkId: "stairs:a__c",
+      fromRoomId: "a",
+      toRoomId: "c",
+      kind: "stairs",
+    },
+    {
+      linkId: "internal:b__living-room",
+      fromRoomId: "b",
+      toRoomId: "living-room",
+      kind: "internal",
+    },
+    {
+      linkId: "door:c__living-room",
+      fromRoomId: "c",
+      toRoomId: "living-room",
+      kind: "door",
+    },
+  ];
+
+  assert.equal(distanceToRoom(board, "a", "living-room"), 2);
+  assert.deepEqual(
+    movesTowardRoom(board, "a", "living-room"),
+    ["b", "c"],
+  );
+});
+
+test("blocked links can make Living Room unreachable without a fabricated route", () => {
+  const board = createTestBoard();
+  const blocked = board.links.map((link) => link.linkId);
+
+  assert.equal(
+    distanceToRoom(board, "1f-hall", "living-room", blocked),
+    null,
+  );
+  assert.deepEqual(
+    movesTowardRoom(board, "1f-hall", "living-room", blocked),
+    [],
   );
 });

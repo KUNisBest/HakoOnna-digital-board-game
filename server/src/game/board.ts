@@ -560,6 +560,88 @@ export function connectedRoomIds(
     .sort();
 }
 
+/**
+ * Uses only the authoritative door/internal/stair graph.
+ * One graph edge always costs one room step, regardless of table geometry.
+ */
+export function distanceToRoom(
+  board: BoardState,
+  fromRoomId: string,
+  targetRoomId: string,
+  blockedLinkIds: readonly string[] = [],
+): number | null {
+  if (fromRoomId === targetRoomId) {
+    return 0;
+  }
+  const blocked = new Set(blockedLinkIds);
+  const adjacency = new Map<string, Set<string>>();
+  for (const link of board.links) {
+    if (blocked.has(link.linkId)) {
+      continue;
+    }
+    addNeighbor(adjacency, link.fromRoomId, link.toRoomId);
+    addNeighbor(adjacency, link.toRoomId, link.fromRoomId);
+  }
+
+  const distances = new Map<string, number>([[fromRoomId, 0]]);
+  const queue = [fromRoomId];
+  for (let index = 0; index < queue.length; index += 1) {
+    const roomId = queue[index];
+    if (!roomId) {
+      continue;
+    }
+    const distance = distances.get(roomId);
+    if (distance === undefined) {
+      continue;
+    }
+    for (const neighbor of [...(adjacency.get(roomId) ?? [])].sort()) {
+      if (distances.has(neighbor)) {
+        continue;
+      }
+      const nextDistance = distance + 1;
+      if (neighbor === targetRoomId) {
+        return nextDistance;
+      }
+      distances.set(neighbor, nextDistance);
+      queue.push(neighbor);
+    }
+  }
+  return null;
+}
+
+/**
+ * Returns every connected room that reduces the shortest legal graph
+ * distance by exactly one. Equal-length shortest routes remain available.
+ */
+export function movesTowardRoom(
+  board: BoardState,
+  fromRoomId: string,
+  targetRoomId: string,
+  blockedLinkIds: readonly string[] = [],
+): string[] {
+  const currentDistance = distanceToRoom(
+    board,
+    fromRoomId,
+    targetRoomId,
+    blockedLinkIds,
+  );
+  if (currentDistance === null || currentDistance === 0) {
+    return [];
+  }
+  return connectedRoomIds(board, fromRoomId, blockedLinkIds)
+    .filter((roomId) => roomId !== fromRoomId)
+    .filter(
+      (roomId) =>
+        distanceToRoom(
+          board,
+          roomId,
+          targetRoomId,
+          blockedLinkIds,
+        ) === currentDistance - 1,
+    )
+    .sort();
+}
+
 export function moveVisitor(
   board: BoardState,
   playerId: string,
@@ -807,6 +889,16 @@ function deduplicateLinks(links: BoardLink[]): BoardLink[] {
     seen.add(key);
     return true;
   });
+}
+
+function addNeighbor(
+  adjacency: Map<string, Set<string>>,
+  fromRoomId: string,
+  toRoomId: string,
+): void {
+  const neighbors = adjacency.get(fromRoomId) ?? new Set<string>();
+  neighbors.add(toRoomId);
+  adjacency.set(fromRoomId, neighbors);
 }
 
 function oppositeSide(side: DoorSide): DoorSide {

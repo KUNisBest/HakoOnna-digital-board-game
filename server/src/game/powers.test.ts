@@ -6,17 +6,20 @@ import {
   TIME_OF_DESPAIR_DEFINITION,
   activateP06Interrupt,
   activateP07Interrupt,
+  activateP10Interrupt,
   activatePowerCard,
   advancePowerSubPhase,
   beginHakoPowerTurn,
   chooseInitialPower,
   clearP04PreviewRoom,
   completeP04Resolution,
+  completeP10ThePhoneRings,
   createPowerState,
   doorBarrierCandidates,
   finishPowerTurn,
   hakoMoveRules,
   powerCardSnapshot,
+  p10StateView,
   screamPower,
   setP04PreviewRoom,
   setPowerCard,
@@ -75,11 +78,13 @@ test("P01-P12 definitions preserve verified official identifiers and text", () =
   const first = POWER_CARD_DEFINITIONS[0];
   const second = POWER_CARD_DEFINITIONS[1];
   const third = POWER_CARD_DEFINITIONS[2];
+  const tenth = POWER_CARD_DEFINITIONS[9];
   const eleventh = POWER_CARD_DEFINITIONS[10];
   const twelfth = POWER_CARD_DEFINITIONS[11];
   assert.ok(first);
   assert.ok(second);
   assert.ok(third);
+  assert.ok(tenth);
   assert.ok(eleventh);
   assert.ok(twelfth);
   assert.equal(first.id, "P01");
@@ -90,6 +95,11 @@ test("P01-P12 definitions preserve verified official identifiers and text", () =
   );
   assert.equal(second.officialText, "During this movement, you may move twice.");
   assert.match(third.officialText, /You may not activate this power two turns/);
+  assert.equal(
+    tenth.officialText,
+    "This power can only be used once per game. Use as an interrupt. Force all Visitors to only use the Move action on their turn to move towards the Living Room until someone reaches it. Other interrupts may still be used.",
+  );
+  assert.equal(tenth.effectStatus, "implemented");
   assert.equal(eleventh.verification, "conflict");
   assert.equal(twelfth.officialName, "A Fake Scream");
   assert.equal(
@@ -350,20 +360,91 @@ test("a rejected P05 activation does not consume the normal Power activation ste
   assert.deepEqual(activated.currentTurn?.activatedPowerIds, ["P01"]);
 });
 
-test("P09-P10 activation returns PENDING_POWER_EFFECT without mutating state", () => {
-  for (const cardId of ["P09", "P10"]) {
-    const state = setPowerCard(
-      toPowerSet(started([cardId])),
-      cardId,
+test("P09 remains pending while P10 is interrupt-only", () => {
+  const p09 = setPowerCard(
+    toPowerSet(started(["P09"])),
+    "P09",
+    "left",
+  );
+  const before = JSON.stringify(p09);
+  assert.throws(
+    () => activatePowerCard(p09, board(), "P09", undefined, 10),
+    ruleError("PENDING_POWER_EFFECT"),
+  );
+  assert.equal(JSON.stringify(p09), before);
+
+  const p10 = setPowerCard(
+    toPowerSet(started(["P10"])),
+    "P10",
+    "left",
+  );
+  assert.throws(
+    () => activatePowerCard(p10, board(), "P10", undefined, 10),
+    ruleError("INTERRUPT_POWER_ONLY"),
+  );
+  assert.equal(
+    p10.setPowers.left,
+    "P10",
+  );
+});
+
+test("P10 returns to hand once, persists usedThisGame, and cannot be set again", () => {
+  const set = setPowerCard(
+    toPowerSet(started(["P10"])),
+    "P10",
+    "left",
+  );
+  const activated = activateP10Interrupt(
+    set,
+    "hako-player",
+    "visitor-turn-7",
+  );
+
+  assert.deepEqual(activated.hand, ["P10"]);
+  assert.deepEqual(activated.setPowers, { left: null, right: null });
+  assert.equal(activated.p10State.usedThisGame, true);
+  assert.equal(activated.p10State.status, "active");
+  assert.equal(activated.p10State.triggeredByPlayerId, "hako-player");
+  assert.equal(activated.p10State.triggerTurnId, "visitor-turn-7");
+  assert.equal(p10StateView(activated).targetRoomName, "Living Room");
+  assert.throws(
+    () => activateP10Interrupt(activated, "hako-player", "visitor-turn-8"),
+    ruleError("P10_ALREADY_USED"),
+  );
+
+  const nextSetTurn = advancePowerSubPhase(
+    beginHakoPowerTurn({
+      ...activated,
+      currentTurn: null,
+    }).state,
+    true,
+  );
+  assert.throws(
+    () => setPowerCard(nextSetTurn, "P10", "right"),
+    ruleError("P10_ALREADY_USED"),
+  );
+  assert.equal(nextSetTurn.p10State.usedThisGame, true);
+});
+
+test("P10 completion is distinct from one-time activation", () => {
+  const active = activateP10Interrupt(
+    setPowerCard(
+      toPowerSet(started(["P10"])),
+      "P10",
       "left",
-    );
-    const before = JSON.stringify(state);
-    assert.throws(
-      () => activatePowerCard(state, board(), cardId, undefined, 10),
-      ruleError("PENDING_POWER_EFFECT"),
-    );
-    assert.equal(JSON.stringify(state), before);
-  }
+    ),
+    "hako-player",
+    "visitor-turn-1",
+  );
+  const complete = completeP10ThePhoneRings(active, "visitor-2");
+
+  assert.equal(complete.p10State.status, "complete");
+  assert.equal(complete.p10State.usedThisGame, true);
+  assert.equal(complete.p10State.completedByPlayerId, "visitor-2");
+  assert.throws(
+    () => completeP10ThePhoneRings(complete, "visitor-3"),
+    ruleError("P10_NOT_ACTIVE"),
+  );
 });
 
 test("P06-P08 cannot use the Hako Power phase and P06/P07 return to hand from a set interrupt slot", () => {

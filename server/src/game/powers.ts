@@ -4,6 +4,7 @@ import type {
   HakoPowerTurnView,
   HakoScreamResultView,
   HakoTurnSubPhase,
+  P10StateView,
   PendingP04View,
   PowerCardGroup,
   PowerCardSnapshot,
@@ -62,6 +63,17 @@ export interface PowerState {
   lastP03ActivationTurn: number | null;
   doorBarrier: DoorBarrierView | null;
   pendingP04: PendingP04Effect | null;
+  p10State: P10State;
+}
+
+export interface P10State {
+  cardId: "P10";
+  usedThisGame: boolean;
+  status: "inactive" | "active" | "complete";
+  triggeredByPlayerId: string | null;
+  triggerTurnId: string | null;
+  targetRoomId: "living-room";
+  completedByPlayerId: string | null;
 }
 
 export interface PendingP04Effect {
@@ -211,7 +223,7 @@ export const POWER_CARD_DEFINITIONS: readonly PowerCardDefinition[] =
       "The Phone Rings",
       "This power can only be used once per game. Use as an interrupt. Force all Visitors to only use the Move action on their turn to move towards the Living Room until someone reaches it. Other interrupts may still be used.",
       "basic",
-      "pending",
+      "implemented",
       "ST-DIARY-10",
     ),
     power(
@@ -304,6 +316,15 @@ export function createPowerState(
     lastP03ActivationTurn: null,
     doorBarrier: null,
     pendingP04: null,
+    p10State: {
+      cardId: "P10",
+      usedThisGame: false,
+      status: "inactive",
+      triggeredByPlayerId: null,
+      triggerTurnId: null,
+      targetRoomId: "living-room",
+      completedByPlayerId: null,
+    },
   };
 }
 
@@ -480,6 +501,12 @@ export function setPowerCard(
   slot: PowerSlot,
 ): PowerState {
   const turn = requirePowerTurn(state, "POWER_SET");
+  if (cardId === "P10" && state.p10State.usedThisGame) {
+    throw new RuleError(
+      "P10_ALREADY_USED",
+      "The Phone Rings 本局已经使用，不能再次设置。",
+    );
+  }
   if (turn.powerSetActionUsed) {
     throw new RuleError(
       "POWER_SET_ACTION_USED",
@@ -563,7 +590,12 @@ export function activatePowerCard(
       "I'm Behind You 只能在 Makes Noise 时自动触发，不能作为主动 Power 激活。",
     );
   }
-  if (cardId === "P06" || cardId === "P07" || cardId === "P08") {
+  if (
+    cardId === "P06" ||
+    cardId === "P07" ||
+    cardId === "P08" ||
+    cardId === "P10"
+  ) {
     throw new RuleError(
       "INTERRUPT_POWER_ONLY",
       `${card.officialName} 只能在访客主动作声明后的中断窗口使用。`,
@@ -807,6 +839,55 @@ export function activateP08Interrupt(state: PowerState): PowerState {
 }
 
 /**
+ * P10 按第 20 页一般中断规则返回手牌，但本局 usedThisGame 永久保持。
+ * 返回手牌后仍由服务器禁止再次设置或激活。
+ */
+export function activateP10Interrupt(
+  state: PowerState,
+  triggeredByPlayerId: string,
+  triggerTurnId: string,
+): PowerState {
+  if (state.p10State.usedThisGame) {
+    throw new RuleError(
+      "P10_ALREADY_USED",
+      "The Phone Rings 本局已经使用。",
+    );
+  }
+  const next = activateInterruptPower(state, "P10");
+  return {
+    ...next,
+    p10State: {
+      ...next.p10State,
+      usedThisGame: true,
+      status: "active",
+      triggeredByPlayerId,
+      triggerTurnId,
+      completedByPlayerId: null,
+    },
+  };
+}
+
+export function completeP10ThePhoneRings(
+  state: PowerState,
+  completedByPlayerId: string,
+): PowerState {
+  if (state.p10State.status !== "active") {
+    throw new RuleError(
+      "P10_NOT_ACTIVE",
+      "The Phone Rings 当前没有可完成的持续效果。",
+    );
+  }
+  return {
+    ...state,
+    p10State: {
+      ...state.p10State,
+      status: "complete",
+      completedByPlayerId,
+    },
+  };
+}
+
+/**
  * 有 Mary 时 P08 执行卡面特别指令，从 Set Power 槽移除但不回到箱女手牌；
  * 实体卡由房间层记录为面朝上位于接收者处。
  */
@@ -816,14 +897,14 @@ export function grantP08Interrupt(state: PowerState): PowerState {
 
 function activateInterruptPower(
   state: PowerState,
-  cardId: "P06" | "P07" | "P08",
+  cardId: "P06" | "P07" | "P08" | "P10",
 ): PowerState {
   return consumeInterruptPower(state, cardId, true);
 }
 
 function consumeInterruptPower(
   state: PowerState,
-  cardId: "P06" | "P07" | "P08",
+  cardId: "P06" | "P07" | "P08" | "P10",
   returnsToHand: boolean,
 ): PowerState {
   const slot = (["left", "right"] as const).find(
@@ -854,6 +935,27 @@ export function hakoMoveRules(state: PowerState): HakoMoveRules {
   return {
     canMoveToAnyRoomOnFloor: activated.includes("P01"),
     moveLimit: activated.includes("P02") ? 2 : 1,
+  };
+}
+
+export function p10StateView(state: PowerState): P10StateView {
+  const p10 = state.p10State;
+  return {
+    kind: "P10_THE_PHONE_RINGS",
+    officialName: "The Phone Rings",
+    usedThisGame: p10.usedThisGame,
+    status: p10.status,
+    triggeredByPlayerId: p10.triggeredByPlayerId,
+    triggerTurnId: p10.triggerTurnId,
+    targetRoomId: "living-room",
+    targetRoomName: "Living Room",
+    completedByPlayerId: p10.completedByPlayerId,
+    message:
+      p10.status === "inactive"
+        ? "The Phone Rings 本局尚未使用。"
+        : p10.status === "active"
+          ? "The Phone Rings 正在生效。所有存活访客在自己的回合只能向 Living Room 合法移动，杂音步骤不受影响。"
+          : "已有访客进入 Living Room，The Phone Rings 效果结束；本局不能再次使用。",
   };
 }
 

@@ -16,6 +16,7 @@ import type {
   P08InterruptResultView,
   P04RoomPreview,
   PeekResultView,
+  PowerInterruptEntryView,
   PowerInterruptResultView,
   SafeAttemptView,
   StoryTileCategory,
@@ -65,6 +66,12 @@ export interface VisitorActionIntentState {
   roomId: string;
   action: VisitorDeclaredAction;
   status: "interrupt-window" | "declared" | "resolved" | "interrupted";
+}
+
+export interface PowerInterruptEntryState {
+  cardId: "P06" | "P07" | "P08" | "P10";
+  actionId: string;
+  status: "resolved";
 }
 
 export interface P06ForcedPeekState {
@@ -185,6 +192,8 @@ export interface StoryState {
   powerInterrupt: PowerInterruptState | null;
   visitorActionIntent: VisitorActionIntentState | null;
   p06ForcedPeek: P06ForcedPeekState | null;
+  interruptChain: PowerInterruptEntryState[];
+  interruptOriginalActionCancelled: boolean;
   /** Visitor Item card 的服务器权威所有权；故事板块仍保存在 carried。 */
   visitorItemCards: Record<string, string[]>;
   /** Hako Onna board 的 STOLEN ITEMS，最多一个对象。 */
@@ -513,6 +522,8 @@ export function createPendingStorySetupState(
     powerInterrupt: null,
     visitorActionIntent: null,
     p06ForcedPeek: null,
+      interruptChain: [],
+      interruptOriginalActionCancelled: false,
     visitorItemCards: {},
     hakoStolenItem: null,
     lastP07Interrupt: null,
@@ -1011,6 +1022,8 @@ export function declareVisitorAction(
     status: "interrupt-window",
   };
   story.visitorActionIntent = intent;
+  story.interruptChain = [];
+  story.interruptOriginalActionCancelled = false;
   return intent;
 }
 
@@ -1045,6 +1058,36 @@ export function interruptVisitorActionWithP06(
   };
   story.p06ForcedPeek = forced;
   return forced;
+}
+
+export function recordPowerInterrupt(
+  story: StoryState,
+  cardId: PowerInterruptEntryState["cardId"],
+  actionId: string,
+): void {
+  if (story.interruptChain.some((entry) => entry.cardId === cardId)) {
+    throw new RuleError(
+      "INTERRUPT_ALREADY_RESOLVED",
+      `${cardId} 已经在本次中断链中结算，不能再次使用。`,
+    );
+  }
+  story.interruptChain.push({
+    cardId,
+    actionId,
+    status: "resolved",
+  });
+}
+
+export function markInterruptOriginalActionCancelled(
+  story: StoryState,
+): void {
+  story.interruptOriginalActionCancelled = true;
+}
+
+export function powerInterruptChainView(
+  story: StoryState,
+): PowerInterruptEntryView[] {
+  return story.interruptChain.map((entry) => ({ ...entry }));
 }
 
 export function markVisitorActionResolved(story: StoryState): void {
@@ -1462,9 +1505,16 @@ export function assertVisitorCanRelinquishTile(
   }
 }
 
-export function clearVisitorActionState(story: StoryState): void {
+export function clearVisitorActionState(
+  story: StoryState,
+  options: { preserveInterruptChain?: boolean } = {},
+): void {
   story.visitorActionIntent = null;
   story.p06ForcedPeek = null;
+  story.interruptOriginalActionCancelled = false;
+  if (!options.preserveInterruptChain) {
+    story.interruptChain = [];
+  }
 }
 
 export function createHakoMovePreview(

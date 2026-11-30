@@ -406,6 +406,10 @@ test("P07 can steal Mary but P08 remains assigned to its original visitor and is
   enterMainAction(context);
   declareHostMove(context, "before-p07");
   useP08(context, "p08-before-p07");
+  context.rooms.performAction("PEIGHT", context.hako.session.playerId, {
+    type: "power.p06.decline",
+    actionId: "p08-finish-chain-before-p07",
+  });
   context.rooms.performAction("PEIGHT", hostId, {
     type: "noise.flip",
     cardPosition: 1,

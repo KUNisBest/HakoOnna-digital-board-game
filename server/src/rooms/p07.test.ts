@@ -564,11 +564,16 @@ test("skipping and Made Noise never open a P07 interrupt window", () => {
   );
 });
 
-test("P06 and P07 share one interrupt decision; only one result completes", () => {
+test("P06 and P07 can both be used in the same interrupt chain", () => {
   const context = createP07Room({ alsoSetP06: true });
-  context.getStory().visitorItemCards[
-    context.host.session.playerId
-  ] = ["V01"];
+  const hostId = context.host.session.playerId;
+  context.getStory().visitorItemCards[hostId] = ["V01"];
+  const hall = context.getBoard().shadowSlots.find(
+    (slot) => slot.roomId === "1f-hall",
+  );
+  assert.ok(hall);
+  detachTile(context.getStory(), "ST-DIARY-01");
+  context.getStory().slots[hall.shadowId] = ["ST-DIARY-01"];
   enterMainAction(context);
   declareMove(context, "both-declare");
   const hakoView = context.rooms.getSnapshot(
@@ -592,24 +597,27 @@ test("P06 and P07 share one interrupt decision; only one result completes", () =
       actionId: "p07-both-result",
     },
   );
-  assert.equal(p07.snapshot.game?.phase, "VISITOR_MAIN_ACTION");
+  assert.equal(p07.snapshot.game?.phase, "P06_INTERRUPT_WINDOW");
   assert.equal(context.getPowers().setPowers.right, "P06");
   assert.deepEqual(context.getPowers().hand, ["P07"]);
-  assert.throws(
-    () =>
-      context.rooms.performAction(
-        "PSEVEN",
-        context.hako.session.playerId,
-        {
-          type: "power.p06.interrupt",
-          actionId: "p06-same-window-after-p07",
-        },
-      ),
-    ruleError("INVALID_PHASE"),
+  const p06 = context.rooms.performAction(
+    "PSEVEN",
+    context.hako.session.playerId,
+    {
+      type: "power.p06.interrupt",
+      actionId: "p06-same-window-after-p07",
+    },
+  );
+  assert.equal(p06.snapshot.game?.phase, "FORCED_PEEK");
+  assert.deepEqual(
+    context.rooms.getSnapshot("PSEVEN", hostId).interruptChain.map(
+      (entry) => entry.cardId,
+    ),
+    ["P07", "P06"],
   );
 });
 
-test("P06 first prevents P07 from completing the same action window", () => {
+test("P06 first still permits P07 in the same interrupt chain", () => {
   const context = createP07Room({ alsoSetP06: true });
   const hostId = context.host.session.playerId;
   context.getStory().visitorItemCards[hostId] = ["V01"];
@@ -632,24 +640,22 @@ test("P06 first prevents P07 from completing the same action window", () => {
   );
   assert.equal(
     context.rooms.getSnapshot("PSEVEN", hostId).game?.phase,
+    "P06_INTERRUPT_WINDOW",
+  );
+  context.rooms.performAction(
+    "PSEVEN",
+    context.hako.session.playerId,
+    {
+      type: "power.p07.stealVisitorItem",
+      cardId: "V01",
+      actionId: "p07-after-p06",
+    },
+  );
+  assert.deepEqual(context.getStory().visitorItemCards[hostId], []);
+  assert.equal(
+    context.rooms.getSnapshot("PSEVEN", hostId).game?.phase,
     "FORCED_PEEK",
   );
-  assert.throws(
-    () =>
-      context.rooms.performAction(
-        "PSEVEN",
-        context.hako.session.playerId,
-        {
-          type: "power.p07.stealVisitorItem",
-          cardId: "V01",
-          actionId: "p07-after-p06",
-        },
-      ),
-    ruleError("INVALID_PHASE"),
-  );
-  assert.deepEqual(context.getStory().visitorItemCards[hostId], [
-    "V01",
-  ]);
 });
 
 test("P07 cancels item use without resolving the declared dangerous item", () => {
@@ -872,7 +878,10 @@ test("P07 privacy and reconnect restore ownership without leaking STOLEN ITEMS",
   assert.equal(other.lastP07Interrupt?.stolenItem, null);
   assert.deepEqual(other.interruptVisitorItems, []);
   assert.equal(JSON.stringify(other).includes("Smartphone"), false);
-  assert.equal(JSON.stringify(other).includes('"P07"'), false);
+  assert.deepEqual(
+    other.interruptChain.map((entry) => entry.cardId),
+    ["P07"],
+  );
   assert.equal(
     other.log.some(
       (entry) =>

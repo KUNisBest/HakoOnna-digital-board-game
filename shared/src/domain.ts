@@ -201,6 +201,25 @@ export interface P08InterruptResultView {
   message: string;
 }
 
+export interface P10StateView {
+  kind: "P10_THE_PHONE_RINGS";
+  officialName: "The Phone Rings";
+  usedThisGame: boolean;
+  status: "inactive" | "active" | "complete";
+  triggeredByPlayerId: string | null;
+  triggerTurnId: string | null;
+  targetRoomId: "living-room";
+  targetRoomName: "Living Room";
+  completedByPlayerId: string | null;
+  message: string;
+}
+
+export interface PowerInterruptEntryView {
+  cardId: "P06" | "P07" | "P08" | "P10";
+  actionId: string;
+  status: "resolved";
+}
+
 export interface P06ForcedPeekView {
   playerId: string;
   roomId: string;
@@ -546,6 +565,10 @@ export interface RoomSnapshot {
   p08Binding: P08BindingView | null;
   /** P08 中断的公开结果；原行动从不被 P08 取消。 */
   lastP08Interrupt: P08InterruptResultView | null;
+  /** P10 的公开每局一次状态、持续效果与到达结果。 */
+  p10State: P10StateView | null;
+  /** 本回合同一次访客中断中已结算的 Power 顺序。 */
+  interruptChain: PowerInterruptEntryView[];
   /** 仅在箱女本人的 HAKO_TURN 中带有秘密位置和预览。 */
   hakoOnnaState: HakoTurnView | null;
   /** 仅发送给对应死亡玩家本人。 */

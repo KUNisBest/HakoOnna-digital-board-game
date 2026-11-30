@@ -461,7 +461,8 @@ export function App() {
     snapshot.visitorAction === null &&
     !snapshot.board?.mainActionUsed &&
     !snapshot.pendingPeek &&
-    !snapshot.safeAttempt;
+    !snapshot.safeAttempt &&
+    snapshot.p10State?.status !== "active";
   const canDeclareMainAction =
     Boolean(snapshot.you.canAct) &&
     game?.phase === "VISITOR_MAIN_ACTION" &&
@@ -657,7 +658,11 @@ export function App() {
                     ? `My Dear Mary：本回合必须避开两次声音（${snapshot.p08Binding.completedNoiseSuccesses}/2）。第一次成功后仍需继续翻牌。`
                     : "选择一张面朝下的牌。公开总和达到 11 时，你会发出声音。"
                   : game.phase === "VISITOR_MAIN_ACTION"
-                    ? snapshot.pendingPeek
+                    ? snapshot.p10State?.status === "active"
+                      ? snapshot.board?.availableMoves.length
+                        ? "The Phone Rings 生效。只能向 Living Room 前进一步，杂音步骤与免费行动规则不受影响。"
+                        : "The Phone Rings 生效，但当前没有通往 Living Room 的合法路线。请结束回合，不能穿越 Door Barrier 或伪造移动。"
+                    : snapshot.pendingPeek
                       ? "暗格中的板块已只向你揭示。请决定是否拿走。"
                       : snapshot.safeAttempt
                         ? "你已查看 Safe。现在可以输入服务器要求的三个数字。"
@@ -666,7 +671,7 @@ export function App() {
                       : "你避开了声音。移动到高亮房间，或点击当前房间的暗格。"
                     : game.phase === "P06_INTERRUPT_WINDOW"
                       ? snapshot.you.role === "hako-onna"
-                        ? "访客已经公开声明行动和目标。你可以在结算前决定是否使用已设置的 Open This、I Want Her 或 My Dear Mary。"
+                        ? "访客已经公开声明行动和目标。你可以在结算前决定是否使用已设置的 Open This、I Want Her、My Dear Mary 或 The Phone Rings；两张中断型 Set Power 可在同一次中断中依次使用。"
                         : "访客已经公开声明行动与目标。等待箱女决定是否中断。"
                       : game.phase === "VISITOR_ACTION_DECLARED"
                         ? snapshot.visitorAction?.status === "resolved"
@@ -696,6 +701,14 @@ export function App() {
                 players={snapshot.players}
                 viewerId={snapshot.you.playerId}
                 currentVisitorId={game.currentVisitorId}
+              />
+            ) : null}
+
+            {snapshot.p10State?.usedThisGame ? (
+              <P10StatusPanel
+                state={snapshot.p10State}
+                players={snapshot.players}
+                chain={snapshot.interruptChain}
               />
             ) : null}
 
@@ -731,6 +744,12 @@ export function App() {
                 onP08Interrupt={() =>
                   void handleAction({
                     type: "power.p08.interrupt",
+                    actionId: newActionId(),
+                  })
+                }
+                onP10Interrupt={() =>
+                  void handleAction({
+                    type: "power.p10.interrupt",
                     actionId: newActionId(),
                   })
                 }
@@ -840,6 +859,7 @@ export function App() {
                     p04Preview={
                       p04Preview ?? snapshot.hakoOnnaState.p04Preview
                     }
+                    p10Used={snapshot.p10State?.usedThisGame ?? false}
                     busy={busy}
                     onScream={() =>
                       void handleAction({
@@ -949,6 +969,10 @@ export function App() {
                   busy={busy}
                   visitorIds={visitorIds}
                   doorBarrier={snapshot.powerTable?.doorBarrier ?? null}
+                  forcedLivingRoom={
+                    snapshot.p10State?.status === "active" &&
+                    game.phase === "VISITOR_MAIN_ACTION"
+                  }
                   onMove={(roomId) => {
                     if (canDeclareMainAction) {
                       setVisitorDraft({ type: "move", roomId });
@@ -1108,7 +1132,11 @@ export function App() {
                         ? "尚未选择卡牌"
                         : `第 ${selectedCard + 1} 张`
                     : game.phase === "VISITOR_MAIN_ACTION"
-                      ? snapshot.pendingPeek
+                      ? snapshot.p10State?.status === "active"
+                        ? snapshot.board?.availableMoves.length
+                          ? "P10：选择向 Living Room 的高亮房间"
+                          : "P10：合法路线被阻塞"
+                      : snapshot.pendingPeek
                         ? "处理暗格结果"
                         : snapshot.safeAttempt
                           ? "输入 Safe 组合"
@@ -1249,7 +1277,7 @@ export function App() {
                 game.phase === "P06_INTERRUPT_WINDOW" ? (
                 <span className="waiting-chip">
                   {snapshot.you.role === "hako-onna"
-                    ? "在上方选择 Open This、I Want Her、My Dear Mary，或选择不中断"
+                    ? "在上方选择中断 Power，或结束中断窗口"
                     : "行动已公开声明，等待箱女决定"}
                 </span>
               ) : snapshot.you.canAct &&
@@ -1467,6 +1495,7 @@ function HakoSetupStage({
               busy={busy}
               visitorIds={[]}
               doorBarrier={null}
+              forcedLivingRoom={false}
               onMove={() => undefined}
               onPeek={() => undefined}
             />
@@ -1986,6 +2015,7 @@ function HakoTurnPanel({
   state,
   board,
   p04Preview,
+  p10Used,
   busy,
   onScream,
   onAdvance,
@@ -2003,6 +2033,7 @@ function HakoTurnPanel({
   state: HakoTurnView;
   board: PublicBoardView;
   p04Preview: P04RoomPreview | null;
+  p10Used: boolean;
   busy: boolean;
   onScream: () => void;
   onAdvance: () => void;
@@ -2151,7 +2182,12 @@ function HakoTurnPanel({
             <p className="power-section-title">私有手牌</p>
             {power.hand.length > 0 ? (
               power.hand.map((card) => (
-                <article className="power-card" key={card.id}>
+                <article
+                  className={`power-card${
+                    card.id === "P10" && p10Used ? " power-card-used" : ""
+                  }`}
+                  key={card.id}
+                >
                   <PowerCardHeading
                     card={card}
                     unlockedPowerCount={power.unlockedPowerIds.length}
@@ -2160,19 +2196,32 @@ function HakoTurnPanel({
                   <div className="power-card-actions">
                     <button
                       type="button"
-                      disabled={busy || power.setPowers.left !== null}
+                      disabled={
+                        busy ||
+                        power.setPowers.left !== null ||
+                        (card.id === "P10" && p10Used)
+                      }
                       onClick={() => onSet(card.id, "left")}
                     >
                       设置到左槽
                     </button>
                     <button
                       type="button"
-                      disabled={busy || power.setPowers.right !== null}
+                      disabled={
+                        busy ||
+                        power.setPowers.right !== null ||
+                        (card.id === "P10" && p10Used)
+                      }
                       onClick={() => onSet(card.id, "right")}
                     >
                       设置到右槽
                     </button>
                   </div>
+                  {card.id === "P10" && p10Used ? (
+                    <small className="power-card-used-note">
+                      本局已经使用；卡牌保留在手中，服务器禁止再次设置或激活。
+                    </small>
+                  ) : null}
                 </article>
               ))
             ) : (
@@ -2668,7 +2717,8 @@ function PowerSetSlots({
                       (card.id === "P05" ||
                         card.id === "P06" ||
                         card.id === "P07" ||
-                        card.id === "P08"))
+                        card.id === "P08" ||
+                        card.id === "P10"))
                   }
                   onClick={() =>
                     mode === "take-back"
@@ -2683,6 +2733,8 @@ function PowerSetSlots({
                       : card.id === "P07"
                         ? "访客回合中断"
                       : card.id === "P08"
+                        ? "访客回合中断"
+                      : card.id === "P10"
                         ? "访客回合中断"
                       : card.id === "P05"
                         ? "Made Noise 自动"
@@ -2858,6 +2910,62 @@ function P08InterruptResultPanel({
               ? "暂停，待额外避噪"
               : "未取消，可重新评估"}
         </span>
+      </div>
+    </section>
+  );
+}
+
+function P10StatusPanel({
+  state,
+  players,
+  chain,
+}: {
+  state: NonNullable<RoomSnapshot["p10State"]>;
+  players: RoomSnapshot["players"];
+  chain: RoomSnapshot["interruptChain"];
+}) {
+  const trigger = players.find(
+    (player) => player.playerId === state.triggeredByPlayerId,
+  );
+  const completedBy = players.find(
+    (player) => player.playerId === state.completedByPlayerId,
+  );
+  return (
+    <section
+      className={`p10-status-panel status-${state.status}`}
+      aria-live="polite"
+      aria-label="The Phone Rings 状态"
+    >
+      <div className="p10-status-copy">
+        <p className="eyebrow">
+          THE PHONE RINGS · {state.status === "active" ? "持续生效" : "已经结束"}
+        </p>
+        <h3>
+          {state.status === "active"
+            ? "所有访客必须向 Living Room 移动"
+            : `${completedBy?.displayName ?? "一名访客"}到达 Living Room`}
+        </h3>
+        <p>{state.message}</p>
+        <small>
+          使用时机：{trigger?.displayName ?? "箱女"}在访客公开声明后的中断窗口使用。
+          本局已经消耗，不能再次设置或生效。
+        </small>
+        {chain.length > 0 ? (
+          <div className="interrupt-chain" aria-label="P10 中断链">
+            <span>最近中断顺序</span>
+            {chain.map((entry, index) => (
+              <strong key={`${entry.cardId}-${entry.actionId}`}>
+                {index + 1}. {interruptPowerLabel(entry.cardId)}
+              </strong>
+            ))}
+          </div>
+        ) : null}
+      </div>
+      <div className="p10-status-target">
+        <span>本局状态</span>
+        <strong>{state.usedThisGame ? "USED" : "READY"}</strong>
+        <em>{state.status === "active" ? "目标房间" : "结束条件已满足"}</em>
+        <b>{state.targetRoomName}</b>
       </div>
     </section>
   );
@@ -3091,6 +3199,7 @@ function VisitorActionStatusPanel({
   onDecline,
   onOpenP07,
   onP08Interrupt,
+  onP10Interrupt,
 }: {
   snapshot: RoomSnapshot;
   busy: boolean;
@@ -3098,6 +3207,7 @@ function VisitorActionStatusPanel({
   onDecline: () => void;
   onOpenP07: () => void;
   onP08Interrupt: () => void;
+  onP10Interrupt: () => void;
 }) {
   const game = snapshot.game;
   const declaration = snapshot.visitorAction;
@@ -3124,6 +3234,7 @@ function VisitorActionStatusPanel({
     game.allowedActions.includes("power.p07.stealVisitorItem") ||
     game.allowedActions.includes("power.p07.stealRandomTile");
   const canUseP08 = game.allowedActions.includes("power.p08.interrupt");
+  const canUseP10 = game.allowedActions.includes("power.p10.interrupt");
   const isInterruptedVisitor =
     forced?.playerId === snapshot.you.playerId;
 
@@ -3158,13 +3269,25 @@ function VisitorActionStatusPanel({
         ) : null}
         <small>
           {game.phase === "P06_INTERRUPT_WINDOW"
-            ? "目标已经公开。箱女不中断时，服务器会重新校验并结算原行动。"
+            ? snapshot.interruptChain.length > 0
+              ? "第一张中断 Power 已结算；若另一张 Set Power 仍有合法目标，可以继续使用。完成后由箱女结束中断窗口。"
+              : "目标已经公开。箱女不中断时，服务器会重新校验并结算原行动。"
             : game.phase === "FORCED_PEEK" && forced?.status === "pending"
               ? isInterruptedVisitor
                 ? "只能在自己当前房间选择有板块的 Shadow。原 Move、Peek 或物品行动不会执行。"
                 : "等待被中断访客选择其当前房间中的一个 Shadow。具体结果不会发送给你。"
               : declaration?.message ?? ""}
         </small>
+        {snapshot.interruptChain.length > 0 ? (
+          <div className="interrupt-chain" aria-label="已结算中断链">
+            <span>中断顺序</span>
+            {snapshot.interruptChain.map((entry, index) => (
+              <strong key={`${entry.cardId}-${entry.actionId}`}>
+                {index + 1}. {interruptPowerLabel(entry.cardId)}
+              </strong>
+            ))}
+          </div>
+        ) : null}
       </div>
 
       {hakoDecision ? (
@@ -3199,13 +3322,23 @@ function VisitorActionStatusPanel({
               使用 My Dear Mary
             </button>
           ) : null}
+          {canUseP10 ? (
+            <button
+              className="danger-button compact"
+              type="button"
+              disabled={busy}
+              onClick={onP10Interrupt}
+            >
+              使用 The Phone Rings
+            </button>
+          ) : null}
           <button
             className="secondary-button compact"
             type="button"
             disabled={busy}
             onClick={onDecline}
           >
-            不中断
+            {snapshot.interruptChain.length > 0 ? "结束中断链" : "不中断"}
           </button>
         </div>
       ) : (
@@ -3236,6 +3369,16 @@ function visitorActionViewLabel(
     return `声明查看 ${declaration.roomName} 的 ${target ?? "一个 Shadow"}`;
   }
   return `声明使用 ${declaration.itemName ?? "物品"} 对 ${declaration.roomName} 的 ${target ?? "一个 Shadow"}`;
+}
+
+function interruptPowerLabel(cardId: "P06" | "P07" | "P08" | "P10") {
+  return cardId === "P06"
+    ? "Open This"
+    : cardId === "P07"
+      ? "I Want Her"
+      : cardId === "P08"
+        ? "My Dear Mary"
+        : "The Phone Rings";
 }
 
 function visitorActionDraftLabel(
@@ -3604,6 +3747,7 @@ function MapBoard({
   busy,
   visitorIds,
   doorBarrier,
+  forcedLivingRoom,
   onMove,
   onPeek,
 }: {
@@ -3612,6 +3756,7 @@ function MapBoard({
   busy: boolean;
   visitorIds: readonly string[];
   doorBarrier: DoorBarrierView | null;
+  forcedLivingRoom: boolean;
   onMove: (roomId: string) => void;
   onPeek: (shadowId: string) => void;
 }) {
@@ -3643,7 +3788,11 @@ function MapBoard({
           <strong>{currentRoom?.name ?? "箱女席位"}</strong>
         </div>
         <p>
-          {canMove && !board.mainActionUsed && board.availableMoves.length > 0
+          {forcedLivingRoom && board.availableMoves.length > 0
+            ? "The Phone Rings：只能选择使通往 Living Room 最短距离减少的相邻房间。"
+            : forcedLivingRoom && !board.mainActionUsed
+              ? "The Phone Rings 当前没有合法路线；Door Barrier 与地图连接已由服务器排除。"
+            : canMove && !board.mainActionUsed && board.availableMoves.length > 0
             ? "高亮房间可通过门或楼梯到达。"
             : canMove && !board.mainActionUsed
               ? "点击当前房间中有板块的 Shadow 选择目标。"
