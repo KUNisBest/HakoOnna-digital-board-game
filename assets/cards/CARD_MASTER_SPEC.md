@@ -1,7 +1,9 @@
 # 《箱女》第4版卡牌母版规范
 
-版本：v0.1  
-日期：2026-11-25  
+版本：v1.0
+
+日期：2026-11-30
+
 设计依据：WizKids 英文第4版官方规则书及官网画廊
 
 数据基线：[`assets/art-content-manifest.json`](../art-content-manifest.json)
@@ -17,7 +19,7 @@
 4. Visitor Item 卡
 5. Noise 卡
 
-当前母版只验证结构和视觉方向，不代表 38 张普通卡已经完成。
+当前系统已建立 5 类统一母版、5 张 provisional 匿名卡背、全部已确认正式卡面、16 张 pending 空位映射和 2 张 conflict review 稿。它仍不代表官方插画或官方实体卡背已经取得。
 
 正式绑定内容前必须先读取 `art-content-manifest.json`：
 
@@ -56,7 +58,7 @@ Blood Dark     #5A171B
 - 正文：`Microsoft YaHei` / `Noto Sans CJK SC`。
 - 编号：窄体无衬线，数字为主，不用装饰性图标代替编号。
 
-中文只作为设计阶段的阅读辅助；正式卡面保留官方英文原文。
+中文只作为设计阶段的阅读辅助；新生成的正式卡面保留官方英文原文。已有六张 Noise 依用户“不重做、像素一致”要求原样保留，其中残留的项目内部中文说明已在 `card-assets.json` 明确标注为非官方内容，待取得官方 Noise 美术后替换。
 
 ## 版式原则
 
@@ -115,28 +117,31 @@ Blood Dark     #5A171B
 
 未确认字段在数据中必须为 `null`，界面不得使用推测内容自动补全。
 
-## 当前样卡范围
+## 五类母版与源目录
 
-样卡页 `card-master-preview.html` 使用：
+- `master/power-master.svg`
+- `master/time-master.svg`
+- `master/diary-master.svg`
+- `master/visitor-item-master.svg`
+- `master/noise-master.svg`
+- `master/card-back-master.svg`
+- `power/`、`time/`、`diary/`、`visitor-items/`、`noise/`、`backs/`
 
-- `I Will Reach You`：官方画廊中可辨认的名称和规则句。
-- `Smartphone`：官方画廊中可辨认的完整卡面和规则句。
-- `Dowsing Rod`：官方规则书第3页中的完整卡面和规则句。
-- `Noise 3`：验证数字卡层级。
-- Hako Onna 卡背：验证卡组背面方向。
-
-其余普通卡的内容仍需逐张补齐。
+插画、文字、边框、状态与卡背按 SVG 图层和独立源文件拆分。美术哲学见 [`CARD_ART_PHILOSOPHY.md`](./CARD_ART_PHILOSOPHY.md)。
 
 ## 当前导出
 
-- 总览：`card-master-preview.png`
-- 杂音牌六张总览：`card-noise-set-preview.png`
-- 单卡目录：`exports/`
-- 单卡尺寸：1440 × 2160
-- `card-P02-1440x2160.png`：Hako Onna Power 母版
-- `card-V01-1440x2160.png`：Visitor Item 母版
-- `card-V02-1440x2160.png`：长规则文本压力测试
-- `card-N01-1440x2160.png` 至 `card-N06-1440x2160.png`：Noise 0–5 六张电子牌面
-- `card-BACK-1440x2160.png`：卡背方向
+- 正式与 review 机器映射：`card-assets.json`
+- 正式总览：`card-preview.png`
+- 内部审阅总览：`card-review-preview.png`
+- 正式卡面：`exports/card-<ID>-1440x2160.png`
+- 五张 provisional 卡背：`exports/card-BACK-*-1440x2160.png`
+- review-only 卡面：`exports/review/card-<ID>-REVIEW-1440x2160.png`
+- Noise 规范副本：`noise/card-N01-1440x2160.png` 至 `noise/card-N06-1440x2160.png`
+- 旧方向样卡：`exports/card-BACK-1440x2160.png`，仅作历史样卡
 
-当前卡背、普通卡插画和部分日记/物品文字仍为 `pending`。样卡中的卡背只用于验证构图方向，不得标注为官方复刻。
+当前正式卡面为 26 张：20 张普通已确认卡加 6 张既有 Noise 的规范 RGBA 副本。16 张 pending 和 2 张 conflict 只进入 review。所有普通卡官方插画及全部官方实体卡背仍为 `pending`。
+
+## 重新生成
+
+入口为 `source/render-cards.mjs`。完整生成、仅生成源、仅生成预览和只读校验命令见美术哲学文档及同步表。生成脚本从 `assets/art-content-manifest.json` 读取已确认官方名称与正文，并自动校验分类闭合、引用、尺寸、RGBA、匿名卡背和 review 隔离。
