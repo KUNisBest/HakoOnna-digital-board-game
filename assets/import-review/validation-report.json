@@ -1,0 +1,17 @@
+{
+  "inventoryImages": 44,
+  "selectedSources": 21,
+  "mappingCandidates": 24,
+  "highConfidence": 20,
+  "mediumConfidence": 4,
+  "lowConfidence": 0,
+  "formalAssetsModified": 0,
+  "originalSourcesModified": 0,
+  "approvedImportMappings": 20,
+  "approvedImportStableIds": 43,
+  "formalManifestsModified": 2,
+  "existingFrontsPreserved": true,
+  "sourceCopies": 21,
+  "exactDuplicateGroups": 2,
+  "versionGroups": 21
+}

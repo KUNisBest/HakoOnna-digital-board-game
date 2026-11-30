@@ -1,0 +1,1321 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-30T23:56:51+08:00",
+  "status": "high-confidence-import-approved",
+  "officialStatus": "not-official-original",
+  "policy": "Existing provisional fronts remain in place. Approved imports are stored as non-destructive art-base layers with complete provenance.",
+  "approvedCandidateCount": 20,
+  "approvedStoryIds": 42,
+  "approvedMarkerIds": 1,
+  "mediumConfidenceRetainedInReview": [
+    "M02",
+    "M03",
+    "M04",
+    "M05"
+  ],
+  "entries": [
+    {
+      "stableId": "ST-EMPTY-01",
+      "appliesTo": [
+        "ST-EMPTY-01",
+        "ST-EMPTY-02",
+        "ST-EMPTY-03",
+        "ST-EMPTY-04",
+        "ST-EMPTY-05",
+        "ST-EMPTY-06",
+        "ST-EMPTY-07",
+        "ST-EMPTY-08",
+        "ST-EMPTY-09",
+        "ST-EMPTY-10",
+        "ST-EMPTY-11",
+        "ST-EMPTY-12",
+        "ST-EMPTY-13",
+        "ST-EMPTY-14",
+        "ST-EMPTY-15",
+        "ST-EMPTY-16",
+        "ST-EMPTY-17",
+        "ST-EMPTY-18",
+        "ST-EMPTY-19",
+        "ST-EMPTY-20",
+        "ST-EMPTY-21",
+        "ST-EMPTY-22",
+        "ST-EMPTY-23",
+        "ST-EMPTY-24"
+      ],
+      "detectedAssetType": "story-tile",
+      "importedPng": "assets/story-tiles/imported/ST-EMPTY-01-imported.png",
+      "importedSvg": "assets/story-tiles/imported/svg/ST-EMPTY-01-imported.svg",
+      "sha256": "705A67AD27B755DB3BF1AC182B4F6A8CF6B7BC477F7ECA3EF46BBF7BFFD852D5",
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\empty_tile.png",
+      "sourceHash": "610ADA9B19FB3CC450D04E0ADC07FF745B8F298AC219350FF2BC0F78F34F9033",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "sourceType": "user-processed-reference",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "width": 396,
+        "height": 396,
+        "coordinateSystem": "source-px"
+      },
+      "transform": {
+        "rotation": 0,
+        "perspectiveQuad": null,
+        "outputCanvas": {
+          "designWidth": 720,
+          "designHeight": 720,
+          "exportWidth": 1440,
+          "exportHeight": 1440
+        },
+        "resizeMode": "contain-to-inner-square-without-stretch",
+        "edgeTreatment": {
+          "transparentOuterGutter": 48,
+          "cornerRadius": 84,
+          "antiAlias": "4x supersampled mask"
+        }
+      },
+      "colorProfile": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "processedAt": "2026-11-30T23:56:19+08:00",
+      "approvedAt": "2026-11-30T23:56:51+08:00",
+      "verification": "approved-user-processed-reference",
+      "officialArtwork": false,
+      "confidence": "high",
+      "evidence": "Square black recessed Empty tile is visually unique and matches the confirmed Empty replacement component.",
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "stableId": "ST-HAKO-01",
+      "appliesTo": [
+        "ST-HAKO-01"
+      ],
+      "detectedAssetType": "story-tile",
+      "importedPng": "assets/story-tiles/imported/ST-HAKO-01-imported.png",
+      "importedSvg": "assets/story-tiles/imported/svg/ST-HAKO-01-imported.svg",
+      "sha256": "909FD9121BECF502655B48F3DCE6C2FFE1704667BDC62DBD13F29534B27F934A",
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\hako_onna_story_tile.png",
+      "sourceHash": "FB6CF6D43517C5A78B7A84FF0AB3F6D5E42AE78726BC789406465284D141F9FC",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "sourceType": "user-processed-reference",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "transform": {
+        "rotation": 0,
+        "perspectiveQuad": null,
+        "outputCanvas": {
+          "designWidth": 720,
+          "designHeight": 720,
+          "exportWidth": 1440,
+          "exportHeight": 1440
+        },
+        "resizeMode": "contain-to-inner-square-without-stretch",
+        "edgeTreatment": {
+          "transparentOuterGutter": 48,
+          "cornerRadius": 84,
+          "antiAlias": "4x supersampled mask"
+        }
+      },
+      "colorProfile": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "processedAt": "2026-11-30T23:56:20+08:00",
+      "approvedAt": "2026-11-30T23:56:51+08:00",
+      "verification": "approved-user-processed-reference",
+      "officialArtwork": false,
+      "confidence": "high",
+      "evidence": "Gray square tile contains the Hako Onna face-and-hands figure and is the page's sole Hako Onna story tile.",
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "stableId": "ST-HAKOBITO-01",
+      "appliesTo": [
+        "ST-HAKOBITO-01"
+      ],
+      "detectedAssetType": "story-tile",
+      "importedPng": "assets/story-tiles/imported/ST-HAKOBITO-01-imported.png",
+      "importedSvg": "assets/story-tiles/imported/svg/ST-HAKOBITO-01-imported.svg",
+      "sha256": "D122C2A5A831E283F350D168A0C08DE67688DB71E19484C7DA38F738D5E5A9E0",
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\hakobito_gray.png",
+      "sourceHash": "9C251BDCFB25413D81D171E20A55374B38F6397AD2A8F7AFD134AB05552C99CC",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "sourceType": "user-processed-reference",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "transform": {
+        "rotation": 0,
+        "perspectiveQuad": null,
+        "outputCanvas": {
+          "designWidth": 720,
+          "designHeight": 720,
+          "exportWidth": 1440,
+          "exportHeight": 1440
+        },
+        "resizeMode": "contain-to-inner-square-without-stretch",
+        "edgeTreatment": {
+          "transparentOuterGutter": 48,
+          "cornerRadius": 84,
+          "antiAlias": "4x supersampled mask"
+        }
+      },
+      "colorProfile": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "processedAt": "2026-11-30T23:56:21+08:00",
+      "approvedAt": "2026-11-30T23:56:51+08:00",
+      "verification": "approved-user-processed-reference",
+      "officialArtwork": false,
+      "confidence": "high",
+      "evidence": "Gray screaming figure matches the project's pale internal Hakobito slot; this does not establish an official role-color mapping.",
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "stableId": "ST-HAKOBITO-02",
+      "appliesTo": [
+        "ST-HAKOBITO-02"
+      ],
+      "detectedAssetType": "story-tile",
+      "importedPng": "assets/story-tiles/imported/ST-HAKOBITO-02-imported.png",
+      "importedSvg": "assets/story-tiles/imported/svg/ST-HAKOBITO-02-imported.svg",
+      "sha256": "B41E97104A1222E56EB1CC65100CF2344534C5B7835CD4927B3ADC83A1BD2079",
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\hakobito_gold.png",
+      "sourceHash": "528367FD355EAAACFCF898B494A384EE50601A05E25533E7B5441E12B2E3A43F",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "sourceType": "user-processed-reference",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "transform": {
+        "rotation": 0,
+        "perspectiveQuad": null,
+        "outputCanvas": {
+          "designWidth": 720,
+          "designHeight": 720,
+          "exportWidth": 1440,
+          "exportHeight": 1440
+        },
+        "resizeMode": "contain-to-inner-square-without-stretch",
+        "edgeTreatment": {
+          "transparentOuterGutter": 48,
+          "cornerRadius": 84,
+          "antiAlias": "4x supersampled mask"
+        }
+      },
+      "colorProfile": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "processedAt": "2026-11-30T23:56:23+08:00",
+      "approvedAt": "2026-11-30T23:56:51+08:00",
+      "verification": "approved-user-processed-reference",
+      "officialArtwork": false,
+      "confidence": "high",
+      "evidence": "Gold screaming figure matches the project's yellow internal Hakobito slot; this does not establish an official role-color mapping.",
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "stableId": "ST-HAKOBITO-03",
+      "appliesTo": [
+        "ST-HAKOBITO-03"
+      ],
+      "detectedAssetType": "story-tile",
+      "importedPng": "assets/story-tiles/imported/ST-HAKOBITO-03-imported.png",
+      "importedSvg": "assets/story-tiles/imported/svg/ST-HAKOBITO-03-imported.svg",
+      "sha256": "A68A84764D3E1BE3BA29573BC8AA6966840C957DD5D12125C6CC67130CF32383",
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\hakobito_green.png",
+      "sourceHash": "50FB4908F83E68B12C08F9A1BFC257BD8A11492AEBC504EB1274D0EFF89052A7",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "sourceType": "user-processed-reference",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "transform": {
+        "rotation": 0,
+        "perspectiveQuad": null,
+        "outputCanvas": {
+          "designWidth": 720,
+          "designHeight": 720,
+          "exportWidth": 1440,
+          "exportHeight": 1440
+        },
+        "resizeMode": "contain-to-inner-square-without-stretch",
+        "edgeTreatment": {
+          "transparentOuterGutter": 48,
+          "cornerRadius": 84,
+          "antiAlias": "4x supersampled mask"
+        }
+      },
+      "colorProfile": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "processedAt": "2026-11-30T23:56:24+08:00",
+      "approvedAt": "2026-11-30T23:56:51+08:00",
+      "verification": "approved-user-processed-reference",
+      "officialArtwork": false,
+      "confidence": "high",
+      "evidence": "Green screaming figure matches the project's green internal Hakobito slot; this does not establish an official role-color mapping.",
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "stableId": "ST-HAKOBITO-04",
+      "appliesTo": [
+        "ST-HAKOBITO-04"
+      ],
+      "detectedAssetType": "story-tile",
+      "importedPng": "assets/story-tiles/imported/ST-HAKOBITO-04-imported.png",
+      "importedSvg": "assets/story-tiles/imported/svg/ST-HAKOBITO-04-imported.svg",
+      "sha256": "0794770EAB45DC42E375D7C78275712DB8B91554A0666B2ED100E14822DB0224",
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\hakobito_blue.png",
+      "sourceHash": "336FF2127EA8E4B35A0553AF498F438D85135F809EE2CB1F345672F9FB469E27",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "sourceType": "user-processed-reference",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "transform": {
+        "rotation": 0,
+        "perspectiveQuad": null,
+        "outputCanvas": {
+          "designWidth": 720,
+          "designHeight": 720,
+          "exportWidth": 1440,
+          "exportHeight": 1440
+        },
+        "resizeMode": "contain-to-inner-square-without-stretch",
+        "edgeTreatment": {
+          "transparentOuterGutter": 48,
+          "cornerRadius": 84,
+          "antiAlias": "4x supersampled mask"
+        }
+      },
+      "colorProfile": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "processedAt": "2026-11-30T23:56:25+08:00",
+      "approvedAt": "2026-11-30T23:56:51+08:00",
+      "verification": "approved-user-processed-reference",
+      "officialArtwork": false,
+      "confidence": "high",
+      "evidence": "Blue screaming figure matches the project's blue internal Hakobito slot; this does not establish an official role-color mapping.",
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "stableId": "ST-ITEM-01",
+      "appliesTo": [
+        "ST-ITEM-01"
+      ],
+      "detectedAssetType": "story-tile",
+      "importedPng": "assets/story-tiles/imported/ST-ITEM-01-imported.png",
+      "importedSvg": "assets/story-tiles/imported/svg/ST-ITEM-01-imported.svg",
+      "sha256": "201D7626D54339310DCC24632D7ED961EF4935626848C9588A8A6F8293091C97",
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_01_bones.png",
+      "sourceHash": "ADCBADF1551E75A9AC2AD1A0D82045B770D4FB669300A4819FED4D92DF1E7CEB",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "sourceType": "user-processed-reference",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "transform": {
+        "rotation": 0,
+        "perspectiveQuad": null,
+        "outputCanvas": {
+          "designWidth": 720,
+          "designHeight": 720,
+          "exportWidth": 1440,
+          "exportHeight": 1440
+        },
+        "resizeMode": "contain-to-inner-square-without-stretch",
+        "edgeTreatment": {
+          "transparentOuterGutter": 48,
+          "cornerRadius": 84,
+          "antiAlias": "4x supersampled mask"
+        }
+      },
+      "colorProfile": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "processedAt": "2026-11-30T23:56:26+08:00",
+      "approvedAt": "2026-11-30T23:56:51+08:00",
+      "verification": "approved-user-processed-reference",
+      "officialArtwork": false,
+      "confidence": "high",
+      "evidence": "Visual item subject and embedded source ordering both identify Bones.",
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "stableId": "ST-ITEM-02",
+      "appliesTo": [
+        "ST-ITEM-02"
+      ],
+      "detectedAssetType": "story-tile",
+      "importedPng": "assets/story-tiles/imported/ST-ITEM-02-imported.png",
+      "importedSvg": "assets/story-tiles/imported/svg/ST-ITEM-02-imported.svg",
+      "sha256": "4D97508CA546AFDCAB6A769112006685BCC227B196856BAE3FBA3C5A7077B313",
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_02_secret_exit.png",
+      "sourceHash": "D75C61FC489E4950829F4187DB4D486A93A20FFB1961E895603B7AB49FD0BC34",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "sourceType": "user-processed-reference",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "transform": {
+        "rotation": 0,
+        "perspectiveQuad": null,
+        "outputCanvas": {
+          "designWidth": 720,
+          "designHeight": 720,
+          "exportWidth": 1440,
+          "exportHeight": 1440
+        },
+        "resizeMode": "contain-to-inner-square-without-stretch",
+        "edgeTreatment": {
+          "transparentOuterGutter": 48,
+          "cornerRadius": 84,
+          "antiAlias": "4x supersampled mask"
+        }
+      },
+      "colorProfile": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "processedAt": "2026-11-30T23:56:26+08:00",
+      "approvedAt": "2026-11-30T23:56:51+08:00",
+      "verification": "approved-user-processed-reference",
+      "officialArtwork": false,
+      "confidence": "high",
+      "evidence": "Visual item subject and embedded source ordering both identify Secret Exit.",
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "stableId": "ST-ITEM-03",
+      "appliesTo": [
+        "ST-ITEM-03"
+      ],
+      "detectedAssetType": "story-tile",
+      "importedPng": "assets/story-tiles/imported/ST-ITEM-03-imported.png",
+      "importedSvg": "assets/story-tiles/imported/svg/ST-ITEM-03-imported.svg",
+      "sha256": "73A2DC5F2D186564B191114692259883E85BCB1CBAC7C433369106451680F01D",
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_03_safe.png",
+      "sourceHash": "A8B73D4F855DA29C4F8381A37692516F84DE5FB1544202419717F3C8C1601230",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "sourceType": "user-processed-reference",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "transform": {
+        "rotation": 0,
+        "perspectiveQuad": null,
+        "outputCanvas": {
+          "designWidth": 720,
+          "designHeight": 720,
+          "exportWidth": 1440,
+          "exportHeight": 1440
+        },
+        "resizeMode": "contain-to-inner-square-without-stretch",
+        "edgeTreatment": {
+          "transparentOuterGutter": 48,
+          "cornerRadius": 84,
+          "antiAlias": "4x supersampled mask"
+        }
+      },
+      "colorProfile": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "processedAt": "2026-11-30T23:56:27+08:00",
+      "approvedAt": "2026-11-30T23:56:51+08:00",
+      "verification": "approved-user-processed-reference",
+      "officialArtwork": false,
+      "confidence": "high",
+      "evidence": "Visual item subject and embedded source ordering both identify Safe.",
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "stableId": "ST-ITEM-04",
+      "appliesTo": [
+        "ST-ITEM-04"
+      ],
+      "detectedAssetType": "story-tile",
+      "importedPng": "assets/story-tiles/imported/ST-ITEM-04-imported.png",
+      "importedSvg": "assets/story-tiles/imported/svg/ST-ITEM-04-imported.svg",
+      "sha256": "E96B4AC2FEB0E8221911BD4A6C25841CD844BEF0C6A342B776424A2335D3B512",
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_04_key_ring.png",
+      "sourceHash": "07AD6F748E7DD4B8FCA32B8B56FFED16BA56C0532C11FF9F1B5736700F080A30",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "sourceType": "user-processed-reference",
+      "crop": {
+        "x": 0,
+        "y": 6,
+        "width": 360,
+        "height": 360,
+        "coordinateSystem": "source-px"
+      },
+      "transform": {
+        "rotation": 0,
+        "perspectiveQuad": null,
+        "outputCanvas": {
+          "designWidth": 720,
+          "designHeight": 720,
+          "exportWidth": 1440,
+          "exportHeight": 1440
+        },
+        "resizeMode": "contain-to-inner-square-without-stretch",
+        "edgeTreatment": {
+          "transparentOuterGutter": 48,
+          "cornerRadius": 84,
+          "antiAlias": "4x supersampled mask"
+        }
+      },
+      "colorProfile": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "processedAt": "2026-11-30T23:56:28+08:00",
+      "approvedAt": "2026-11-30T23:56:51+08:00",
+      "verification": "approved-user-processed-reference",
+      "officialArtwork": false,
+      "confidence": "high",
+      "evidence": "Visual item subject and embedded source ordering both identify Key Ring.",
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "stableId": "ST-ITEM-05",
+      "appliesTo": [
+        "ST-ITEM-05"
+      ],
+      "detectedAssetType": "story-tile",
+      "importedPng": "assets/story-tiles/imported/ST-ITEM-05-imported.png",
+      "importedSvg": "assets/story-tiles/imported/svg/ST-ITEM-05-imported.svg",
+      "sha256": "944C976757EE12F3047BBEED28BF158DB48292851B3C145AB0E593F9E0D8750F",
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_05_doll_mary.png",
+      "sourceHash": "FFC385F373092F9F4F9B06309DAC69F23597F279DEFEA6B2AE5EECD095E580BB",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "sourceType": "user-processed-reference",
+      "crop": {
+        "x": 0,
+        "y": 6,
+        "width": 360,
+        "height": 360,
+        "coordinateSystem": "source-px"
+      },
+      "transform": {
+        "rotation": 0,
+        "perspectiveQuad": null,
+        "outputCanvas": {
+          "designWidth": 720,
+          "designHeight": 720,
+          "exportWidth": 1440,
+          "exportHeight": 1440
+        },
+        "resizeMode": "contain-to-inner-square-without-stretch",
+        "edgeTreatment": {
+          "transparentOuterGutter": 48,
+          "cornerRadius": 84,
+          "antiAlias": "4x supersampled mask"
+        }
+      },
+      "colorProfile": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "processedAt": "2026-11-30T23:56:30+08:00",
+      "approvedAt": "2026-11-30T23:56:51+08:00",
+      "verification": "approved-user-processed-reference",
+      "officialArtwork": false,
+      "confidence": "high",
+      "evidence": "Visual item subject and embedded source ordering both identify Doll Mary.",
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "stableId": "ST-ITEM-06",
+      "appliesTo": [
+        "ST-ITEM-06"
+      ],
+      "detectedAssetType": "story-tile",
+      "importedPng": "assets/story-tiles/imported/ST-ITEM-06-imported.png",
+      "importedSvg": "assets/story-tiles/imported/svg/ST-ITEM-06-imported.svg",
+      "sha256": "A4C18E72372A3D7E17D6DE164F02B13AAEEFAFA6BDC9133B29A812E2639D76DE",
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_06_fire_extinguisher.png",
+      "sourceHash": "208A3EB09A710ACC92B936DBAE12313BA27314326987656D6AE1D70E839AF524",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "sourceType": "user-processed-reference",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "transform": {
+        "rotation": 0,
+        "perspectiveQuad": null,
+        "outputCanvas": {
+          "designWidth": 720,
+          "designHeight": 720,
+          "exportWidth": 1440,
+          "exportHeight": 1440
+        },
+        "resizeMode": "contain-to-inner-square-without-stretch",
+        "edgeTreatment": {
+          "transparentOuterGutter": 48,
+          "cornerRadius": 84,
+          "antiAlias": "4x supersampled mask"
+        }
+      },
+      "colorProfile": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "processedAt": "2026-11-30T23:56:31+08:00",
+      "approvedAt": "2026-11-30T23:56:51+08:00",
+      "verification": "approved-user-processed-reference",
+      "officialArtwork": false,
+      "confidence": "high",
+      "evidence": "Visual item subject and embedded source ordering both identify Fire Extinguisher.",
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "stableId": "ST-ITEM-07",
+      "appliesTo": [
+        "ST-ITEM-07"
+      ],
+      "detectedAssetType": "story-tile",
+      "importedPng": "assets/story-tiles/imported/ST-ITEM-07-imported.png",
+      "importedSvg": "assets/story-tiles/imported/svg/ST-ITEM-07-imported.svg",
+      "sha256": "C1DE84145D0A813980348FD5FEB437AB9F7DF8CD50E33AD614CFE0B4AC1AF1C0",
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_07_strange_charm.png",
+      "sourceHash": "88D5B26DF351FE039208E84F22AEBBF13F4977E973F5C7B15AD1292DE7F1F564",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "sourceType": "user-processed-reference",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "transform": {
+        "rotation": 0,
+        "perspectiveQuad": null,
+        "outputCanvas": {
+          "designWidth": 720,
+          "designHeight": 720,
+          "exportWidth": 1440,
+          "exportHeight": 1440
+        },
+        "resizeMode": "contain-to-inner-square-without-stretch",
+        "edgeTreatment": {
+          "transparentOuterGutter": 48,
+          "cornerRadius": 84,
+          "antiAlias": "4x supersampled mask"
+        }
+      },
+      "colorProfile": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "processedAt": "2026-11-30T23:56:32+08:00",
+      "approvedAt": "2026-11-30T23:56:51+08:00",
+      "verification": "approved-user-processed-reference",
+      "officialArtwork": false,
+      "confidence": "high",
+      "evidence": "Visual item subject and embedded source ordering both identify Strange Charm.",
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "stableId": "ST-ITEM-08",
+      "appliesTo": [
+        "ST-ITEM-08"
+      ],
+      "detectedAssetType": "story-tile",
+      "importedPng": "assets/story-tiles/imported/ST-ITEM-08-imported.png",
+      "importedSvg": "assets/story-tiles/imported/svg/ST-ITEM-08-imported.svg",
+      "sha256": "66474986F2F6D6EF24087FFC5D7AB7453A98641F3F1D7A4FF0803AE09FBF2D65",
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_08_wooden_stake.png",
+      "sourceHash": "4AE6344F8612756AF15437C69CC9A3945B60996B457EF8EDD548B56A498E217F",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "sourceType": "user-processed-reference",
+      "crop": {
+        "x": 0,
+        "y": 4,
+        "width": 364,
+        "height": 364,
+        "coordinateSystem": "source-px"
+      },
+      "transform": {
+        "rotation": 0,
+        "perspectiveQuad": null,
+        "outputCanvas": {
+          "designWidth": 720,
+          "designHeight": 720,
+          "exportWidth": 1440,
+          "exportHeight": 1440
+        },
+        "resizeMode": "contain-to-inner-square-without-stretch",
+        "edgeTreatment": {
+          "transparentOuterGutter": 48,
+          "cornerRadius": 84,
+          "antiAlias": "4x supersampled mask"
+        }
+      },
+      "colorProfile": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "processedAt": "2026-11-30T23:56:33+08:00",
+      "approvedAt": "2026-11-30T23:56:51+08:00",
+      "verification": "approved-user-processed-reference",
+      "officialArtwork": false,
+      "confidence": "high",
+      "evidence": "Visual item subject and embedded source ordering both identify Wooden Stake.",
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "stableId": "ST-ITEM-09",
+      "appliesTo": [
+        "ST-ITEM-09"
+      ],
+      "detectedAssetType": "story-tile",
+      "importedPng": "assets/story-tiles/imported/ST-ITEM-09-imported.png",
+      "importedSvg": "assets/story-tiles/imported/svg/ST-ITEM-09-imported.svg",
+      "sha256": "A055A3B7657130A181D778C0501672BA9BE491CD3314E4F2A82A0CF743C45E1A",
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_09_rusty_chain.png",
+      "sourceHash": "10DFF890627A0A903A5D608925DCB6FA261B6C24A6EDD0DD26FFF3B1EF05839F",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "sourceType": "user-processed-reference",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "transform": {
+        "rotation": 0,
+        "perspectiveQuad": null,
+        "outputCanvas": {
+          "designWidth": 720,
+          "designHeight": 720,
+          "exportWidth": 1440,
+          "exportHeight": 1440
+        },
+        "resizeMode": "contain-to-inner-square-without-stretch",
+        "edgeTreatment": {
+          "transparentOuterGutter": 48,
+          "cornerRadius": 84,
+          "antiAlias": "4x supersampled mask"
+        }
+      },
+      "colorProfile": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "processedAt": "2026-11-30T23:56:34+08:00",
+      "approvedAt": "2026-11-30T23:56:51+08:00",
+      "verification": "approved-user-processed-reference",
+      "officialArtwork": false,
+      "confidence": "high",
+      "evidence": "Visual item subject and embedded source ordering both identify Rusty Chain.",
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "stableId": "ST-ITEM-10",
+      "appliesTo": [
+        "ST-ITEM-10"
+      ],
+      "detectedAssetType": "story-tile",
+      "importedPng": "assets/story-tiles/imported/ST-ITEM-10-imported.png",
+      "importedSvg": "assets/story-tiles/imported/svg/ST-ITEM-10-imported.svg",
+      "sha256": "61314DB5BB03F9A627C3F3351C8FD130CE8D6E38AC73A9DF2DB9AB1DAE947463",
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_10_gasoline.png",
+      "sourceHash": "B36F8A506BF0974223C68D74801A51AA5C02F0D2EFADB270E95B950FC35D9FA8",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "sourceType": "user-processed-reference",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "transform": {
+        "rotation": 0,
+        "perspectiveQuad": null,
+        "outputCanvas": {
+          "designWidth": 720,
+          "designHeight": 720,
+          "exportWidth": 1440,
+          "exportHeight": 1440
+        },
+        "resizeMode": "contain-to-inner-square-without-stretch",
+        "edgeTreatment": {
+          "transparentOuterGutter": 48,
+          "cornerRadius": 84,
+          "antiAlias": "4x supersampled mask"
+        }
+      },
+      "colorProfile": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "processedAt": "2026-11-30T23:56:35+08:00",
+      "approvedAt": "2026-11-30T23:56:51+08:00",
+      "verification": "approved-user-processed-reference",
+      "officialArtwork": false,
+      "confidence": "high",
+      "evidence": "Visual item subject and embedded source ordering both identify Gasoline.",
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "stableId": "ST-WEAKNESS-01",
+      "appliesTo": [
+        "ST-WEAKNESS-01"
+      ],
+      "detectedAssetType": "story-tile",
+      "importedPng": "assets/story-tiles/imported/ST-WEAKNESS-01-imported.png",
+      "importedSvg": "assets/story-tiles/imported/svg/ST-WEAKNESS-01-imported.svg",
+      "sha256": "E1219E9E35BFE21851AC0E17079887CA6F93E81EA02D975CFDDF57F6918E6C7C",
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\weakness_01_wooden_stake.png",
+      "sourceHash": "7FC8D3811A241005AC62DFD695D0D8683AF9B2168B1A884994961CC98A559930",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "sourceType": "user-processed-reference",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "transform": {
+        "rotation": 0,
+        "perspectiveQuad": null,
+        "outputCanvas": {
+          "designWidth": 720,
+          "designHeight": 720,
+          "exportWidth": 1440,
+          "exportHeight": 1440
+        },
+        "resizeMode": "contain-to-inner-square-without-stretch",
+        "edgeTreatment": {
+          "transparentOuterGutter": 48,
+          "cornerRadius": 84,
+          "antiAlias": "4x supersampled mask"
+        }
+      },
+      "colorProfile": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "processedAt": "2026-11-30T23:56:36+08:00",
+      "approvedAt": "2026-11-30T23:56:51+08:00",
+      "verification": "approved-user-processed-reference",
+      "officialArtwork": false,
+      "confidence": "high",
+      "evidence": "Red-cross treatment over Wooden Stake matches the established Weakness visual category.",
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "stableId": "ST-WEAKNESS-02",
+      "appliesTo": [
+        "ST-WEAKNESS-02"
+      ],
+      "detectedAssetType": "story-tile",
+      "importedPng": "assets/story-tiles/imported/ST-WEAKNESS-02-imported.png",
+      "importedSvg": "assets/story-tiles/imported/svg/ST-WEAKNESS-02-imported.svg",
+      "sha256": "5F96E572137570D370E8F4FBB5EFD408B7BF00EB2042F743BA881BDE6A9FD3A6",
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\weakness_02_rusty_chain.png",
+      "sourceHash": "8A5DAF5D0DEC4E35190C846CEEF423CE88D72AE5B6DF2674751B3EA269956423",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "sourceType": "user-processed-reference",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "transform": {
+        "rotation": 0,
+        "perspectiveQuad": null,
+        "outputCanvas": {
+          "designWidth": 720,
+          "designHeight": 720,
+          "exportWidth": 1440,
+          "exportHeight": 1440
+        },
+        "resizeMode": "contain-to-inner-square-without-stretch",
+        "edgeTreatment": {
+          "transparentOuterGutter": 48,
+          "cornerRadius": 84,
+          "antiAlias": "4x supersampled mask"
+        }
+      },
+      "colorProfile": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "processedAt": "2026-11-30T23:56:37+08:00",
+      "approvedAt": "2026-11-30T23:56:51+08:00",
+      "verification": "approved-user-processed-reference",
+      "officialArtwork": false,
+      "confidence": "high",
+      "evidence": "Red-cross treatment over Rusty Chain matches the established Weakness visual category.",
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "stableId": "ST-WEAKNESS-03",
+      "appliesTo": [
+        "ST-WEAKNESS-03"
+      ],
+      "detectedAssetType": "story-tile",
+      "importedPng": "assets/story-tiles/imported/ST-WEAKNESS-03-imported.png",
+      "importedSvg": "assets/story-tiles/imported/svg/ST-WEAKNESS-03-imported.svg",
+      "sha256": "D6C3B430C204B0034A8803CA066EE6B38230528BEBFAC10F895BFCEEE1229A15",
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\weakness_03_gasoline.png",
+      "sourceHash": "6D12956EAA2BB26341A798CF54A817F4571DA228B438090646D7290A4F775E6E",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "sourceType": "user-processed-reference",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "transform": {
+        "rotation": 0,
+        "perspectiveQuad": null,
+        "outputCanvas": {
+          "designWidth": 720,
+          "designHeight": 720,
+          "exportWidth": 1440,
+          "exportHeight": 1440
+        },
+        "resizeMode": "contain-to-inner-square-without-stretch",
+        "edgeTreatment": {
+          "transparentOuterGutter": 48,
+          "cornerRadius": 84,
+          "antiAlias": "4x supersampled mask"
+        }
+      },
+      "colorProfile": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "processedAt": "2026-11-30T23:56:38+08:00",
+      "approvedAt": "2026-11-30T23:56:51+08:00",
+      "verification": "approved-user-processed-reference",
+      "officialArtwork": false,
+      "confidence": "high",
+      "evidence": "Red-cross treatment over Gasoline matches the established Weakness visual category.",
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "stableId": "M01",
+      "appliesTo": [
+        "M01"
+      ],
+      "detectedAssetType": "marker",
+      "importedPng": "assets/markers/imported/M01-door-barrier-imported.png",
+      "importedSvg": "assets/markers/imported/svg/M01-door-barrier-imported.svg",
+      "sha256": "3FD2011C8B2BA0D0B1E5732740E002A1D805FCF99EF2A888C475D436C25963B8",
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\vector-renders\\door_barrier.png",
+      "sourceHash": "FB6EDA616AE9C1EFBDD09EB7C0C333EC8A4E625404621ED2667D6B4E1EF44667",
+      "outputSize": [
+        1440,
+        520
+      ],
+      "sourceType": "user-processed-reference",
+      "crop": {
+        "x": 6,
+        "y": 15,
+        "width": 666,
+        "height": 300,
+        "coordinateSystem": "source-px-after-alpha-trim"
+      },
+      "transform": {
+        "rotation": 0,
+        "perspectiveQuad": null,
+        "outputCanvas": {
+          "designWidth": 720,
+          "designHeight": 260,
+          "exportWidth": 1440,
+          "exportHeight": 520
+        },
+        "resizeMode": "contain-with-transparent-padding-without-stretch",
+        "edgeTreatment": {
+          "backgroundRemoval": "luminance soft-key",
+          "alphaFeather": "source-resolution threshold",
+          "outerPadding": 16
+        }
+      },
+      "colorProfile": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "processedAt": "2026-11-30T23:56:39+08:00",
+      "approvedAt": "2026-11-30T23:56:51+08:00",
+      "verification": "approved-user-processed-reference",
+      "officialArtwork": false,
+      "confidence": "high",
+      "evidence": "Single dark horizontal barrier with bright background; object silhouette is fully visible.",
+      "limitations": "The source is a vector/raster page composite. Light background and contact shadow were removed non-generatively; physical size and print bleed remain pending."
+    }
+  ]
+}

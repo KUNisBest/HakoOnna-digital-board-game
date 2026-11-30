@@ -1,0 +1,1102 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-30T23:56:39+08:00",
+  "sourceRoot": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材",
+  "sourcePolicy": "Desktop originals read-only; selected canonical inputs copied byte-for-byte into import-review/source.",
+  "scannedImageCount": 44,
+  "selectedSourceCount": 21,
+  "inventory": [
+    {
+      "originalName": "contact-final.png",
+      "relativePath": "contact-final.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\contact-final.png",
+      "width": 1600,
+      "height": 2820,
+      "format": "PNG",
+      "mode": "RGB",
+      "alphaRange": null,
+      "modifiedAt": "2026-11-27T00:02:28+08:00",
+      "fileSize": 4110473,
+      "sha256": "9FD1A4FB59E6B8545AD0BD3737BA9992F743BD9AC077B6D7E2ABD04C641E3C76",
+      "sourceType": "user-provided-contact-sheet",
+      "variant": "overview",
+      "selectedForProcessing": false,
+      "limitations": "Overview only; not an independent component source.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "contact-source.png",
+      "relativePath": "contact-source.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\contact-source.png",
+      "width": 1400,
+      "height": 1650,
+      "format": "PNG",
+      "mode": "RGB",
+      "alphaRange": null,
+      "modifiedAt": "2026-11-27T00:02:18+08:00",
+      "fileSize": 369374,
+      "sha256": "4FE53326FF2316855222857A2538E3822FF93C55790A9CDE8D3B077EF0D9892E",
+      "sourceType": "user-provided-contact-sheet",
+      "variant": "overview",
+      "selectedForProcessing": false,
+      "limitations": "Overview only; not an independent component source.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "empty_tile.png",
+      "relativePath": "enhanced-4x/empty_tile.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\empty_tile.png",
+      "width": 396,
+      "height": 396,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:26+08:00",
+      "fileSize": 253965,
+      "sha256": "610ADA9B19FB3CC450D04E0ADC07FF745B8F298AC219350FF2BC0F78F34F9033",
+      "sourceType": "user-processed-reference",
+      "variant": "AI-upscaled-4x",
+      "selectedForProcessing": true,
+      "limitations": "Real-ESRGAN may have reconstructed small surface texture; no text-bearing objects were in this subset.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "hako_onna_story_tile.png",
+      "relativePath": "enhanced-4x/hako_onna_story_tile.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\hako_onna_story_tile.png",
+      "width": 372,
+      "height": 372,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:26+08:00",
+      "fileSize": 213662,
+      "sha256": "FB6CF6D43517C5A78B7A84FF0AB3F6D5E42AE78726BC789406465284D141F9FC",
+      "sourceType": "user-processed-reference",
+      "variant": "AI-upscaled-4x",
+      "selectedForProcessing": true,
+      "limitations": "Real-ESRGAN may have reconstructed small surface texture; no text-bearing objects were in this subset.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "hakobito_blue.png",
+      "relativePath": "enhanced-4x/hakobito_blue.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\hakobito_blue.png",
+      "width": 372,
+      "height": 372,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:26+08:00",
+      "fileSize": 239997,
+      "sha256": "336FF2127EA8E4B35A0553AF498F438D85135F809EE2CB1F345672F9FB469E27",
+      "sourceType": "user-processed-reference",
+      "variant": "AI-upscaled-4x",
+      "selectedForProcessing": true,
+      "limitations": "Real-ESRGAN may have reconstructed small surface texture; no text-bearing objects were in this subset.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "hakobito_gold.png",
+      "relativePath": "enhanced-4x/hakobito_gold.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\hakobito_gold.png",
+      "width": 372,
+      "height": 372,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:26+08:00",
+      "fileSize": 243212,
+      "sha256": "528367FD355EAAACFCF898B494A384EE50601A05E25533E7B5441E12B2E3A43F",
+      "sourceType": "user-processed-reference",
+      "variant": "AI-upscaled-4x",
+      "selectedForProcessing": true,
+      "limitations": "Real-ESRGAN may have reconstructed small surface texture; no text-bearing objects were in this subset.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "hakobito_gray.png",
+      "relativePath": "enhanced-4x/hakobito_gray.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\hakobito_gray.png",
+      "width": 372,
+      "height": 372,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:26+08:00",
+      "fileSize": 223011,
+      "sha256": "9C251BDCFB25413D81D171E20A55374B38F6397AD2A8F7AFD134AB05552C99CC",
+      "sourceType": "user-processed-reference",
+      "variant": "AI-upscaled-4x",
+      "selectedForProcessing": true,
+      "limitations": "Real-ESRGAN may have reconstructed small surface texture; no text-bearing objects were in this subset.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "hakobito_green.png",
+      "relativePath": "enhanced-4x/hakobito_green.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\hakobito_green.png",
+      "width": 372,
+      "height": 372,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:26+08:00",
+      "fileSize": 237858,
+      "sha256": "50FB4908F83E68B12C08F9A1BFC257BD8A11492AEBC504EB1274D0EFF89052A7",
+      "sourceType": "user-processed-reference",
+      "variant": "AI-upscaled-4x",
+      "selectedForProcessing": true,
+      "limitations": "Real-ESRGAN may have reconstructed small surface texture; no text-bearing objects were in this subset.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "item_01_bones.png",
+      "relativePath": "enhanced-4x/item_01_bones.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_01_bones.png",
+      "width": 372,
+      "height": 372,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:26+08:00",
+      "fileSize": 216546,
+      "sha256": "ADCBADF1551E75A9AC2AD1A0D82045B770D4FB669300A4819FED4D92DF1E7CEB",
+      "sourceType": "user-processed-reference",
+      "variant": "AI-upscaled-4x",
+      "selectedForProcessing": true,
+      "limitations": "Real-ESRGAN may have reconstructed small surface texture; no text-bearing objects were in this subset.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "item_02_secret_exit.png",
+      "relativePath": "enhanced-4x/item_02_secret_exit.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_02_secret_exit.png",
+      "width": 372,
+      "height": 372,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:26+08:00",
+      "fileSize": 201346,
+      "sha256": "D75C61FC489E4950829F4187DB4D486A93A20FFB1961E895603B7AB49FD0BC34",
+      "sourceType": "user-processed-reference",
+      "variant": "AI-upscaled-4x",
+      "selectedForProcessing": true,
+      "limitations": "Real-ESRGAN may have reconstructed small surface texture; no text-bearing objects were in this subset.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "item_03_safe.png",
+      "relativePath": "enhanced-4x/item_03_safe.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_03_safe.png",
+      "width": 372,
+      "height": 372,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:26+08:00",
+      "fileSize": 217619,
+      "sha256": "A8B73D4F855DA29C4F8381A37692516F84DE5FB1544202419717F3C8C1601230",
+      "sourceType": "user-processed-reference",
+      "variant": "AI-upscaled-4x",
+      "selectedForProcessing": true,
+      "limitations": "Real-ESRGAN may have reconstructed small surface texture; no text-bearing objects were in this subset.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "item_04_key_ring.png",
+      "relativePath": "enhanced-4x/item_04_key_ring.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_04_key_ring.png",
+      "width": 360,
+      "height": 372,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:26+08:00",
+      "fileSize": 223543,
+      "sha256": "07AD6F748E7DD4B8FCA32B8B56FFED16BA56C0532C11FF9F1B5736700F080A30",
+      "sourceType": "user-processed-reference",
+      "variant": "AI-upscaled-4x",
+      "selectedForProcessing": true,
+      "limitations": "Real-ESRGAN may have reconstructed small surface texture; no text-bearing objects were in this subset.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "item_05_doll_mary.png",
+      "relativePath": "enhanced-4x/item_05_doll_mary.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_05_doll_mary.png",
+      "width": 360,
+      "height": 372,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:26+08:00",
+      "fileSize": 232987,
+      "sha256": "FFC385F373092F9F4F9B06309DAC69F23597F279DEFEA6B2AE5EECD095E580BB",
+      "sourceType": "user-processed-reference",
+      "variant": "AI-upscaled-4x",
+      "selectedForProcessing": true,
+      "limitations": "Real-ESRGAN may have reconstructed small surface texture; no text-bearing objects were in this subset.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "item_06_fire_extinguisher.png",
+      "relativePath": "enhanced-4x/item_06_fire_extinguisher.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_06_fire_extinguisher.png",
+      "width": 372,
+      "height": 372,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:26+08:00",
+      "fileSize": 221060,
+      "sha256": "208A3EB09A710ACC92B936DBAE12313BA27314326987656D6AE1D70E839AF524",
+      "sourceType": "user-processed-reference",
+      "variant": "AI-upscaled-4x",
+      "selectedForProcessing": true,
+      "limitations": "Real-ESRGAN may have reconstructed small surface texture; no text-bearing objects were in this subset.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "item_07_strange_charm.png",
+      "relativePath": "enhanced-4x/item_07_strange_charm.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_07_strange_charm.png",
+      "width": 372,
+      "height": 372,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:26+08:00",
+      "fileSize": 240204,
+      "sha256": "88D5B26DF351FE039208E84F22AEBBF13F4977E973F5C7B15AD1292DE7F1F564",
+      "sourceType": "user-processed-reference",
+      "variant": "AI-upscaled-4x",
+      "selectedForProcessing": true,
+      "limitations": "Real-ESRGAN may have reconstructed small surface texture; no text-bearing objects were in this subset.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "item_08_wooden_stake.png",
+      "relativePath": "enhanced-4x/item_08_wooden_stake.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_08_wooden_stake.png",
+      "width": 364,
+      "height": 372,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:26+08:00",
+      "fileSize": 186379,
+      "sha256": "4AE6344F8612756AF15437C69CC9A3945B60996B457EF8EDD548B56A498E217F",
+      "sourceType": "user-processed-reference",
+      "variant": "AI-upscaled-4x",
+      "selectedForProcessing": true,
+      "limitations": "Real-ESRGAN may have reconstructed small surface texture; no text-bearing objects were in this subset.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "item_09_rusty_chain.png",
+      "relativePath": "enhanced-4x/item_09_rusty_chain.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_09_rusty_chain.png",
+      "width": 372,
+      "height": 372,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:26+08:00",
+      "fileSize": 259399,
+      "sha256": "10DFF890627A0A903A5D608925DCB6FA261B6C24A6EDD0DD26FFF3B1EF05839F",
+      "sourceType": "user-processed-reference",
+      "variant": "AI-upscaled-4x",
+      "selectedForProcessing": true,
+      "limitations": "Real-ESRGAN may have reconstructed small surface texture; no text-bearing objects were in this subset.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "item_10_gasoline.png",
+      "relativePath": "enhanced-4x/item_10_gasoline.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_10_gasoline.png",
+      "width": 372,
+      "height": 372,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:26+08:00",
+      "fileSize": 232968,
+      "sha256": "B36F8A506BF0974223C68D74801A51AA5C02F0D2EFADB270E95B950FC35D9FA8",
+      "sourceType": "user-processed-reference",
+      "variant": "AI-upscaled-4x",
+      "selectedForProcessing": true,
+      "limitations": "Real-ESRGAN may have reconstructed small surface texture; no text-bearing objects were in this subset.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "weakness_01_wooden_stake.png",
+      "relativePath": "enhanced-4x/weakness_01_wooden_stake.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\weakness_01_wooden_stake.png",
+      "width": 372,
+      "height": 372,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:26+08:00",
+      "fileSize": 206825,
+      "sha256": "7FC8D3811A241005AC62DFD695D0D8683AF9B2168B1A884994961CC98A559930",
+      "sourceType": "user-processed-reference",
+      "variant": "AI-upscaled-4x",
+      "selectedForProcessing": true,
+      "limitations": "Real-ESRGAN may have reconstructed small surface texture; no text-bearing objects were in this subset.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "weakness_02_rusty_chain.png",
+      "relativePath": "enhanced-4x/weakness_02_rusty_chain.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\weakness_02_rusty_chain.png",
+      "width": 372,
+      "height": 372,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:26+08:00",
+      "fileSize": 233413,
+      "sha256": "8A5DAF5D0DEC4E35190C846CEEF423CE88D72AE5B6DF2674751B3EA269956423",
+      "sourceType": "user-processed-reference",
+      "variant": "AI-upscaled-4x",
+      "selectedForProcessing": true,
+      "limitations": "Real-ESRGAN may have reconstructed small surface texture; no text-bearing objects were in this subset.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "weakness_03_gasoline.png",
+      "relativePath": "enhanced-4x/weakness_03_gasoline.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\weakness_03_gasoline.png",
+      "width": 372,
+      "height": 372,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:26+08:00",
+      "fileSize": 209894,
+      "sha256": "6D12956EAA2BB26341A798CF54A817F4571DA228B438090646D7290A4F775E6E",
+      "sourceType": "user-processed-reference",
+      "variant": "AI-upscaled-4x",
+      "selectedForProcessing": true,
+      "limitations": "Real-ESRGAN may have reconstructed small surface texture; no text-bearing objects were in this subset.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "door_barrier.png",
+      "relativePath": "source/door_barrier.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\source\\door_barrier.png",
+      "width": 685,
+      "height": 324,
+      "format": "PNG",
+      "mode": "RGB",
+      "alphaRange": null,
+      "modifiedAt": "2026-11-27T00:02:18+08:00",
+      "fileSize": 33617,
+      "sha256": "FB6EDA616AE9C1EFBDD09EB7C0C333EC8A4E625404621ED2667D6B4E1EF44667",
+      "sourceType": "user-processed-reference",
+      "variant": "native-extract-or-vector-render",
+      "selectedForProcessing": false,
+      "limitations": "Native low-resolution extract or duplicate of the selected vector-render copy.",
+      "exactDuplicateGroup": "FB6EDA616AE9C1EFBDD09EB7C0C333EC8A4E625404621ED2667D6B4E1EF44667"
+    },
+    {
+      "originalName": "empty_tile.png",
+      "relativePath": "source/empty_tile.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\source\\empty_tile.png",
+      "width": 99,
+      "height": 99,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:18+08:00",
+      "fileSize": 18689,
+      "sha256": "B4E0F7EE418A94A55995A803AA7036C13F9E8D1AE99E39374B71E6958DF15F78",
+      "sourceType": "user-processed-reference",
+      "variant": "native-extract-or-vector-render",
+      "selectedForProcessing": false,
+      "limitations": "Native low-resolution extract or duplicate of the selected vector-render copy.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "hako_onna_story_tile.png",
+      "relativePath": "source/hako_onna_story_tile.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\source\\hako_onna_story_tile.png",
+      "width": 93,
+      "height": 93,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:18+08:00",
+      "fileSize": 11389,
+      "sha256": "EE64E3E4F332B832D9178A8F972411A48899169C18581E983AA7F13CEB8D773B",
+      "sourceType": "user-processed-reference",
+      "variant": "native-extract-or-vector-render",
+      "selectedForProcessing": false,
+      "limitations": "Native low-resolution extract or duplicate of the selected vector-render copy.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "hakobito_blue.png",
+      "relativePath": "source/hakobito_blue.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\source\\hakobito_blue.png",
+      "width": 93,
+      "height": 93,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:18+08:00",
+      "fileSize": 22195,
+      "sha256": "EC20D8E820F97E66957DD7BB321D5867AA98C772739FFAB81D4F58DFF1CCC911",
+      "sourceType": "user-processed-reference",
+      "variant": "native-extract-or-vector-render",
+      "selectedForProcessing": false,
+      "limitations": "Native low-resolution extract or duplicate of the selected vector-render copy.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "hakobito_gold.png",
+      "relativePath": "source/hakobito_gold.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\source\\hakobito_gold.png",
+      "width": 93,
+      "height": 93,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:18+08:00",
+      "fileSize": 22584,
+      "sha256": "169B302538E0B767F513424D31575FC65C000BD3023BA8C49900BE2CA5DA6F86",
+      "sourceType": "user-processed-reference",
+      "variant": "native-extract-or-vector-render",
+      "selectedForProcessing": false,
+      "limitations": "Native low-resolution extract or duplicate of the selected vector-render copy.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "hakobito_gray.png",
+      "relativePath": "source/hakobito_gray.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\source\\hakobito_gray.png",
+      "width": 93,
+      "height": 93,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:18+08:00",
+      "fileSize": 11426,
+      "sha256": "884470AECCCDD862FB1158C531C4F43F568B5C5F597EB600C0551CF3CCB6BA57",
+      "sourceType": "user-processed-reference",
+      "variant": "native-extract-or-vector-render",
+      "selectedForProcessing": false,
+      "limitations": "Native low-resolution extract or duplicate of the selected vector-render copy.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "hakobito_green.png",
+      "relativePath": "source/hakobito_green.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\source\\hakobito_green.png",
+      "width": 93,
+      "height": 93,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:18+08:00",
+      "fileSize": 17961,
+      "sha256": "BD37D0EE957A6A0F26719ED7E706B226667C732C8BA862690646650C98EFF820",
+      "sourceType": "user-processed-reference",
+      "variant": "native-extract-or-vector-render",
+      "selectedForProcessing": false,
+      "limitations": "Native low-resolution extract or duplicate of the selected vector-render copy.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "item_01_bones.png",
+      "relativePath": "source/item_01_bones.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\source\\item_01_bones.png",
+      "width": 93,
+      "height": 93,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:18+08:00",
+      "fileSize": 17740,
+      "sha256": "941787847226E7CF43D0CEB60EA14FDBAC5A48F38643441BB7855CEAD0B37852",
+      "sourceType": "user-processed-reference",
+      "variant": "native-extract-or-vector-render",
+      "selectedForProcessing": false,
+      "limitations": "Native low-resolution extract or duplicate of the selected vector-render copy.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "item_02_secret_exit.png",
+      "relativePath": "source/item_02_secret_exit.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\source\\item_02_secret_exit.png",
+      "width": 93,
+      "height": 93,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:18+08:00",
+      "fileSize": 12160,
+      "sha256": "3FC2924D65A0307675CD1EB19F8739CCAAB7B8AD9B91A74CA41A5FB8BF0B8968",
+      "sourceType": "user-processed-reference",
+      "variant": "native-extract-or-vector-render",
+      "selectedForProcessing": false,
+      "limitations": "Native low-resolution extract or duplicate of the selected vector-render copy.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "item_03_safe.png",
+      "relativePath": "source/item_03_safe.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\source\\item_03_safe.png",
+      "width": 93,
+      "height": 93,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:18+08:00",
+      "fileSize": 13244,
+      "sha256": "F9E9CA6AD4B6E287838E7569BB8A9821E365414DCF6573D81559EBE8E020555D",
+      "sourceType": "user-processed-reference",
+      "variant": "native-extract-or-vector-render",
+      "selectedForProcessing": false,
+      "limitations": "Native low-resolution extract or duplicate of the selected vector-render copy.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "item_04_key_ring.png",
+      "relativePath": "source/item_04_key_ring.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\source\\item_04_key_ring.png",
+      "width": 90,
+      "height": 93,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:18+08:00",
+      "fileSize": 9929,
+      "sha256": "4E338DB36C1779507F639D8DB84F70E2DBA70B4908E50973DF11F5709C5800E7",
+      "sourceType": "user-processed-reference",
+      "variant": "native-extract-or-vector-render",
+      "selectedForProcessing": false,
+      "limitations": "Native low-resolution extract or duplicate of the selected vector-render copy.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "item_05_doll_mary.png",
+      "relativePath": "source/item_05_doll_mary.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\source\\item_05_doll_mary.png",
+      "width": 90,
+      "height": 93,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:18+08:00",
+      "fileSize": 16827,
+      "sha256": "99633CC83B1B783E43E17E6172B5558672580640360313E54F4BF095C078F2E7",
+      "sourceType": "user-processed-reference",
+      "variant": "native-extract-or-vector-render",
+      "selectedForProcessing": false,
+      "limitations": "Native low-resolution extract or duplicate of the selected vector-render copy.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "item_06_fire_extinguisher.png",
+      "relativePath": "source/item_06_fire_extinguisher.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\source\\item_06_fire_extinguisher.png",
+      "width": 93,
+      "height": 93,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:18+08:00",
+      "fileSize": 13473,
+      "sha256": "8F29282EA045ED8C4A3E65E247DB09A3C73B18B6B7D2D7B91E8AA874ED24D1E1",
+      "sourceType": "user-processed-reference",
+      "variant": "native-extract-or-vector-render",
+      "selectedForProcessing": false,
+      "limitations": "Native low-resolution extract or duplicate of the selected vector-render copy.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "item_07_strange_charm.png",
+      "relativePath": "source/item_07_strange_charm.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\source\\item_07_strange_charm.png",
+      "width": 93,
+      "height": 93,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:18+08:00",
+      "fileSize": 15449,
+      "sha256": "B83813FE8264C9BF66B436F683FB1FD20E86C20C782C0F6CD56E67C38E8AF05B",
+      "sourceType": "user-processed-reference",
+      "variant": "native-extract-or-vector-render",
+      "selectedForProcessing": false,
+      "limitations": "Native low-resolution extract or duplicate of the selected vector-render copy.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "item_08_wooden_stake.png",
+      "relativePath": "source/item_08_wooden_stake.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\source\\item_08_wooden_stake.png",
+      "width": 91,
+      "height": 93,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:18+08:00",
+      "fileSize": 10007,
+      "sha256": "306CDC49C57F18BC430F64848E522755B020C5E70124CBBE45B3C0364511F406",
+      "sourceType": "user-processed-reference",
+      "variant": "native-extract-or-vector-render",
+      "selectedForProcessing": false,
+      "limitations": "Native low-resolution extract or duplicate of the selected vector-render copy.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "item_09_rusty_chain.png",
+      "relativePath": "source/item_09_rusty_chain.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\source\\item_09_rusty_chain.png",
+      "width": 93,
+      "height": 93,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:18+08:00",
+      "fileSize": 12109,
+      "sha256": "D642E4CACA7CDD669F19D4C61668B4F9599E27BCA4139505FAA37080067AB1A2",
+      "sourceType": "user-processed-reference",
+      "variant": "native-extract-or-vector-render",
+      "selectedForProcessing": false,
+      "limitations": "Native low-resolution extract or duplicate of the selected vector-render copy.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "item_10_gasoline.png",
+      "relativePath": "source/item_10_gasoline.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\source\\item_10_gasoline.png",
+      "width": 93,
+      "height": 93,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:18+08:00",
+      "fileSize": 12716,
+      "sha256": "C0F1222D658A7A6939644A8A45F015A6EA23F8F7AEA21B379A437E45A4EFD314",
+      "sourceType": "user-processed-reference",
+      "variant": "native-extract-or-vector-render",
+      "selectedForProcessing": false,
+      "limitations": "Native low-resolution extract or duplicate of the selected vector-render copy.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "visitor_pawns_4.png",
+      "relativePath": "source/visitor_pawns_4.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\source\\visitor_pawns_4.png",
+      "width": 863,
+      "height": 364,
+      "format": "PNG",
+      "mode": "RGB",
+      "alphaRange": null,
+      "modifiedAt": "2026-11-27T00:02:18+08:00",
+      "fileSize": 91504,
+      "sha256": "B38883AC28322472ED0B271F7B16B9CDB056DE1EDC84E466B03F4E70F127C71D",
+      "sourceType": "user-processed-reference",
+      "variant": "native-extract-or-vector-render",
+      "selectedForProcessing": false,
+      "limitations": "Native low-resolution extract or duplicate of the selected vector-render copy.",
+      "exactDuplicateGroup": "B38883AC28322472ED0B271F7B16B9CDB056DE1EDC84E466B03F4E70F127C71D"
+    },
+    {
+      "originalName": "weakness_01_wooden_stake.png",
+      "relativePath": "source/weakness_01_wooden_stake.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\source\\weakness_01_wooden_stake.png",
+      "width": 93,
+      "height": 93,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:18+08:00",
+      "fileSize": 18926,
+      "sha256": "265BD924F29FAAECED91420AB276A95B9300F27506E0520A2C51261B9E45D2AA",
+      "sourceType": "user-processed-reference",
+      "variant": "native-extract-or-vector-render",
+      "selectedForProcessing": false,
+      "limitations": "Native low-resolution extract or duplicate of the selected vector-render copy.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "weakness_02_rusty_chain.png",
+      "relativePath": "source/weakness_02_rusty_chain.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\source\\weakness_02_rusty_chain.png",
+      "width": 93,
+      "height": 93,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:18+08:00",
+      "fileSize": 19085,
+      "sha256": "AD696C5C9932873A485F584916BC6478B3946DBD15E880DFE2FC5DE6462537CC",
+      "sourceType": "user-processed-reference",
+      "variant": "native-extract-or-vector-render",
+      "selectedForProcessing": false,
+      "limitations": "Native low-resolution extract or duplicate of the selected vector-render copy.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "weakness_03_gasoline.png",
+      "relativePath": "source/weakness_03_gasoline.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\source\\weakness_03_gasoline.png",
+      "width": 93,
+      "height": 93,
+      "format": "PNG",
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ],
+      "modifiedAt": "2026-11-27T00:02:18+08:00",
+      "fileSize": 18182,
+      "sha256": "0A3A32DE91E59BE46C61F5601DC95A98C58BEB33EFB2A0B9365296C1D0EF2D62",
+      "sourceType": "user-processed-reference",
+      "variant": "native-extract-or-vector-render",
+      "selectedForProcessing": false,
+      "limitations": "Native low-resolution extract or duplicate of the selected vector-render copy.",
+      "exactDuplicateGroup": null
+    },
+    {
+      "originalName": "door_barrier.png",
+      "relativePath": "vector-renders/door_barrier.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\vector-renders\\door_barrier.png",
+      "width": 685,
+      "height": 324,
+      "format": "PNG",
+      "mode": "RGB",
+      "alphaRange": null,
+      "modifiedAt": "2026-11-27T00:02:18+08:00",
+      "fileSize": 33617,
+      "sha256": "FB6EDA616AE9C1EFBDD09EB7C0C333EC8A4E625404621ED2667D6B4E1EF44667",
+      "sourceType": "user-processed-reference",
+      "variant": "600dpi-vector-render",
+      "selectedForProcessing": true,
+      "limitations": "Vector/raster composite cropped from the page; embedded background and drop shadow must be removed.",
+      "exactDuplicateGroup": "FB6EDA616AE9C1EFBDD09EB7C0C333EC8A4E625404621ED2667D6B4E1EF44667"
+    },
+    {
+      "originalName": "visitor_pawns_4.png",
+      "relativePath": "vector-renders/visitor_pawns_4.png",
+      "absolutePath": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\vector-renders\\visitor_pawns_4.png",
+      "width": 863,
+      "height": 364,
+      "format": "PNG",
+      "mode": "RGB",
+      "alphaRange": null,
+      "modifiedAt": "2026-11-27T00:02:18+08:00",
+      "fileSize": 91504,
+      "sha256": "B38883AC28322472ED0B271F7B16B9CDB056DE1EDC84E466B03F4E70F127C71D",
+      "sourceType": "user-processed-reference",
+      "variant": "600dpi-vector-render",
+      "selectedForProcessing": true,
+      "limitations": "Vector/raster composite cropped from the page; embedded background and drop shadow must be removed.",
+      "exactDuplicateGroup": "B38883AC28322472ED0B271F7B16B9CDB056DE1EDC84E466B03F4E70F127C71D"
+    }
+  ],
+  "exactDuplicateGroups": [
+    {
+      "sha256": "B38883AC28322472ED0B271F7B16B9CDB056DE1EDC84E466B03F4E70F127C71D",
+      "paths": [
+        "source/visitor_pawns_4.png",
+        "vector-renders/visitor_pawns_4.png"
+      ]
+    },
+    {
+      "sha256": "FB6EDA616AE9C1EFBDD09EB7C0C333EC8A4E625404621ED2667D6B4E1EF44667",
+      "paths": [
+        "source/door_barrier.png",
+        "vector-renders/door_barrier.png"
+      ]
+    }
+  ],
+  "versionGroups": [
+    {
+      "name": "door_barrier",
+      "paths": [
+        "source/door_barrier.png",
+        "vector-renders/door_barrier.png"
+      ],
+      "relationship": "native/low-resolution extract, 4x enhanced version, and/or vector render of the same component"
+    },
+    {
+      "name": "empty_tile",
+      "paths": [
+        "enhanced-4x/empty_tile.png",
+        "source/empty_tile.png"
+      ],
+      "relationship": "native/low-resolution extract, 4x enhanced version, and/or vector render of the same component"
+    },
+    {
+      "name": "hako_onna_story_tile",
+      "paths": [
+        "enhanced-4x/hako_onna_story_tile.png",
+        "source/hako_onna_story_tile.png"
+      ],
+      "relationship": "native/low-resolution extract, 4x enhanced version, and/or vector render of the same component"
+    },
+    {
+      "name": "hakobito_blue",
+      "paths": [
+        "enhanced-4x/hakobito_blue.png",
+        "source/hakobito_blue.png"
+      ],
+      "relationship": "native/low-resolution extract, 4x enhanced version, and/or vector render of the same component"
+    },
+    {
+      "name": "hakobito_gold",
+      "paths": [
+        "enhanced-4x/hakobito_gold.png",
+        "source/hakobito_gold.png"
+      ],
+      "relationship": "native/low-resolution extract, 4x enhanced version, and/or vector render of the same component"
+    },
+    {
+      "name": "hakobito_gray",
+      "paths": [
+        "enhanced-4x/hakobito_gray.png",
+        "source/hakobito_gray.png"
+      ],
+      "relationship": "native/low-resolution extract, 4x enhanced version, and/or vector render of the same component"
+    },
+    {
+      "name": "hakobito_green",
+      "paths": [
+        "enhanced-4x/hakobito_green.png",
+        "source/hakobito_green.png"
+      ],
+      "relationship": "native/low-resolution extract, 4x enhanced version, and/or vector render of the same component"
+    },
+    {
+      "name": "item_01_bones",
+      "paths": [
+        "enhanced-4x/item_01_bones.png",
+        "source/item_01_bones.png"
+      ],
+      "relationship": "native/low-resolution extract, 4x enhanced version, and/or vector render of the same component"
+    },
+    {
+      "name": "item_02_secret_exit",
+      "paths": [
+        "enhanced-4x/item_02_secret_exit.png",
+        "source/item_02_secret_exit.png"
+      ],
+      "relationship": "native/low-resolution extract, 4x enhanced version, and/or vector render of the same component"
+    },
+    {
+      "name": "item_03_safe",
+      "paths": [
+        "enhanced-4x/item_03_safe.png",
+        "source/item_03_safe.png"
+      ],
+      "relationship": "native/low-resolution extract, 4x enhanced version, and/or vector render of the same component"
+    },
+    {
+      "name": "item_04_key_ring",
+      "paths": [
+        "enhanced-4x/item_04_key_ring.png",
+        "source/item_04_key_ring.png"
+      ],
+      "relationship": "native/low-resolution extract, 4x enhanced version, and/or vector render of the same component"
+    },
+    {
+      "name": "item_05_doll_mary",
+      "paths": [
+        "enhanced-4x/item_05_doll_mary.png",
+        "source/item_05_doll_mary.png"
+      ],
+      "relationship": "native/low-resolution extract, 4x enhanced version, and/or vector render of the same component"
+    },
+    {
+      "name": "item_06_fire_extinguisher",
+      "paths": [
+        "enhanced-4x/item_06_fire_extinguisher.png",
+        "source/item_06_fire_extinguisher.png"
+      ],
+      "relationship": "native/low-resolution extract, 4x enhanced version, and/or vector render of the same component"
+    },
+    {
+      "name": "item_07_strange_charm",
+      "paths": [
+        "enhanced-4x/item_07_strange_charm.png",
+        "source/item_07_strange_charm.png"
+      ],
+      "relationship": "native/low-resolution extract, 4x enhanced version, and/or vector render of the same component"
+    },
+    {
+      "name": "item_08_wooden_stake",
+      "paths": [
+        "enhanced-4x/item_08_wooden_stake.png",
+        "source/item_08_wooden_stake.png"
+      ],
+      "relationship": "native/low-resolution extract, 4x enhanced version, and/or vector render of the same component"
+    },
+    {
+      "name": "item_09_rusty_chain",
+      "paths": [
+        "enhanced-4x/item_09_rusty_chain.png",
+        "source/item_09_rusty_chain.png"
+      ],
+      "relationship": "native/low-resolution extract, 4x enhanced version, and/or vector render of the same component"
+    },
+    {
+      "name": "item_10_gasoline",
+      "paths": [
+        "enhanced-4x/item_10_gasoline.png",
+        "source/item_10_gasoline.png"
+      ],
+      "relationship": "native/low-resolution extract, 4x enhanced version, and/or vector render of the same component"
+    },
+    {
+      "name": "visitor_pawns_4",
+      "paths": [
+        "source/visitor_pawns_4.png",
+        "vector-renders/visitor_pawns_4.png"
+      ],
+      "relationship": "native/low-resolution extract, 4x enhanced version, and/or vector render of the same component"
+    },
+    {
+      "name": "weakness_01_wooden_stake",
+      "paths": [
+        "enhanced-4x/weakness_01_wooden_stake.png",
+        "source/weakness_01_wooden_stake.png"
+      ],
+      "relationship": "native/low-resolution extract, 4x enhanced version, and/or vector render of the same component"
+    },
+    {
+      "name": "weakness_02_rusty_chain",
+      "paths": [
+        "enhanced-4x/weakness_02_rusty_chain.png",
+        "source/weakness_02_rusty_chain.png"
+      ],
+      "relationship": "native/low-resolution extract, 4x enhanced version, and/or vector render of the same component"
+    },
+    {
+      "name": "weakness_03_gasoline",
+      "paths": [
+        "enhanced-4x/weakness_03_gasoline.png",
+        "source/weakness_03_gasoline.png"
+      ],
+      "relationship": "native/low-resolution extract, 4x enhanced version, and/or vector render of the same component"
+    }
+  ]
+}

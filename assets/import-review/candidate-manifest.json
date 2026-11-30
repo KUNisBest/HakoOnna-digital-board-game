@@ -1,0 +1,1840 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-30T23:56:39+08:00",
+  "sourceRoot": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材",
+  "sourceType": "user-processed-reference",
+  "verificationPolicy": "All entries are review candidates. No official-original or confirmed-artwork claim is made.",
+  "colorProfile": {
+    "whiteBalanceGain": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "exposureGamma": 1.0,
+    "autocontrastCutoffPercent": [
+      0.25,
+      0.15
+    ],
+    "autoContrastPreserveTone": true,
+    "brightness": 1.02,
+    "contrast": 1.04,
+    "saturation": 0.94,
+    "sharpness": 1.06
+  },
+  "palette": {
+    "inkBlack": "#171514",
+    "charcoal": "#25211F",
+    "agedPaper": "#D7C9B0",
+    "paperLight": "#E8DDC8",
+    "brass": "#9A7747",
+    "driedBlood": "#8E2027",
+    "bloodDark": "#5A171B"
+  },
+  "counts": {
+    "high": 20,
+    "medium": 4,
+    "low": 0,
+    "total": 24
+  },
+  "mappings": [
+    {
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\empty_tile.png",
+      "sourceHash": "610ADA9B19FB3CC450D04E0ADC07FF745B8F298AC219350FF2BC0F78F34F9033",
+      "detectedAssetType": "story-tile",
+      "proposedStableId": "ST-EMPTY-01",
+      "appliesTo": [
+        "ST-EMPTY-01",
+        "ST-EMPTY-02",
+        "ST-EMPTY-03",
+        "ST-EMPTY-04",
+        "ST-EMPTY-05",
+        "ST-EMPTY-06",
+        "ST-EMPTY-07",
+        "ST-EMPTY-08",
+        "ST-EMPTY-09",
+        "ST-EMPTY-10",
+        "ST-EMPTY-11",
+        "ST-EMPTY-12",
+        "ST-EMPTY-13",
+        "ST-EMPTY-14",
+        "ST-EMPTY-15",
+        "ST-EMPTY-16",
+        "ST-EMPTY-17",
+        "ST-EMPTY-18",
+        "ST-EMPTY-19",
+        "ST-EMPTY-20",
+        "ST-EMPTY-21",
+        "ST-EMPTY-22",
+        "ST-EMPTY-23",
+        "ST-EMPTY-24"
+      ],
+      "internalVariant": null,
+      "cropRect": {
+        "x": 0,
+        "y": 0,
+        "width": 396,
+        "height": 396,
+        "coordinateSystem": "source-px"
+      },
+      "rotation": 0,
+      "perspectiveQuad": null,
+      "outputCanvas": {
+        "designWidth": 720,
+        "designHeight": 720,
+        "exportWidth": 1440,
+        "exportHeight": 1440
+      },
+      "resizeMode": "contain-to-inner-square-without-stretch",
+      "colorAdjustments": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "edgeTreatment": {
+        "transparentOuterGutter": 48,
+        "cornerRadius": 84,
+        "antiAlias": "4x supersampled mask"
+      },
+      "confidence": "high",
+      "evidence": "Square black recessed Empty tile is visually unique and matches the confirmed Empty replacement component.",
+      "verification": "review-candidate",
+      "sourceType": "user-processed-reference",
+      "processedAt": "2026-11-30T23:56:19+08:00",
+      "cropPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\crops\\ST-EMPTY-01-crop.png",
+      "colorPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\color\\ST-EMPTY-01-color.png",
+      "outputPng": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\final\\ST-EMPTY-01-candidate.png",
+      "outputSvg": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\svg\\ST-EMPTY-01-candidate.svg",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "outputMode": "RGBA",
+      "stats": {
+        "visiblePixels": 1800561,
+        "meanRgb": [
+          100.77,
+          68.36,
+          62.43
+        ],
+        "meanLuminance": 0.293,
+        "meanChroma": 0.159,
+        "alphaCoverage": 0.8683
+      },
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\hako_onna_story_tile.png",
+      "sourceHash": "FB6CF6D43517C5A78B7A84FF0AB3F6D5E42AE78726BC789406465284D141F9FC",
+      "detectedAssetType": "story-tile",
+      "proposedStableId": "ST-HAKO-01",
+      "appliesTo": [
+        "ST-HAKO-01"
+      ],
+      "internalVariant": null,
+      "cropRect": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "rotation": 0,
+      "perspectiveQuad": null,
+      "outputCanvas": {
+        "designWidth": 720,
+        "designHeight": 720,
+        "exportWidth": 1440,
+        "exportHeight": 1440
+      },
+      "resizeMode": "contain-to-inner-square-without-stretch",
+      "colorAdjustments": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "edgeTreatment": {
+        "transparentOuterGutter": 48,
+        "cornerRadius": 84,
+        "antiAlias": "4x supersampled mask"
+      },
+      "confidence": "high",
+      "evidence": "Gray square tile contains the Hako Onna face-and-hands figure and is the page's sole Hako Onna story tile.",
+      "verification": "review-candidate",
+      "sourceType": "user-processed-reference",
+      "processedAt": "2026-11-30T23:56:20+08:00",
+      "cropPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\crops\\ST-HAKO-01-crop.png",
+      "colorPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\color\\ST-HAKO-01-color.png",
+      "outputPng": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\final\\ST-HAKO-01-candidate.png",
+      "outputSvg": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\svg\\ST-HAKO-01-candidate.svg",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "outputMode": "RGBA",
+      "stats": {
+        "visiblePixels": 1800561,
+        "meanRgb": [
+          121.47,
+          122.76,
+          123.09
+        ],
+        "meanLuminance": 0.4794,
+        "meanChroma": 0.0107,
+        "alphaCoverage": 0.8683
+      },
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\hakobito_gray.png",
+      "sourceHash": "9C251BDCFB25413D81D171E20A55374B38F6397AD2A8F7AFD134AB05552C99CC",
+      "detectedAssetType": "story-tile",
+      "proposedStableId": "ST-HAKOBITO-01",
+      "appliesTo": [
+        "ST-HAKOBITO-01"
+      ],
+      "internalVariant": "pale/gray",
+      "cropRect": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "rotation": 0,
+      "perspectiveQuad": null,
+      "outputCanvas": {
+        "designWidth": 720,
+        "designHeight": 720,
+        "exportWidth": 1440,
+        "exportHeight": 1440
+      },
+      "resizeMode": "contain-to-inner-square-without-stretch",
+      "colorAdjustments": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "edgeTreatment": {
+        "transparentOuterGutter": 48,
+        "cornerRadius": 84,
+        "antiAlias": "4x supersampled mask"
+      },
+      "confidence": "high",
+      "evidence": "Gray screaming figure matches the project's pale internal Hakobito slot; this does not establish an official role-color mapping.",
+      "verification": "review-candidate",
+      "sourceType": "user-processed-reference",
+      "processedAt": "2026-11-30T23:56:21+08:00",
+      "cropPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\crops\\ST-HAKOBITO-01-crop.png",
+      "colorPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\color\\ST-HAKOBITO-01-color.png",
+      "outputPng": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\final\\ST-HAKOBITO-01-candidate.png",
+      "outputSvg": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\svg\\ST-HAKOBITO-01-candidate.svg",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "outputMode": "RGBA",
+      "stats": {
+        "visiblePixels": 1800561,
+        "meanRgb": [
+          108.28,
+          111.98,
+          117.16
+        ],
+        "meanLuminance": 0.4372,
+        "meanChroma": 0.035,
+        "alphaCoverage": 0.8683
+      },
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\hakobito_gold.png",
+      "sourceHash": "528367FD355EAAACFCF898B494A384EE50601A05E25533E7B5441E12B2E3A43F",
+      "detectedAssetType": "story-tile",
+      "proposedStableId": "ST-HAKOBITO-02",
+      "appliesTo": [
+        "ST-HAKOBITO-02"
+      ],
+      "internalVariant": "gold/yellow",
+      "cropRect": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "rotation": 0,
+      "perspectiveQuad": null,
+      "outputCanvas": {
+        "designWidth": 720,
+        "designHeight": 720,
+        "exportWidth": 1440,
+        "exportHeight": 1440
+      },
+      "resizeMode": "contain-to-inner-square-without-stretch",
+      "colorAdjustments": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "edgeTreatment": {
+        "transparentOuterGutter": 48,
+        "cornerRadius": 84,
+        "antiAlias": "4x supersampled mask"
+      },
+      "confidence": "high",
+      "evidence": "Gold screaming figure matches the project's yellow internal Hakobito slot; this does not establish an official role-color mapping.",
+      "verification": "review-candidate",
+      "sourceType": "user-processed-reference",
+      "processedAt": "2026-11-30T23:56:23+08:00",
+      "cropPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\crops\\ST-HAKOBITO-02-crop.png",
+      "colorPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\color\\ST-HAKOBITO-02-color.png",
+      "outputPng": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\final\\ST-HAKOBITO-02-candidate.png",
+      "outputSvg": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\svg\\ST-HAKOBITO-02-candidate.svg",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "outputMode": "RGBA",
+      "stats": {
+        "visiblePixels": 1800561,
+        "meanRgb": [
+          137.87,
+          117.76,
+          35.44
+        ],
+        "meanLuminance": 0.4548,
+        "meanChroma": 0.4024,
+        "alphaCoverage": 0.8683
+      },
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\hakobito_green.png",
+      "sourceHash": "50FB4908F83E68B12C08F9A1BFC257BD8A11492AEBC504EB1274D0EFF89052A7",
+      "detectedAssetType": "story-tile",
+      "proposedStableId": "ST-HAKOBITO-03",
+      "appliesTo": [
+        "ST-HAKOBITO-03"
+      ],
+      "internalVariant": "green",
+      "cropRect": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "rotation": 0,
+      "perspectiveQuad": null,
+      "outputCanvas": {
+        "designWidth": 720,
+        "designHeight": 720,
+        "exportWidth": 1440,
+        "exportHeight": 1440
+      },
+      "resizeMode": "contain-to-inner-square-without-stretch",
+      "colorAdjustments": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "edgeTreatment": {
+        "transparentOuterGutter": 48,
+        "cornerRadius": 84,
+        "antiAlias": "4x supersampled mask"
+      },
+      "confidence": "high",
+      "evidence": "Green screaming figure matches the project's green internal Hakobito slot; this does not establish an official role-color mapping.",
+      "verification": "review-candidate",
+      "sourceType": "user-processed-reference",
+      "processedAt": "2026-11-30T23:56:24+08:00",
+      "cropPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\crops\\ST-HAKOBITO-03-crop.png",
+      "colorPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\color\\ST-HAKOBITO-03-color.png",
+      "outputPng": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\final\\ST-HAKOBITO-03-candidate.png",
+      "outputSvg": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\svg\\ST-HAKOBITO-03-candidate.svg",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "outputMode": "RGBA",
+      "stats": {
+        "visiblePixels": 1800561,
+        "meanRgb": [
+          68.93,
+          116.67,
+          91.62
+        ],
+        "meanLuminance": 0.4105,
+        "meanChroma": 0.1874,
+        "alphaCoverage": 0.8683
+      },
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\hakobito_blue.png",
+      "sourceHash": "336FF2127EA8E4B35A0553AF498F438D85135F809EE2CB1F345672F9FB469E27",
+      "detectedAssetType": "story-tile",
+      "proposedStableId": "ST-HAKOBITO-04",
+      "appliesTo": [
+        "ST-HAKOBITO-04"
+      ],
+      "internalVariant": "blue",
+      "cropRect": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "rotation": 0,
+      "perspectiveQuad": null,
+      "outputCanvas": {
+        "designWidth": 720,
+        "designHeight": 720,
+        "exportWidth": 1440,
+        "exportHeight": 1440
+      },
+      "resizeMode": "contain-to-inner-square-without-stretch",
+      "colorAdjustments": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "edgeTreatment": {
+        "transparentOuterGutter": 48,
+        "cornerRadius": 84,
+        "antiAlias": "4x supersampled mask"
+      },
+      "confidence": "high",
+      "evidence": "Blue screaming figure matches the project's blue internal Hakobito slot; this does not establish an official role-color mapping.",
+      "verification": "review-candidate",
+      "sourceType": "user-processed-reference",
+      "processedAt": "2026-11-30T23:56:25+08:00",
+      "cropPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\crops\\ST-HAKOBITO-04-crop.png",
+      "colorPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\color\\ST-HAKOBITO-04-color.png",
+      "outputPng": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\final\\ST-HAKOBITO-04-candidate.png",
+      "outputSvg": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\svg\\ST-HAKOBITO-04-candidate.svg",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "outputMode": "RGBA",
+      "stats": {
+        "visiblePixels": 1800561,
+        "meanRgb": [
+          25.37,
+          110.16,
+          145.53
+        ],
+        "meanLuminance": 0.3708,
+        "meanChroma": 0.4721,
+        "alphaCoverage": 0.8683
+      },
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_01_bones.png",
+      "sourceHash": "ADCBADF1551E75A9AC2AD1A0D82045B770D4FB669300A4819FED4D92DF1E7CEB",
+      "detectedAssetType": "story-tile",
+      "proposedStableId": "ST-ITEM-01",
+      "appliesTo": [
+        "ST-ITEM-01"
+      ],
+      "internalVariant": null,
+      "cropRect": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "rotation": 0,
+      "perspectiveQuad": null,
+      "outputCanvas": {
+        "designWidth": 720,
+        "designHeight": 720,
+        "exportWidth": 1440,
+        "exportHeight": 1440
+      },
+      "resizeMode": "contain-to-inner-square-without-stretch",
+      "colorAdjustments": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "edgeTreatment": {
+        "transparentOuterGutter": 48,
+        "cornerRadius": 84,
+        "antiAlias": "4x supersampled mask"
+      },
+      "confidence": "high",
+      "evidence": "Visual item subject and embedded source ordering both identify Bones.",
+      "verification": "review-candidate",
+      "sourceType": "user-processed-reference",
+      "processedAt": "2026-11-30T23:56:26+08:00",
+      "cropPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\crops\\ST-ITEM-01-crop.png",
+      "colorPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\color\\ST-ITEM-01-color.png",
+      "outputPng": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\final\\ST-ITEM-01-candidate.png",
+      "outputSvg": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\svg\\ST-ITEM-01-candidate.svg",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "outputMode": "RGBA",
+      "stats": {
+        "visiblePixels": 1800561,
+        "meanRgb": [
+          76.0,
+          66.63,
+          52.43
+        ],
+        "meanLuminance": 0.2646,
+        "meanChroma": 0.0962,
+        "alphaCoverage": 0.8683
+      },
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_02_secret_exit.png",
+      "sourceHash": "D75C61FC489E4950829F4187DB4D486A93A20FFB1961E895603B7AB49FD0BC34",
+      "detectedAssetType": "story-tile",
+      "proposedStableId": "ST-ITEM-02",
+      "appliesTo": [
+        "ST-ITEM-02"
+      ],
+      "internalVariant": null,
+      "cropRect": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "rotation": 0,
+      "perspectiveQuad": null,
+      "outputCanvas": {
+        "designWidth": 720,
+        "designHeight": 720,
+        "exportWidth": 1440,
+        "exportHeight": 1440
+      },
+      "resizeMode": "contain-to-inner-square-without-stretch",
+      "colorAdjustments": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "edgeTreatment": {
+        "transparentOuterGutter": 48,
+        "cornerRadius": 84,
+        "antiAlias": "4x supersampled mask"
+      },
+      "confidence": "high",
+      "evidence": "Visual item subject and embedded source ordering both identify Secret Exit.",
+      "verification": "review-candidate",
+      "sourceType": "user-processed-reference",
+      "processedAt": "2026-11-30T23:56:26+08:00",
+      "cropPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\crops\\ST-ITEM-02-crop.png",
+      "colorPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\color\\ST-ITEM-02-color.png",
+      "outputPng": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\final\\ST-ITEM-02-candidate.png",
+      "outputSvg": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\svg\\ST-ITEM-02-candidate.svg",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "outputMode": "RGBA",
+      "stats": {
+        "visiblePixels": 1800561,
+        "meanRgb": [
+          66.14,
+          54.25,
+          36.39
+        ],
+        "meanLuminance": 0.217,
+        "meanChroma": 0.1171,
+        "alphaCoverage": 0.8683
+      },
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_03_safe.png",
+      "sourceHash": "A8B73D4F855DA29C4F8381A37692516F84DE5FB1544202419717F3C8C1601230",
+      "detectedAssetType": "story-tile",
+      "proposedStableId": "ST-ITEM-03",
+      "appliesTo": [
+        "ST-ITEM-03"
+      ],
+      "internalVariant": null,
+      "cropRect": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "rotation": 0,
+      "perspectiveQuad": null,
+      "outputCanvas": {
+        "designWidth": 720,
+        "designHeight": 720,
+        "exportWidth": 1440,
+        "exportHeight": 1440
+      },
+      "resizeMode": "contain-to-inner-square-without-stretch",
+      "colorAdjustments": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "edgeTreatment": {
+        "transparentOuterGutter": 48,
+        "cornerRadius": 84,
+        "antiAlias": "4x supersampled mask"
+      },
+      "confidence": "high",
+      "evidence": "Visual item subject and embedded source ordering both identify Safe.",
+      "verification": "review-candidate",
+      "sourceType": "user-processed-reference",
+      "processedAt": "2026-11-30T23:56:27+08:00",
+      "cropPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\crops\\ST-ITEM-03-crop.png",
+      "colorPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\color\\ST-ITEM-03-color.png",
+      "outputPng": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\final\\ST-ITEM-03-candidate.png",
+      "outputSvg": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\svg\\ST-ITEM-03-candidate.svg",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "outputMode": "RGBA",
+      "stats": {
+        "visiblePixels": 1800561,
+        "meanRgb": [
+          103.99,
+          82.83,
+          57.95
+        ],
+        "meanLuminance": 0.3348,
+        "meanChroma": 0.1826,
+        "alphaCoverage": 0.8683
+      },
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_04_key_ring.png",
+      "sourceHash": "07AD6F748E7DD4B8FCA32B8B56FFED16BA56C0532C11FF9F1B5736700F080A30",
+      "detectedAssetType": "story-tile",
+      "proposedStableId": "ST-ITEM-04",
+      "appliesTo": [
+        "ST-ITEM-04"
+      ],
+      "internalVariant": null,
+      "cropRect": {
+        "x": 0,
+        "y": 6,
+        "width": 360,
+        "height": 360,
+        "coordinateSystem": "source-px"
+      },
+      "rotation": 0,
+      "perspectiveQuad": null,
+      "outputCanvas": {
+        "designWidth": 720,
+        "designHeight": 720,
+        "exportWidth": 1440,
+        "exportHeight": 1440
+      },
+      "resizeMode": "contain-to-inner-square-without-stretch",
+      "colorAdjustments": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "edgeTreatment": {
+        "transparentOuterGutter": 48,
+        "cornerRadius": 84,
+        "antiAlias": "4x supersampled mask"
+      },
+      "confidence": "high",
+      "evidence": "Visual item subject and embedded source ordering both identify Key Ring.",
+      "verification": "review-candidate",
+      "sourceType": "user-processed-reference",
+      "processedAt": "2026-11-30T23:56:28+08:00",
+      "cropPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\crops\\ST-ITEM-04-crop.png",
+      "colorPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\color\\ST-ITEM-04-color.png",
+      "outputPng": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\final\\ST-ITEM-04-candidate.png",
+      "outputSvg": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\svg\\ST-ITEM-04-candidate.svg",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "outputMode": "RGBA",
+      "stats": {
+        "visiblePixels": 1800561,
+        "meanRgb": [
+          202.16,
+          194.5,
+          183.86
+        ],
+        "meanLuminance": 0.7662,
+        "meanChroma": 0.0684,
+        "alphaCoverage": 0.8683
+      },
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_05_doll_mary.png",
+      "sourceHash": "FFC385F373092F9F4F9B06309DAC69F23597F279DEFEA6B2AE5EECD095E580BB",
+      "detectedAssetType": "story-tile",
+      "proposedStableId": "ST-ITEM-05",
+      "appliesTo": [
+        "ST-ITEM-05"
+      ],
+      "internalVariant": null,
+      "cropRect": {
+        "x": 0,
+        "y": 6,
+        "width": 360,
+        "height": 360,
+        "coordinateSystem": "source-px"
+      },
+      "rotation": 0,
+      "perspectiveQuad": null,
+      "outputCanvas": {
+        "designWidth": 720,
+        "designHeight": 720,
+        "exportWidth": 1440,
+        "exportHeight": 1440
+      },
+      "resizeMode": "contain-to-inner-square-without-stretch",
+      "colorAdjustments": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "edgeTreatment": {
+        "transparentOuterGutter": 48,
+        "cornerRadius": 84,
+        "antiAlias": "4x supersampled mask"
+      },
+      "confidence": "high",
+      "evidence": "Visual item subject and embedded source ordering both identify Doll Mary.",
+      "verification": "review-candidate",
+      "sourceType": "user-processed-reference",
+      "processedAt": "2026-11-30T23:56:30+08:00",
+      "cropPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\crops\\ST-ITEM-05-crop.png",
+      "colorPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\color\\ST-ITEM-05-color.png",
+      "outputPng": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\final\\ST-ITEM-05-candidate.png",
+      "outputSvg": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\svg\\ST-ITEM-05-candidate.svg",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "outputMode": "RGBA",
+      "stats": {
+        "visiblePixels": 1800561,
+        "meanRgb": [
+          128.32,
+          120.95,
+          111.92
+        ],
+        "meanLuminance": 0.4782,
+        "meanChroma": 0.0669,
+        "alphaCoverage": 0.8683
+      },
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_06_fire_extinguisher.png",
+      "sourceHash": "208A3EB09A710ACC92B936DBAE12313BA27314326987656D6AE1D70E839AF524",
+      "detectedAssetType": "story-tile",
+      "proposedStableId": "ST-ITEM-06",
+      "appliesTo": [
+        "ST-ITEM-06"
+      ],
+      "internalVariant": null,
+      "cropRect": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "rotation": 0,
+      "perspectiveQuad": null,
+      "outputCanvas": {
+        "designWidth": 720,
+        "designHeight": 720,
+        "exportWidth": 1440,
+        "exportHeight": 1440
+      },
+      "resizeMode": "contain-to-inner-square-without-stretch",
+      "colorAdjustments": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "edgeTreatment": {
+        "transparentOuterGutter": 48,
+        "cornerRadius": 84,
+        "antiAlias": "4x supersampled mask"
+      },
+      "confidence": "high",
+      "evidence": "Visual item subject and embedded source ordering both identify Fire Extinguisher.",
+      "verification": "review-candidate",
+      "sourceType": "user-processed-reference",
+      "processedAt": "2026-11-30T23:56:31+08:00",
+      "cropPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\crops\\ST-ITEM-06-crop.png",
+      "colorPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\color\\ST-ITEM-06-color.png",
+      "outputPng": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\final\\ST-ITEM-06-candidate.png",
+      "outputSvg": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\svg\\ST-ITEM-06-candidate.svg",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "outputMode": "RGBA",
+      "stats": {
+        "visiblePixels": 1800561,
+        "meanRgb": [
+          197.21,
+          167.91,
+          155.68
+        ],
+        "meanLuminance": 0.6802,
+        "meanChroma": 0.1625,
+        "alphaCoverage": 0.8683
+      },
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_07_strange_charm.png",
+      "sourceHash": "88D5B26DF351FE039208E84F22AEBBF13F4977E973F5C7B15AD1292DE7F1F564",
+      "detectedAssetType": "story-tile",
+      "proposedStableId": "ST-ITEM-07",
+      "appliesTo": [
+        "ST-ITEM-07"
+      ],
+      "internalVariant": null,
+      "cropRect": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "rotation": 0,
+      "perspectiveQuad": null,
+      "outputCanvas": {
+        "designWidth": 720,
+        "designHeight": 720,
+        "exportWidth": 1440,
+        "exportHeight": 1440
+      },
+      "resizeMode": "contain-to-inner-square-without-stretch",
+      "colorAdjustments": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "edgeTreatment": {
+        "transparentOuterGutter": 48,
+        "cornerRadius": 84,
+        "antiAlias": "4x supersampled mask"
+      },
+      "confidence": "high",
+      "evidence": "Visual item subject and embedded source ordering both identify Strange Charm.",
+      "verification": "review-candidate",
+      "sourceType": "user-processed-reference",
+      "processedAt": "2026-11-30T23:56:32+08:00",
+      "cropPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\crops\\ST-ITEM-07-crop.png",
+      "colorPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\color\\ST-ITEM-07-color.png",
+      "outputPng": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\final\\ST-ITEM-07-candidate.png",
+      "outputSvg": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\svg\\ST-ITEM-07-candidate.svg",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "outputMode": "RGBA",
+      "stats": {
+        "visiblePixels": 1800561,
+        "meanRgb": [
+          203.18,
+          191.19,
+          170.26
+        ],
+        "meanLuminance": 0.7539,
+        "meanChroma": 0.1273,
+        "alphaCoverage": 0.8683
+      },
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_08_wooden_stake.png",
+      "sourceHash": "4AE6344F8612756AF15437C69CC9A3945B60996B457EF8EDD548B56A498E217F",
+      "detectedAssetType": "story-tile",
+      "proposedStableId": "ST-ITEM-08",
+      "appliesTo": [
+        "ST-ITEM-08"
+      ],
+      "internalVariant": null,
+      "cropRect": {
+        "x": 0,
+        "y": 4,
+        "width": 364,
+        "height": 364,
+        "coordinateSystem": "source-px"
+      },
+      "rotation": 0,
+      "perspectiveQuad": null,
+      "outputCanvas": {
+        "designWidth": 720,
+        "designHeight": 720,
+        "exportWidth": 1440,
+        "exportHeight": 1440
+      },
+      "resizeMode": "contain-to-inner-square-without-stretch",
+      "colorAdjustments": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "edgeTreatment": {
+        "transparentOuterGutter": 48,
+        "cornerRadius": 84,
+        "antiAlias": "4x supersampled mask"
+      },
+      "confidence": "high",
+      "evidence": "Visual item subject and embedded source ordering both identify Wooden Stake.",
+      "verification": "review-candidate",
+      "sourceType": "user-processed-reference",
+      "processedAt": "2026-11-30T23:56:33+08:00",
+      "cropPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\crops\\ST-ITEM-08-crop.png",
+      "colorPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\color\\ST-ITEM-08-color.png",
+      "outputPng": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\final\\ST-ITEM-08-candidate.png",
+      "outputSvg": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\svg\\ST-ITEM-08-candidate.svg",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "outputMode": "RGBA",
+      "stats": {
+        "visiblePixels": 1800561,
+        "meanRgb": [
+          218.85,
+          209.53,
+          198.31
+        ],
+        "meanLuminance": 0.8275,
+        "meanChroma": 0.0796,
+        "alphaCoverage": 0.8683
+      },
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_09_rusty_chain.png",
+      "sourceHash": "10DFF890627A0A903A5D608925DCB6FA261B6C24A6EDD0DD26FFF3B1EF05839F",
+      "detectedAssetType": "story-tile",
+      "proposedStableId": "ST-ITEM-09",
+      "appliesTo": [
+        "ST-ITEM-09"
+      ],
+      "internalVariant": null,
+      "cropRect": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "rotation": 0,
+      "perspectiveQuad": null,
+      "outputCanvas": {
+        "designWidth": 720,
+        "designHeight": 720,
+        "exportWidth": 1440,
+        "exportHeight": 1440
+      },
+      "resizeMode": "contain-to-inner-square-without-stretch",
+      "colorAdjustments": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "edgeTreatment": {
+        "transparentOuterGutter": 48,
+        "cornerRadius": 84,
+        "antiAlias": "4x supersampled mask"
+      },
+      "confidence": "high",
+      "evidence": "Visual item subject and embedded source ordering both identify Rusty Chain.",
+      "verification": "review-candidate",
+      "sourceType": "user-processed-reference",
+      "processedAt": "2026-11-30T23:56:34+08:00",
+      "cropPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\crops\\ST-ITEM-09-crop.png",
+      "colorPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\color\\ST-ITEM-09-color.png",
+      "outputPng": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\final\\ST-ITEM-09-candidate.png",
+      "outputSvg": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\svg\\ST-ITEM-09-candidate.svg",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "outputMode": "RGBA",
+      "stats": {
+        "visiblePixels": 1800561,
+        "meanRgb": [
+          167.45,
+          159.27,
+          150.28
+        ],
+        "meanLuminance": 0.6286,
+        "meanChroma": 0.0661,
+        "alphaCoverage": 0.8683
+      },
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\item_10_gasoline.png",
+      "sourceHash": "B36F8A506BF0974223C68D74801A51AA5C02F0D2EFADB270E95B950FC35D9FA8",
+      "detectedAssetType": "story-tile",
+      "proposedStableId": "ST-ITEM-10",
+      "appliesTo": [
+        "ST-ITEM-10"
+      ],
+      "internalVariant": null,
+      "cropRect": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "rotation": 0,
+      "perspectiveQuad": null,
+      "outputCanvas": {
+        "designWidth": 720,
+        "designHeight": 720,
+        "exportWidth": 1440,
+        "exportHeight": 1440
+      },
+      "resizeMode": "contain-to-inner-square-without-stretch",
+      "colorAdjustments": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "edgeTreatment": {
+        "transparentOuterGutter": 48,
+        "cornerRadius": 84,
+        "antiAlias": "4x supersampled mask"
+      },
+      "confidence": "high",
+      "evidence": "Visual item subject and embedded source ordering both identify Gasoline.",
+      "verification": "review-candidate",
+      "sourceType": "user-processed-reference",
+      "processedAt": "2026-11-30T23:56:35+08:00",
+      "cropPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\crops\\ST-ITEM-10-crop.png",
+      "colorPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\color\\ST-ITEM-10-color.png",
+      "outputPng": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\final\\ST-ITEM-10-candidate.png",
+      "outputSvg": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\svg\\ST-ITEM-10-candidate.svg",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "outputMode": "RGBA",
+      "stats": {
+        "visiblePixels": 1800561,
+        "meanRgb": [
+          136.66,
+          109.24,
+          102.07
+        ],
+        "meanLuminance": 0.4495,
+        "meanChroma": 0.1369,
+        "alphaCoverage": 0.8683
+      },
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\weakness_01_wooden_stake.png",
+      "sourceHash": "7FC8D3811A241005AC62DFD695D0D8683AF9B2168B1A884994961CC98A559930",
+      "detectedAssetType": "story-tile",
+      "proposedStableId": "ST-WEAKNESS-01",
+      "appliesTo": [
+        "ST-WEAKNESS-01"
+      ],
+      "internalVariant": null,
+      "cropRect": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "rotation": 0,
+      "perspectiveQuad": null,
+      "outputCanvas": {
+        "designWidth": 720,
+        "designHeight": 720,
+        "exportWidth": 1440,
+        "exportHeight": 1440
+      },
+      "resizeMode": "contain-to-inner-square-without-stretch",
+      "colorAdjustments": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "edgeTreatment": {
+        "transparentOuterGutter": 48,
+        "cornerRadius": 84,
+        "antiAlias": "4x supersampled mask"
+      },
+      "confidence": "high",
+      "evidence": "Red-cross treatment over Wooden Stake matches the established Weakness visual category.",
+      "verification": "review-candidate",
+      "sourceType": "user-processed-reference",
+      "processedAt": "2026-11-30T23:56:36+08:00",
+      "cropPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\crops\\ST-WEAKNESS-01-crop.png",
+      "colorPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\color\\ST-WEAKNESS-01-color.png",
+      "outputPng": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\final\\ST-WEAKNESS-01-candidate.png",
+      "outputSvg": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\svg\\ST-WEAKNESS-01-candidate.svg",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "outputMode": "RGBA",
+      "stats": {
+        "visiblePixels": 1800561,
+        "meanRgb": [
+          207.86,
+          107.33,
+          95.08
+        ],
+        "meanLuminance": 0.5017,
+        "meanChroma": 0.4402,
+        "alphaCoverage": 0.8683
+      },
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\weakness_02_rusty_chain.png",
+      "sourceHash": "8A5DAF5D0DEC4E35190C846CEEF423CE88D72AE5B6DF2674751B3EA269956423",
+      "detectedAssetType": "story-tile",
+      "proposedStableId": "ST-WEAKNESS-02",
+      "appliesTo": [
+        "ST-WEAKNESS-02"
+      ],
+      "internalVariant": null,
+      "cropRect": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "rotation": 0,
+      "perspectiveQuad": null,
+      "outputCanvas": {
+        "designWidth": 720,
+        "designHeight": 720,
+        "exportWidth": 1440,
+        "exportHeight": 1440
+      },
+      "resizeMode": "contain-to-inner-square-without-stretch",
+      "colorAdjustments": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "edgeTreatment": {
+        "transparentOuterGutter": 48,
+        "cornerRadius": 84,
+        "antiAlias": "4x supersampled mask"
+      },
+      "confidence": "high",
+      "evidence": "Red-cross treatment over Rusty Chain matches the established Weakness visual category.",
+      "verification": "review-candidate",
+      "sourceType": "user-processed-reference",
+      "processedAt": "2026-11-30T23:56:37+08:00",
+      "cropPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\crops\\ST-WEAKNESS-02-crop.png",
+      "colorPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\color\\ST-WEAKNESS-02-color.png",
+      "outputPng": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\final\\ST-WEAKNESS-02-candidate.png",
+      "outputSvg": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\svg\\ST-WEAKNESS-02-candidate.svg",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "outputMode": "RGBA",
+      "stats": {
+        "visiblePixels": 1800561,
+        "meanRgb": [
+          147.84,
+          92.92,
+          86.17
+        ],
+        "meanLuminance": 0.4081,
+        "meanChroma": 0.2481,
+        "alphaCoverage": 0.8683
+      },
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\enhanced-4x\\weakness_03_gasoline.png",
+      "sourceHash": "6D12956EAA2BB26341A798CF54A817F4571DA228B438090646D7290A4F775E6E",
+      "detectedAssetType": "story-tile",
+      "proposedStableId": "ST-WEAKNESS-03",
+      "appliesTo": [
+        "ST-WEAKNESS-03"
+      ],
+      "internalVariant": null,
+      "cropRect": {
+        "x": 0,
+        "y": 0,
+        "width": 372,
+        "height": 372,
+        "coordinateSystem": "source-px"
+      },
+      "rotation": 0,
+      "perspectiveQuad": null,
+      "outputCanvas": {
+        "designWidth": 720,
+        "designHeight": 720,
+        "exportWidth": 1440,
+        "exportHeight": 1440
+      },
+      "resizeMode": "contain-to-inner-square-without-stretch",
+      "colorAdjustments": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "edgeTreatment": {
+        "transparentOuterGutter": 48,
+        "cornerRadius": 84,
+        "antiAlias": "4x supersampled mask"
+      },
+      "confidence": "high",
+      "evidence": "Red-cross treatment over Gasoline matches the established Weakness visual category.",
+      "verification": "review-candidate",
+      "sourceType": "user-processed-reference",
+      "processedAt": "2026-11-30T23:56:38+08:00",
+      "cropPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\crops\\ST-WEAKNESS-03-crop.png",
+      "colorPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\color\\ST-WEAKNESS-03-color.png",
+      "outputPng": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\final\\ST-WEAKNESS-03-candidate.png",
+      "outputSvg": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\svg\\ST-WEAKNESS-03-candidate.svg",
+      "outputSize": [
+        1440,
+        1440
+      ],
+      "outputMode": "RGBA",
+      "stats": {
+        "visiblePixels": 1800561,
+        "meanRgb": [
+          172.28,
+          101.62,
+          95.27
+        ],
+        "meanLuminance": 0.4549,
+        "meanChroma": 0.3111,
+        "alphaCoverage": 0.8683
+      },
+      "limitations": "Source is a 4x AI-upscaled page extract; microtexture may be reconstructed. Physical dimensions, bleed, and official flat artwork remain unconfirmed."
+    },
+    {
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\vector-renders\\door_barrier.png",
+      "sourceHash": "FB6EDA616AE9C1EFBDD09EB7C0C333EC8A4E625404621ED2667D6B4E1EF44667",
+      "detectedAssetType": "marker",
+      "proposedStableId": "M01",
+      "appliesTo": [
+        "M01"
+      ],
+      "internalVariant": null,
+      "cropRect": {
+        "x": 6,
+        "y": 15,
+        "width": 666,
+        "height": 300,
+        "coordinateSystem": "source-px-after-alpha-trim"
+      },
+      "rotation": 0,
+      "perspectiveQuad": null,
+      "outputCanvas": {
+        "designWidth": 720,
+        "designHeight": 260,
+        "exportWidth": 1440,
+        "exportHeight": 520
+      },
+      "resizeMode": "contain-with-transparent-padding-without-stretch",
+      "colorAdjustments": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "edgeTreatment": {
+        "backgroundRemoval": "luminance soft-key",
+        "alphaFeather": "source-resolution threshold",
+        "outerPadding": 16
+      },
+      "confidence": "high",
+      "evidence": "Single dark horizontal barrier with bright background; object silhouette is fully visible.",
+      "verification": "review-candidate",
+      "sourceType": "user-processed-reference",
+      "processedAt": "2026-11-30T23:56:39+08:00",
+      "cropPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\crops\\M01-door-barrier-crop.png",
+      "colorPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\color\\M01-door-barrier-color.png",
+      "outputPng": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\final\\M01-door-barrier-candidate.png",
+      "outputSvg": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\svg\\M01-door-barrier-candidate.svg",
+      "outputSize": [
+        1440,
+        520
+      ],
+      "outputMode": "RGBA",
+      "stats": {
+        "visiblePixels": 415142,
+        "meanRgb": [
+          63.69,
+          63.53,
+          64.07
+        ],
+        "meanLuminance": 0.2491,
+        "meanChroma": 0.0048,
+        "alphaCoverage": 0.5544
+      },
+      "limitations": "The source is a vector/raster page composite. Light background and contact shadow were removed non-generatively; physical size and print bleed remain pending."
+    },
+    {
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\vector-renders\\visitor_pawns_4.png",
+      "sourceHash": "B38883AC28322472ED0B271F7B16B9CDB056DE1EDC84E466B03F4E70F127C71D",
+      "detectedAssetType": "marker",
+      "proposedStableId": "M02",
+      "appliesTo": [
+        "M02"
+      ],
+      "internalVariant": "white",
+      "cropRect": {
+        "x": 28,
+        "y": 40,
+        "width": 192,
+        "height": 304,
+        "coordinateSystem": "source-px"
+      },
+      "rotation": 0,
+      "perspectiveQuad": null,
+      "outputCanvas": {
+        "designWidth": 320,
+        "designHeight": 420,
+        "exportWidth": 640,
+        "exportHeight": 840
+      },
+      "resizeMode": "contain-with-transparent-padding-without-stretch",
+      "colorAdjustments": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "edgeTreatment": {
+        "backgroundRemoval": "same-group silhouette mask",
+        "alphaFeather": "dilated and blurred source mask",
+        "outerPadding": 32
+      },
+      "confidence": "medium",
+      "evidence": "First pawn in the left-to-right white/yellow/green/blue group; pale body is visually clear, but the group composite includes an embedded shadow.",
+      "verification": "review-candidate",
+      "sourceType": "user-processed-reference",
+      "processedAt": "2026-11-30T23:56:39+08:00",
+      "cropPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\crops\\M02-pawn-crop.png",
+      "colorPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\color\\M02-transparent.png",
+      "outputPng": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\final\\M02-visitor-pawn-white-candidate.png",
+      "outputSvg": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\svg\\M02-candidate.svg",
+      "outputSize": [
+        640,
+        840
+      ],
+      "outputMode": "RGBA",
+      "stats": {
+        "visiblePixels": 284664,
+        "meanRgb": [
+          174.38,
+          175.68,
+          178.22
+        ],
+        "meanLuminance": 0.6896,
+        "meanChroma": 0.0189,
+        "alphaCoverage": 0.5295
+      },
+      "limitations": "Pawns are extracted from one composite with an embedded textured background and contact shadows. The white pawn uses the same-group silhouette mask; final identity/color mapping remains pending."
+    },
+    {
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\vector-renders\\visitor_pawns_4.png",
+      "sourceHash": "B38883AC28322472ED0B271F7B16B9CDB056DE1EDC84E466B03F4E70F127C71D",
+      "detectedAssetType": "marker",
+      "proposedStableId": "M03",
+      "appliesTo": [
+        "M03"
+      ],
+      "internalVariant": "yellow",
+      "cropRect": {
+        "x": 218,
+        "y": 40,
+        "width": 202,
+        "height": 304,
+        "coordinateSystem": "source-px"
+      },
+      "rotation": 0,
+      "perspectiveQuad": null,
+      "outputCanvas": {
+        "designWidth": 320,
+        "designHeight": 420,
+        "exportWidth": 640,
+        "exportHeight": 840
+      },
+      "resizeMode": "contain-with-transparent-padding-without-stretch",
+      "colorAdjustments": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "edgeTreatment": {
+        "backgroundRemoval": "same-group silhouette mask",
+        "alphaFeather": "dilated and blurred source mask",
+        "outerPadding": 32
+      },
+      "confidence": "medium",
+      "evidence": "Second pawn is yellow and matches the project's yellow internal variant; group composite and embedded shadow require review.",
+      "verification": "review-candidate",
+      "sourceType": "user-processed-reference",
+      "processedAt": "2026-11-30T23:56:39+08:00",
+      "cropPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\crops\\M03-pawn-crop.png",
+      "colorPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\color\\M03-transparent.png",
+      "outputPng": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\final\\M03-visitor-pawn-yellow-candidate.png",
+      "outputSvg": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\svg\\M03-candidate.svg",
+      "outputSize": [
+        640,
+        840
+      ],
+      "outputMode": "RGBA",
+      "stats": {
+        "visiblePixels": 292848,
+        "meanRgb": [
+          178.41,
+          136.14,
+          18.7
+        ],
+        "meanLuminance": 0.5363,
+        "meanChroma": 0.6283,
+        "alphaCoverage": 0.5447
+      },
+      "limitations": "Pawns are extracted from one composite with an embedded textured background and contact shadows. The white pawn uses the same-group silhouette mask; final identity/color mapping remains pending."
+    },
+    {
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\vector-renders\\visitor_pawns_4.png",
+      "sourceHash": "B38883AC28322472ED0B271F7B16B9CDB056DE1EDC84E466B03F4E70F127C71D",
+      "detectedAssetType": "marker",
+      "proposedStableId": "M04",
+      "appliesTo": [
+        "M04"
+      ],
+      "internalVariant": "green",
+      "cropRect": {
+        "x": 430,
+        "y": 40,
+        "width": 212,
+        "height": 304,
+        "coordinateSystem": "source-px"
+      },
+      "rotation": 0,
+      "perspectiveQuad": null,
+      "outputCanvas": {
+        "designWidth": 320,
+        "designHeight": 420,
+        "exportWidth": 640,
+        "exportHeight": 840
+      },
+      "resizeMode": "contain-with-transparent-padding-without-stretch",
+      "colorAdjustments": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "edgeTreatment": {
+        "backgroundRemoval": "same-group silhouette mask",
+        "alphaFeather": "dilated and blurred source mask",
+        "outerPadding": 32
+      },
+      "confidence": "medium",
+      "evidence": "Third pawn is green and matches the project's green internal variant; group composite and embedded shadow require review.",
+      "verification": "review-candidate",
+      "sourceType": "user-processed-reference",
+      "processedAt": "2026-11-30T23:56:39+08:00",
+      "cropPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\crops\\M04-pawn-crop.png",
+      "colorPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\color\\M04-transparent.png",
+      "outputPng": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\final\\M04-visitor-pawn-green-candidate.png",
+      "outputSvg": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\svg\\M04-candidate.svg",
+      "outputSize": [
+        640,
+        840
+      ],
+      "outputMode": "RGBA",
+      "stats": {
+        "visiblePixels": 301968,
+        "meanRgb": [
+          44.48,
+          119.78,
+          80.59
+        ],
+        "meanLuminance": 0.3962,
+        "meanChroma": 0.2984,
+        "alphaCoverage": 0.5617
+      },
+      "limitations": "Pawns are extracted from one composite with an embedded textured background and contact shadows. The white pawn uses the same-group silhouette mask; final identity/color mapping remains pending."
+    },
+    {
+      "sourceFile": "C:\\Users\\31345\\OneDrive\\Desktop\\箱女-第2页-清晰素材\\vector-renders\\visitor_pawns_4.png",
+      "sourceHash": "B38883AC28322472ED0B271F7B16B9CDB056DE1EDC84E466B03F4E70F127C71D",
+      "detectedAssetType": "marker",
+      "proposedStableId": "M05",
+      "appliesTo": [
+        "M05"
+      ],
+      "internalVariant": "blue",
+      "cropRect": {
+        "x": 648,
+        "y": 40,
+        "width": 204,
+        "height": 304,
+        "coordinateSystem": "source-px"
+      },
+      "rotation": 0,
+      "perspectiveQuad": null,
+      "outputCanvas": {
+        "designWidth": 320,
+        "designHeight": 420,
+        "exportWidth": 640,
+        "exportHeight": 840
+      },
+      "resizeMode": "contain-with-transparent-padding-without-stretch",
+      "colorAdjustments": {
+        "whiteBalanceGain": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "exposureGamma": 1.0,
+        "autocontrastCutoffPercent": [
+          0.25,
+          0.15
+        ],
+        "autoContrastPreserveTone": true,
+        "brightness": 1.02,
+        "contrast": 1.04,
+        "saturation": 0.94,
+        "sharpness": 1.06
+      },
+      "edgeTreatment": {
+        "backgroundRemoval": "same-group silhouette mask",
+        "alphaFeather": "dilated and blurred source mask",
+        "outerPadding": 32
+      },
+      "confidence": "medium",
+      "evidence": "Fourth pawn is blue and matches the project's blue internal variant; group composite and embedded shadow require review.",
+      "verification": "review-candidate",
+      "sourceType": "user-processed-reference",
+      "processedAt": "2026-11-30T23:56:39+08:00",
+      "cropPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\crops\\M05-pawn-crop.png",
+      "colorPath": "D:\\app\\HakoOnna-digital\\assets\\import-review\\color\\M05-transparent.png",
+      "outputPng": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\final\\M05-visitor-pawn-blue-candidate.png",
+      "outputSvg": "D:\\app\\HakoOnna-digital\\assets\\import-review\\previews\\svg\\M05-candidate.svg",
+      "outputSize": [
+        640,
+        840
+      ],
+      "outputMode": "RGBA",
+      "stats": {
+        "visiblePixels": 302694,
+        "meanRgb": [
+          20.64,
+          90.74,
+          157.24
+        ],
+        "meanLuminance": 0.3165,
+        "meanChroma": 0.5413,
+        "alphaCoverage": 0.563
+      },
+      "limitations": "Pawns are extracted from one composite with an embedded textured background and contact shadows. The white pawn uses the same-group silhouette mask; final identity/color mapping remains pending."
+    }
+  ]
+}
