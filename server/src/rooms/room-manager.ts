@@ -17,6 +17,8 @@ import type {
   JoinRoomPayload,
   P04RoomPreview,
   P06ForcedPeekView,
+  P08BindingView,
+  P08InterruptResultView,
   PeekResultView,
   PlayerRole,
   PowerInterruptResultView,
@@ -53,6 +55,7 @@ import {
 import {
   activateP06Interrupt,
   activateP07Interrupt,
+  activateP08Interrupt,
   activatePowerCard,
   advancePowerSubPhase,
   beginHakoPowerTurn,
@@ -62,6 +65,7 @@ import {
   completeP04Resolution,
   createPowerState,
   finishPowerTurn,
+  grantP08Interrupt,
   hakoMoveRules,
   hakoPowerTurnView,
   powerCardSnapshot,
@@ -121,9 +125,12 @@ import {
   placeHakoStart,
   p07InterruptResultView,
   p07RandomStoryTileCandidates,
+  p08BindingView,
   publicShadows,
   resetPeekState,
   resetHakoMoveState,
+  reconcileP08Binding,
+  resolveP08MyDearMary,
   resolvePendingPeek,
   resolveP07Steal,
   recordFireExtinguisherResult,
@@ -152,6 +159,7 @@ import {
   isVisitorTurnPhase,
   passWithNoiseCard,
   publicNoiseView,
+  setVisitorNoiseRequirement,
   visitorsWin,
   type EndTurnCommand,
   type GameEvent,
@@ -483,6 +491,7 @@ export class RoomManager {
     if (room.game.phase === "GAME_OVER") {
       throw new RuleError("GAME_OVER", "游戏已经结束，不能继续改变状态。");
     }
+    this.#syncP08NoiseRequirement(room);
 
     if (
       room.story.pendingPeek &&
@@ -513,7 +522,8 @@ export class RoomManager {
       action.type === "power.p06.interrupt" ||
       action.type === "power.p06.peek" ||
       action.type === "power.p07.stealVisitorItem" ||
-      action.type === "power.p07.stealRandomTile"
+      action.type === "power.p07.stealRandomTile" ||
+      action.type === "power.p08.interrupt"
     ) {
       return this.#performVisitorActionProtocol(
         room,
@@ -1326,7 +1336,8 @@ export class RoomManager {
           | "power.p06.interrupt"
           | "power.p06.peek"
           | "power.p07.stealVisitorItem"
-          | "power.p07.stealRandomTile";
+          | "power.p07.stealRandomTile"
+          | "power.p08.interrupt";
       }
     >,
     signature: string,
@@ -1524,6 +1535,15 @@ export class RoomManager {
         );
         break;
       }
+      case "power.p08.interrupt": {
+        this.#performP08Interrupt(
+          room,
+          playerId,
+          action.actionId,
+          signature,
+        );
+        break;
+      }
     }
 
     if (
@@ -1534,6 +1554,7 @@ export class RoomManager {
     ) {
       clearVisitorActionState(room.story);
     }
+    this.#syncP08NoiseRequirement(room);
 
     return {
       snapshot: this.#snapshotFor(room, playerId),
@@ -1884,6 +1905,7 @@ export class RoomManager {
     const nextGame = structuredClone(room.game);
     const nextBoard = structuredClone(room.board);
     resolveP07Steal(nextStory, action.actionId, selection);
+    reconcileP08Binding(nextStory, nextGame.visitorOrder);
     Object.assign(nextPowers, activateP07Interrupt(nextPowers));
     clearVisitorActionState(nextStory);
     nextBoard.mainActionUsed = false;
@@ -1900,6 +1922,92 @@ export class RoomManager {
       room,
       "I Want Her 已返回箱女手牌；Stolen Items 与返还对象的详细内容仅发送给箱女和被中断访客。",
     );
+    this.#touch(room);
+  }
+
+  #performP08Interrupt(
+    room: RoomRecord,
+    playerId: string,
+    actionId: string,
+    signature: string,
+  ): void {
+    if (
+      !room.game ||
+      !room.board ||
+      !room.story ||
+      !room.powers
+    ) {
+      throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
+    }
+    if (room.game.hakoOnnaId !== playerId) {
+      throw new RuleError(
+        "NOT_HAKO_ONNA",
+        "只有箱女本人可以使用 My Dear Mary。",
+      );
+    }
+    if (!this.#canUseP08Interrupt(room)) {
+      throw new RuleError(
+        "P08_NOT_AVAILABLE",
+        "My Dear Mary 未设置，或当前没有官方允许的访客行动中断窗口。",
+      );
+    }
+
+    const nextStory = structuredClone(room.story);
+    const nextPowers = structuredClone(room.powers);
+    const nextGame = structuredClone(room.game);
+    const nextBoard = structuredClone(room.board);
+    const result = resolveP08MyDearMary({
+      story: nextStory,
+      actionId,
+      visitorOrder: nextGame.visitorOrder,
+      currentVisitorId: currentVisitorId(nextGame),
+      currentVisitorTurnId: nextGame.visitorTurnId,
+    });
+    Object.assign(
+      nextPowers,
+      result.outcome === "bound"
+        ? grantP08Interrupt(nextPowers)
+        : activateP08Interrupt(nextPowers),
+    );
+    clearVisitorActionState(nextStory);
+    nextBoard.mainActionUsed = false;
+    if (
+      result.outcome === "bound" &&
+      result.recipientPlayerId === currentVisitorId(nextGame)
+    ) {
+      nextGame.phase = "VISITOR_NOISE_STEP";
+      setVisitorNoiseRequirement(nextGame, 2, true);
+    } else {
+      nextGame.phase = "VISITOR_MAIN_ACTION";
+    }
+
+    Object.assign(room.story, nextStory);
+    Object.assign(room.powers, nextPowers);
+    Object.assign(room.board, nextBoard);
+    room.game = nextGame;
+    this.#syncP08NoiseRequirement(room);
+    room.revision += 1;
+    room.processedActions[actionId] = signature;
+    this.#appendLog(room, "箱女使用了 My Dear Mary。");
+    if (result.outcome === "bound") {
+      const recipient = this.#requirePlayer(
+        room,
+        result.recipientPlayerId!,
+      );
+      this.#appendLog(
+        room,
+        `${recipient.displayName} 本回合必须避开两次声音；My Dear Mary 已面朝上交给该访客。`,
+      );
+      this.#appendLog(
+        room,
+        "My Dear Mary 不取消原行动；访客需要完成所需避噪后重新评估并声明。",
+      );
+    } else {
+      this.#appendLog(
+        room,
+        "没有存活访客持有 Doll Mary；My Dear Mary 无效果并返回箱女手牌。",
+      );
+    }
     this.#touch(room);
   }
 
@@ -2129,6 +2237,50 @@ export class RoomManager {
           room.story,
           intent.playerId,
         ).length > 0;
+  }
+
+  #canUseP08Interrupt(room: RoomRecord): boolean {
+    if (
+      !room.game ||
+      !room.board ||
+      !room.story ||
+      !room.powers ||
+      room.game.phase !== "P06_INTERRUPT_WINDOW" ||
+      room.story.visitorActionIntent?.status !== "interrupt-window" ||
+      (room.powers.setPowers.left !== "P08" &&
+        room.powers.setPowers.right !== "P08")
+    ) {
+      return false;
+    }
+    const intent = room.story.visitorActionIntent;
+    // 第 14、20 页：箱女同房时物品使用先杀死使用者，不能中断。
+    return !(
+      intent.action.type === "useItem" &&
+      room.board.hakoRoomId === intent.roomId
+    );
+  }
+
+  /**
+   * P08 的额外避噪要求只跟随服务器记录的原接收者。
+   * 计数在同一访客因 Made Noise 或 Fire Extinguisher 重试时保留，
+   * 仅由杂音引擎在真正切换到下一名访客时清零。
+   */
+  #syncP08NoiseRequirement(room: RoomRecord): void {
+    if (!room.game || !room.story) {
+      return;
+    }
+    const currentVisitor =
+      room.game.visitorOrder[room.game.currentVisitorIndex] ?? null;
+    const binding = room.story.p08Binding;
+    const active =
+      binding?.status === "active" &&
+      binding.recipientPlayerId === currentVisitor;
+    setVisitorNoiseRequirement(
+      room.game,
+      active ? 2 : 1,
+      true,
+    );
+    reconcileP08Binding(room.story, room.game.visitorOrder);
   }
 
   #performSetupAction(
@@ -2827,8 +2979,10 @@ export class RoomManager {
     createHakobitoFromDeath(board, story, playerId, deathShadowId);
     delete board.positions[playerId];
     board.mainActionUsed = false;
+    const nextGame = eliminateVisitor(game, playerId);
+    reconcileP08Binding(story, nextGame.visitorOrder);
     return {
-      game: eliminateVisitor(game, playerId),
+      game: nextGame,
       discarded,
       discardedVisitorItemCards,
     };
@@ -2921,6 +3075,7 @@ export class RoomManager {
 
   #snapshotFor(room: RoomRecord, viewerId: string): RoomSnapshot {
     const viewer = this.#requirePlayer(room, viewerId);
+    this.#syncP08NoiseRequirement(room);
     const isSetup = room.status === "setup";
     const setupPhase =
       isSetup && room.story && room.powers
@@ -2969,6 +3124,8 @@ export class RoomManager {
     let interruptVisitorItems: RoomSnapshot["interruptVisitorItems"] = [];
     let hakoStolenItem: RoomSnapshot["hakoStolenItem"] = null;
     let lastP07Interrupt: RoomSnapshot["lastP07Interrupt"] = null;
+    let p08Binding: P08BindingView | null = null;
+    let lastP08Interrupt: P08InterruptResultView | null = null;
     let hakoState: HakoTurnView | null = null;
     let hakobitoState: HakobitoTurnView | null = null;
     let powerTable = !isSetup && room.powers
@@ -3018,6 +3175,9 @@ export class RoomManager {
               : []),
             ...(this.#canUseP07Interrupt(room, "random-tile")
               ? ["power.p07.stealRandomTile"]
+              : []),
+            ...(this.#canUseP08Interrupt(room)
+              ? ["power.p08.interrupt"]
               : []),
             "power.p06.decline",
           ];
@@ -3221,6 +3381,12 @@ export class RoomManager {
         viewerId,
         room.game.hakoOnnaId,
       );
+      p08Binding = p08BindingView(
+        room.story,
+        room.game.visitorOrder[room.game.currentVisitorIndex] ?? null,
+        room.game.noiseSuccessesCompleted,
+      );
+      lastP08Interrupt = room.story.lastP08Interrupt?.result ?? null;
       lastPeek = lastPeekView(room.story, viewerId);
       yourTiles = carriedTiles(room.story, viewerId);
       yourItems = carriedItems(room.story, viewerId);
@@ -3335,6 +3501,8 @@ export class RoomManager {
       interruptVisitorItems,
       hakoStolenItem,
       lastP07Interrupt,
+      p08Binding,
+      lastP08Interrupt,
       hakoOnnaState: hakoState,
       hakobitoState,
       powerTable,
@@ -3594,6 +3762,7 @@ function actionSignature(
       return `${action.type}:${playerId}`;
     case "power.p06.decline":
     case "power.p06.interrupt":
+    case "power.p08.interrupt":
     case "visitor.action.resolve":
       return `${action.type}:${playerId}`;
     case "hako.move":

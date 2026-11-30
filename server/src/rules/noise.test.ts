@@ -13,6 +13,7 @@ import {
   flipNoiseCard,
   passWithNoiseCard,
   publicNoiseView,
+  setVisitorNoiseRequirement,
   visitorsWin,
   type NoiseGameState,
   type NoiseValue,
@@ -301,4 +302,103 @@ test("a visitor victory enters GAME_OVER and exposes no active actor", () => {
   assert.equal(state.winner, "visitors");
   assert.equal(view.actorId, null);
   assert.deepEqual(view.allowedActions, []);
+});
+
+test("P08 extra noise requires two successful flips before the main action", () => {
+  const state = orderedGame([1, 0, 2, 3, 4, 5]);
+  setVisitorNoiseRequirement(state, 2, false);
+
+  const first = flip(state, "v1", 0, "p08-first-success");
+  assert.equal(first.state.phase, "VISITOR_NOISE_STEP");
+  assert.equal(first.state.noiseSuccessesCompleted, 1);
+  assert.equal(first.state.noiseSuccessesRequired, 2);
+  assert.deepEqual(publicNoiseView(first.state).allowedActions, ["noise.flip"]);
+  assert.equal(publicNoiseView(first.state).noise.canPass, false);
+  assert.equal(
+    publicNoiseView(first.state).noise.passBlockedByRequiredNoise,
+    true,
+  );
+  assert.throws(
+    () =>
+      passWithNoiseCard(first.state, {
+        playerId: "v1",
+        cardPosition: 2,
+        actionId: "p08-forbidden-pass",
+      }),
+    (error: unknown) =>
+      error instanceof RuleError &&
+      error.code === "REQUIRED_NOISE_SUCCESS_PENDING",
+  );
+
+  const second = flip(first.state, "v1", 1, "p08-second-success");
+  assert.equal(second.state.phase, "VISITOR_MAIN_ACTION");
+  assert.equal(second.state.noiseSuccessesCompleted, 2);
+  assert.ok(publicNoiseView(second.state).allowedActions.includes("turn.endVisitor"));
+});
+
+test("P08 retains required noise progress across a reset for the same visitor", () => {
+  let state = orderedGame([0, 1, 2, 3, 4, 5]);
+  setVisitorNoiseRequirement(state, 2, false);
+  state = flip(state, "v1", 0, "p08-before-noise").state;
+  state = { ...state, revealedTotal: 10 };
+  state = flip(state, "v1", 1, "p08-made-noise").state;
+  assert.equal(state.phase, "FIRE_EXTINGUISHER_RESPONSE");
+  assert.equal(state.noiseSuccessesCompleted, 1);
+
+  state = enterHakoTurnAfterFireExtinguisher(state);
+  state = endHakoOnnaTurn(
+    state,
+    { playerId: "hako", actionId: "p08-hako-end" },
+    { shuffleCards: (values) => values },
+  ).state;
+  assert.equal(state.phase, "VISITOR_NOISE_STEP");
+  assert.equal(publicNoiseView(state).currentVisitorId, "v1");
+  assert.equal(state.noiseSuccessesCompleted, 1);
+
+  const completed = flip(state, "v1", 0, "p08-after-reset");
+  assert.equal(completed.state.phase, "VISITOR_MAIN_ACTION");
+  assert.equal(completed.state.noiseSuccessesCompleted, 2);
+});
+
+test("a new visitor turn resets completed P08 noise successes", () => {
+  const state = orderedGame();
+  setVisitorNoiseRequirement(state, 2, false);
+  const first = flip(state, "v1", 0, "p08-turn-finish-first");
+  const second = flip(
+    first.state,
+    "v1",
+    1,
+    "p08-turn-finish-second",
+  );
+  const ended = endVisitor(
+    second.state,
+    "v1",
+    "p08-turn-finish-end",
+  ).state;
+
+  assert.equal(publicNoiseView(ended).currentVisitorId, "v2");
+  assert.equal(ended.noiseSuccessesRequired, 1);
+  assert.equal(ended.noiseSuccessesCompleted, 0);
+  assert.notEqual(ended.visitorTurnId, state.visitorTurnId);
+});
+
+test("P08 checks the last-card boundary and real Made Noise on the second flip", () => {
+  let state = orderedGame();
+  for (const [index, playerId] of ["v1", "v2", "v3", "v1"].entries()) {
+    state = endVisitor(
+      flip(state, playerId, index, `p08-last-${index}`).state,
+      playerId,
+      `p08-last-end-${index}`,
+    ).state;
+  }
+  setVisitorNoiseRequirement(state, 2, false);
+  const first = flip(state, "v2", 4, "p08-last-first");
+  assert.equal(first.state.phase, "VISITOR_NOISE_STEP");
+  assert.equal(first.state.pendingTrigger, "time-overdue");
+  assert.equal(publicNoiseView(first.state).noise.remainingFaceDown, 1);
+
+  const second = flip(first.state, "v2", 5, "p08-last-second");
+  assert.equal(second.state.phase, "FIRE_EXTINGUISHER_RESPONSE");
+  assert.equal(second.state.pendingTrigger, "made-noise");
+  assert.equal(second.state.noiseSuccessesCompleted, 1);
 });

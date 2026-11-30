@@ -350,8 +350,8 @@ test("a rejected P05 activation does not consume the normal Power activation ste
   assert.deepEqual(activated.currentTurn?.activatedPowerIds, ["P01"]);
 });
 
-test("P08-P10 activation returns PENDING_POWER_EFFECT without mutating state", () => {
-  for (const cardId of ["P08", "P09", "P10"]) {
+test("P09-P10 activation returns PENDING_POWER_EFFECT without mutating state", () => {
+  for (const cardId of ["P09", "P10"]) {
     const state = setPowerCard(
       toPowerSet(started([cardId])),
       cardId,
@@ -366,7 +366,7 @@ test("P08-P10 activation returns PENDING_POWER_EFFECT without mutating state", (
   }
 });
 
-test("P06 and P07 cannot use the Hako Power phase and return to hand from a set interrupt slot", () => {
+test("P06-P08 cannot use the Hako Power phase and P06/P07 return to hand from a set interrupt slot", () => {
   const set = setPowerCard(
     toPowerSet(started(["P06"])),
     "P06",
@@ -399,6 +399,16 @@ test("P06 and P07 cannot use the Hako Power phase and return to hand from a set 
   const p07Spent = activateP07Interrupt(p07);
   assert.deepEqual(p07Spent.hand, ["P07"]);
   assert.deepEqual(p07Spent.setPowers, { left: null, right: null });
+
+  const p08 = setPowerCard(
+    toPowerSet(started(["P08"])),
+    "P08",
+    "left",
+  );
+  assert.throws(
+    () => activatePowerCard(p08, board(), "P08", undefined, 10),
+    ruleError("INTERRUPT_POWER_ONLY"),
+  );
 });
 
 test("P04 opens a private pending effect and returns to hand only after completion", () => {
@@ -555,5 +565,6 @@ test("Power snapshots expose unlock status without changing official wording", (
     true,
   );
   assert.equal(powerCardSnapshot("P04", []).effectStatus, "implemented");
+  assert.equal(powerCardSnapshot("P08", []).effectStatus, "implemented");
   assert.equal(powerCardSnapshot("P11", []).verification, "conflict");
 });

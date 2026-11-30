@@ -579,10 +579,16 @@ export function App() {
                       const dangerousItemId = isDangerousItemId(tile.id)
                         ? tile.id
                         : null;
+                      const maryLocked =
+                        tile.id === "ST-ITEM-05" &&
+                        snapshot.p08Binding?.status === "active" &&
+                        snapshot.p08Binding.recipientPlayerId ===
+                          snapshot.you.playerId;
                       return (
                         <CarriedTile
                           tile={tile}
                           key={tile.id}
+                          locked={maryLocked}
                           {...(canUseDangerous && dangerousItemId
                             ? {
                                 onUse: () =>
@@ -645,7 +651,11 @@ export function App() {
               </h2>
               <p>
                 {game.phase === "VISITOR_NOISE_STEP"
-                  ? "选择一张面朝下的牌。公开总和达到 11 时，你会发出声音。"
+                  ? snapshot.p08Binding?.status === "active" &&
+                    snapshot.p08Binding.recipientPlayerId ===
+                      game.currentVisitorId
+                    ? `My Dear Mary：本回合必须避开两次声音（${snapshot.p08Binding.completedNoiseSuccesses}/2）。第一次成功后仍需继续翻牌。`
+                    : "选择一张面朝下的牌。公开总和达到 11 时，你会发出声音。"
                   : game.phase === "VISITOR_MAIN_ACTION"
                     ? snapshot.pendingPeek
                       ? "暗格中的板块已只向你揭示。请决定是否拿走。"
@@ -656,7 +666,7 @@ export function App() {
                       : "你避开了声音。移动到高亮房间，或点击当前房间的暗格。"
                     : game.phase === "P06_INTERRUPT_WINDOW"
                       ? snapshot.you.role === "hako-onna"
-                        ? "访客已经公开声明行动和目标。你可以在结算前决定是否使用已设置的 Open This 或 I Want Her。"
+                        ? "访客已经公开声明行动和目标。你可以在结算前决定是否使用已设置的 Open This、I Want Her 或 My Dear Mary。"
                         : "访客已经公开声明行动与目标。等待箱女决定是否中断。"
                       : game.phase === "VISITOR_ACTION_DECLARED"
                         ? snapshot.visitorAction?.status === "resolved"
@@ -679,6 +689,15 @@ export function App() {
                         : "箱女行动。所有 Hakobito 完成后才能结束回合。"}
               </p>
             </div>
+
+            {snapshot.p08Binding ? (
+              <P08StatusPanel
+                binding={snapshot.p08Binding}
+                players={snapshot.players}
+                viewerId={snapshot.you.playerId}
+                currentVisitorId={game.currentVisitorId}
+              />
+            ) : null}
 
             {game.phase === "HAKO_TURN" &&
             snapshot.powerTable &&
@@ -709,6 +728,12 @@ export function App() {
                   })
                 }
                 onOpenP07={() => setP07SheetOpen(true)}
+                onP08Interrupt={() =>
+                  void handleAction({
+                    type: "power.p08.interrupt",
+                    actionId: newActionId(),
+                  })
+                }
               />
             ) : null}
 
@@ -719,6 +744,13 @@ export function App() {
             {snapshot.lastP07Interrupt ? (
               <P07InterruptResultPanel
                 result={snapshot.lastP07Interrupt}
+                players={snapshot.players}
+              />
+            ) : null}
+
+            {snapshot.lastP08Interrupt ? (
+              <P08InterruptResultPanel
+                result={snapshot.lastP08Interrupt}
                 players={snapshot.players}
               />
             ) : null}
@@ -1068,9 +1100,13 @@ export function App() {
                 <span>当前行动</span>
                 <strong>
                   {game.phase === "VISITOR_NOISE_STEP"
-                    ? selectedCard === null
-                      ? "尚未选择卡牌"
-                      : `第 ${selectedCard + 1} 张`
+                    ? snapshot.p08Binding?.status === "active" &&
+                      snapshot.p08Binding.recipientPlayerId ===
+                        game.currentVisitorId
+                      ? `必避声音 ${snapshot.p08Binding.completedNoiseSuccesses}/2`
+                      : selectedCard === null
+                        ? "尚未选择卡牌"
+                        : `第 ${selectedCard + 1} 张`
                     : game.phase === "VISITOR_MAIN_ACTION"
                       ? snapshot.pendingPeek
                         ? "处理暗格结果"
@@ -1134,7 +1170,9 @@ export function App() {
                     title={
                       game.noise.canPass
                         ? "取走牌并直接跳过回合"
-                        : "已有 0 点杂音牌公开，不能跳过"
+                        : game.noise.passBlockedByRequiredNoise
+                          ? "My Dear Mary 要求先完成本回合所需避噪"
+                          : "已有 0 点杂音牌公开，不能跳过"
                     }
                     onClick={() =>
                       selectedCard !== null &&
@@ -1211,7 +1249,7 @@ export function App() {
                 game.phase === "P06_INTERRUPT_WINDOW" ? (
                 <span className="waiting-chip">
                   {snapshot.you.role === "hako-onna"
-                    ? "在上方选择 Open This、I Want Her，或选择不中断"
+                    ? "在上方选择 Open This、I Want Her、My Dear Mary，或选择不中断"
                     : "行动已公开声明，等待箱女决定"}
                 </span>
               ) : snapshot.you.canAct &&
@@ -2629,7 +2667,8 @@ function PowerSetSlots({
                     (mode === "activate" &&
                       (card.id === "P05" ||
                         card.id === "P06" ||
-                        card.id === "P07"))
+                        card.id === "P07" ||
+                        card.id === "P08"))
                   }
                   onClick={() =>
                     mode === "take-back"
@@ -2642,6 +2681,8 @@ function PowerSetSlots({
                     : card.id === "P06"
                       ? "访客回合中断"
                       : card.id === "P07"
+                        ? "访客回合中断"
+                      : card.id === "P08"
                         ? "访客回合中断"
                       : card.id === "P05"
                         ? "Made Noise 自动"
@@ -2738,6 +2779,86 @@ function P07InterruptResultPanel({
           </span>
         </div>
       ) : null}
+    </section>
+  );
+}
+
+function P08StatusPanel({
+  binding,
+  players,
+  viewerId,
+  currentVisitorId,
+}: {
+  binding: NonNullable<RoomSnapshot["p08Binding"]>;
+  players: RoomSnapshot["players"];
+  viewerId: string;
+  currentVisitorId: string | null;
+}) {
+  const recipient = players.find(
+    (player) => player.playerId === binding.recipientPlayerId,
+  );
+  const isRecipient = binding.recipientPlayerId === viewerId;
+  const isCurrent = binding.recipientPlayerId === currentVisitorId;
+  return (
+    <section
+      className={`p08-binding-panel status-${binding.status}`}
+      aria-live="polite"
+    >
+      <div>
+        <p className="eyebrow">MY DEAR MARY · 面朝上</p>
+        <h3>{recipient?.displayName ?? "一名访客"}受到 P08 绑定</h3>
+        <p>{binding.message}</p>
+      </div>
+      <div className="p08-progress" aria-label="额外避噪进度">
+        <span>{isCurrent ? "本回合避噪" : "每回合要求"}</span>
+        <strong>
+          {isCurrent ? binding.completedNoiseSuccesses : 0}
+          <small> / {binding.requiredNoiseSuccesses}</small>
+        </strong>
+        <em>
+          {binding.status === "pending"
+            ? "卡牌位置 pending"
+            : isRecipient
+              ? "Doll Mary 已锁定"
+              : isCurrent
+                ? "第一次成功后仍需继续"
+                : "轮到其回合时重新计数"}
+        </em>
+      </div>
+    </section>
+  );
+}
+
+function P08InterruptResultPanel({
+  result,
+  players,
+}: {
+  result: NonNullable<RoomSnapshot["lastP08Interrupt"]>;
+  players: RoomSnapshot["players"];
+}) {
+  const recipient = players.find(
+    (player) => player.playerId === result.recipientPlayerId,
+  );
+  return (
+    <section className="p08-result-panel" aria-live="polite">
+      <p className="eyebrow">MY DEAR MARY · 中断已结算</p>
+      <h3>
+        {result.outcome === "bound"
+          ? `${recipient?.displayName ?? "一名访客"}收到 P08`
+          : "没有持有 Mary 的访客"}
+      </h3>
+      <p>{result.message}</p>
+      <div className="p08-result-meta">
+        <span>实体卡：{result.cardLocation === "recipient" ? "接收者面前" : "箱女手牌"}</span>
+        <span>
+          原行动：
+          {result.originalActionCancelled
+            ? "已取消"
+            : result.originalActionState === "paused-for-required-noise"
+              ? "暂停，待额外避噪"
+              : "未取消，可重新评估"}
+        </span>
+      </div>
     </section>
   );
 }
@@ -2969,12 +3090,14 @@ function VisitorActionStatusPanel({
   onInterrupt,
   onDecline,
   onOpenP07,
+  onP08Interrupt,
 }: {
   snapshot: RoomSnapshot;
   busy: boolean;
   onInterrupt: () => void;
   onDecline: () => void;
   onOpenP07: () => void;
+  onP08Interrupt: () => void;
 }) {
   const game = snapshot.game;
   const declaration = snapshot.visitorAction;
@@ -3000,6 +3123,7 @@ function VisitorActionStatusPanel({
   const canUseP07 =
     game.allowedActions.includes("power.p07.stealVisitorItem") ||
     game.allowedActions.includes("power.p07.stealRandomTile");
+  const canUseP08 = game.allowedActions.includes("power.p08.interrupt");
   const isInterruptedVisitor =
     forced?.playerId === snapshot.you.playerId;
 
@@ -3063,6 +3187,16 @@ function VisitorActionStatusPanel({
               onClick={onOpenP07}
             >
               使用 I Want Her
+            </button>
+          ) : null}
+          {canUseP08 ? (
+            <button
+              className="danger-button compact"
+              type="button"
+              disabled={busy}
+              onClick={onP08Interrupt}
+            >
+              使用 My Dear Mary
             </button>
           ) : null}
           <button
@@ -4212,9 +4346,11 @@ function DangerousItemUseSheet({
 function CarriedTile({
   tile,
   onUse,
+  locked = false,
 }: {
   tile: StoryTileSnapshot;
   onUse?: () => void;
+  locked?: boolean;
 }) {
   const content = (
     <>
@@ -4226,7 +4362,11 @@ function CarriedTile({
       />
       <span>{tileCategoryLabel(tile.category)}</span>
       <strong>{tile.displayName}</strong>
-      {onUse ? <em>点击使用</em> : null}
+      {locked ? (
+        <em>My Dear Mary 锁定 · 不可主动转交</em>
+      ) : onUse ? (
+        <em>点击使用</em>
+      ) : null}
     </>
   );
   if (onUse) {

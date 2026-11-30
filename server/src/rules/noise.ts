@@ -27,6 +27,10 @@ export interface NoiseGameState {
   hakoOnnaId: string;
   visitorOrder: string[];
   currentVisitorIndex: number;
+  visitorTurnSerial: number;
+  visitorTurnId: string;
+  noiseSuccessesRequired: number;
+  noiseSuccessesCompleted: number;
   noiseCards: NoiseCard[];
   revealedTotal: number;
   pendingTrigger: PendingTrigger;
@@ -109,6 +113,10 @@ export function createNoiseGame(options: CreateNoiseGameOptions): NoiseGameState
     hakoOnnaId: options.hakoOnnaId,
     visitorOrder: [...options.visitorOrder],
     currentVisitorIndex: 0,
+    visitorTurnSerial: 1,
+    visitorTurnId: "visitor-turn-1",
+    noiseSuccessesRequired: 1,
+    noiseSuccessesCompleted: 0,
     noiseCards: createNoiseCards(shuffled),
     revealedTotal: 0,
     pendingTrigger: "none",
@@ -160,20 +168,26 @@ export function flipNoiseCard(
       { type: "noise.made" },
       { type: "fire-extinguisher.response-waiting" },
     );
-  } else if (countFaceDown(state.noiseCards) === 1) {
-    // 只剩一张面朝下的卡时，访客仍先完成主要行动，之后才进入箱女回合。
-    state.pendingTrigger = "time-overdue";
-    state.phase = "VISITOR_MAIN_ACTION";
-    events.push(
-      { type: "noise.time-overdue-pending" },
-      {
-        type: "turn.started",
-        actorId: currentVisitorId(state),
-        phase: state.phase,
-      },
-    );
   } else {
-    state.phase = "VISITOR_MAIN_ACTION";
+    state.noiseSuccessesCompleted = Math.min(
+      state.noiseSuccessesRequired,
+      state.noiseSuccessesCompleted + 1,
+    );
+    const timeOverdue = countFaceDown(state.noiseCards) === 1;
+    if (timeOverdue) {
+      state.pendingTrigger = "time-overdue";
+      events.push({ type: "noise.time-overdue-pending" });
+    }
+    if (state.noiseSuccessesCompleted < state.noiseSuccessesRequired) {
+      state.phase = "VISITOR_NOISE_STEP";
+      events.push({
+        type: "noise.required-success",
+        completedSuccesses: state.noiseSuccessesCompleted,
+        requiredSuccesses: state.noiseSuccessesRequired,
+      });
+    } else {
+      state.phase = "VISITOR_MAIN_ACTION";
+    }
     events.push({
       type: "turn.started",
       actorId: currentVisitorId(state),
@@ -201,6 +215,16 @@ export function passWithNoiseCard(
     throw new RuleError(
       "PASS_FORBIDDEN_BY_ZERO",
       "已有数值为 0 的杂音卡公开时不能跳过回合。",
+    );
+  }
+  if (
+    current.noiseSuccessesRequired > 1 &&
+    current.noiseSuccessesCompleted <
+    current.noiseSuccessesRequired
+  ) {
+    throw new RuleError(
+      "REQUIRED_NOISE_SUCCESS_PENDING",
+      "受 My Dear Mary 影响的访客必须先完成本回合要求的避噪次数。",
     );
   }
 
@@ -321,7 +345,14 @@ export function endHakoOnnaTurn(
 
 export function publicNoiseView(state: NoiseGameState): PublicNoiseView {
   const phaseAllowsNoise = state.phase === "VISITOR_NOISE_STEP";
-  const canPass = phaseAllowsNoise && canPassNoise(state);
+  const passBlockedByZero = !canPassNoise(state);
+  const passBlockedByRequiredNoise =
+    state.noiseSuccessesRequired > 1 &&
+    state.noiseSuccessesCompleted < state.noiseSuccessesRequired;
+  const canPass =
+    phaseAllowsNoise &&
+    !passBlockedByZero &&
+    !passBlockedByRequiredNoise;
   const activeVisitorId = currentVisitorIdOrNull(state);
   const allowedActions: string[] = [];
   if (phaseAllowsNoise) {
@@ -365,7 +396,10 @@ export function publicNoiseView(state: NoiseGameState): PublicNoiseView {
       revealedTotal: state.revealedTotal,
       remainingFaceDown: countFaceDown(state.noiseCards),
       canPass,
-      passBlockedByZero: !canPassNoise(state),
+      passBlockedByZero,
+      passBlockedByRequiredNoise,
+      requiredSuccesses: state.noiseSuccessesRequired,
+      completedSuccesses: state.noiseSuccessesCompleted,
       round: state.round,
     },
     allowedActions,
@@ -509,6 +543,9 @@ export function eliminateVisitors(
     );
   }
   state.currentVisitorIndex = state.visitorOrder.indexOf(nextVisitorId);
+  if (nextVisitorId !== previousVisitorId) {
+    startNextVisitorTurn(state);
+  }
   return state;
 }
 
@@ -666,6 +703,33 @@ function currentVisitorIdOrNull(state: NoiseGameState): string | null {
 function advanceVisitor(state: NoiseGameState): void {
   state.currentVisitorIndex =
     (state.currentVisitorIndex + 1) % state.visitorOrder.length;
+  startNextVisitorTurn(state);
+}
+
+function startNextVisitorTurn(state: NoiseGameState): void {
+  state.visitorTurnSerial += 1;
+  state.visitorTurnId = `visitor-turn-${state.visitorTurnSerial}`;
+  state.noiseSuccessesRequired = 1;
+  state.noiseSuccessesCompleted = 0;
+}
+
+/**
+ * P08 的当前访客额外避噪要求只由房间层依据服务器权威绑定写入。
+ * preserveCompleted 用于 P08 在访客本回合第一次成功后才结算的情形。
+ */
+export function setVisitorNoiseRequirement(
+  state: NoiseGameState,
+  requiredSuccesses: 1 | 2,
+  preserveCompleted = true,
+): void {
+  state.noiseSuccessesRequired = requiredSuccesses;
+  if (!preserveCompleted) {
+    state.noiseSuccessesCompleted = 0;
+  }
+  state.noiseSuccessesCompleted = Math.min(
+    state.noiseSuccessesCompleted,
+    requiredSuccesses,
+  );
 }
 
 function countFaceDown(cards: NoiseCard[]): number {

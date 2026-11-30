@@ -109,7 +109,7 @@ const BASIC_POWER_IDS = [
 
 /**
  * 官方文字均来自本地规则书第 3、5、24 页与已核对的美术资料清单。
- * 本阶段执行 P01-P07；其余牌保留准确卡文但禁止产生未实现效果。
+ * 本阶段执行 P01-P08；其余牌保留准确卡文但禁止产生未实现效果。
  */
 export const POWER_CARD_DEFINITIONS: readonly PowerCardDefinition[] =
   Object.freeze([
@@ -191,7 +191,7 @@ export const POWER_CARD_DEFINITIONS: readonly PowerCardDefinition[] =
       "My Dear Mary",
       "Use as an interrupt. Give this to the Visitor who has Mary. That Visitor must avoid Making Noise twice per turn, and cannot discard or give Mary away. If no one has Mary, nothing happens.",
       "basic",
-      "pending",
+      "implemented",
       "ST-DIARY-08",
     ),
     power(
@@ -563,7 +563,7 @@ export function activatePowerCard(
       "I'm Behind You 只能在 Makes Noise 时自动触发，不能作为主动 Power 激活。",
     );
   }
-  if (cardId === "P06" || cardId === "P07") {
+  if (cardId === "P06" || cardId === "P07" || cardId === "P08") {
     throw new RuleError(
       "INTERRUPT_POWER_ONLY",
       `${card.officialName} 只能在访客主动作声明后的中断窗口使用。`,
@@ -801,9 +801,30 @@ export function activateP07Interrupt(state: PowerState): PowerState {
   return activateInterruptPower(state, "P07");
 }
 
+/** 无 Mary 时 P08 按普通中断牌返回手牌。 */
+export function activateP08Interrupt(state: PowerState): PowerState {
+  return activateInterruptPower(state, "P08");
+}
+
+/**
+ * 有 Mary 时 P08 执行卡面特别指令，从 Set Power 槽移除但不回到箱女手牌；
+ * 实体卡由房间层记录为面朝上位于接收者处。
+ */
+export function grantP08Interrupt(state: PowerState): PowerState {
+  return consumeInterruptPower(state, "P08", false);
+}
+
 function activateInterruptPower(
   state: PowerState,
-  cardId: "P06" | "P07",
+  cardId: "P06" | "P07" | "P08",
+): PowerState {
+  return consumeInterruptPower(state, cardId, true);
+}
+
+function consumeInterruptPower(
+  state: PowerState,
+  cardId: "P06" | "P07" | "P08",
+  returnsToHand: boolean,
 ): PowerState {
   const slot = (["left", "right"] as const).find(
     (candidate) => state.setPowers[candidate] === cardId,
@@ -823,7 +844,7 @@ function activateInterruptPower(
   }
   return {
     ...state,
-    hand: [...state.hand, cardId],
+    hand: returnsToHand ? [...state.hand, cardId] : state.hand,
     setPowers: { ...state.setPowers, [slot]: null },
   };
 }

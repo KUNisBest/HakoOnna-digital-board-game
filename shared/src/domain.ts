@@ -70,6 +70,9 @@ export interface PublicNoiseView {
     remainingFaceDown: number;
     canPass: boolean;
     passBlockedByZero: boolean;
+    passBlockedByRequiredNoise: boolean;
+    requiredSuccesses: number;
+    completedSuccesses: number;
     round: number;
   };
   /** 服务端过滤后的动作列表，非当前行动者会收到空数组。 */
@@ -166,6 +169,35 @@ export interface P07InterruptResultView {
   originalActionCancelled: true;
   stolenItem: HakoStolenItemView | null;
   returnedItem: HakoStolenItemView | null;
+  message: string;
+}
+
+export interface P08BindingView {
+  kind: "P08_MY_DEAR_MARY";
+  officialName: "My Dear Mary";
+  recipientPlayerId: string;
+  maryTileId: "ST-ITEM-05";
+  cardLocation: "recipient" | "pending";
+  status: "active" | "pending";
+  faceUp: true;
+  requiredNoiseSuccesses: 2;
+  completedNoiseSuccesses: number;
+  maryLinkStatus: "held" | "moved-pending" | "removed-pending";
+  assignedVisitorTurnId: string;
+  message: string;
+}
+
+export interface P08InterruptResultView {
+  kind: "P08_MY_DEAR_MARY";
+  officialName: "My Dear Mary";
+  status: "resolved";
+  outcome: "bound" | "nothing-happened";
+  recipientPlayerId: string | null;
+  cardLocation: "recipient" | "hand";
+  originalActionCancelled: false;
+  originalActionState:
+    | "resumed"
+    | "paused-for-required-noise";
   message: string;
 }
 
@@ -510,6 +542,10 @@ export interface RoomSnapshot {
   hakoStolenItem: HakoStolenItemView | null;
   /** 最近一次 P07 结果；秘密对象内容按查看者裁剪。 */
   lastP07Interrupt: P07InterruptResultView | null;
+  /** P08 面朝上交给 Mary 持有者的公开持久绑定。 */
+  p08Binding: P08BindingView | null;
+  /** P08 中断的公开结果；原行动从不被 P08 取消。 */
+  lastP08Interrupt: P08InterruptResultView | null;
   /** 仅在箱女本人的 HAKO_TURN 中带有秘密位置和预览。 */
   hakoOnnaState: HakoTurnView | null;
   /** 仅发送给对应死亡玩家本人。 */

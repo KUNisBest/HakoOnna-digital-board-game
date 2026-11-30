@@ -13,6 +13,7 @@ import {
   createHakobitoFromDeath,
   discardCarriedTiles,
   discardVisitorItemCards,
+  reconcileP08Binding,
   storyTileSnapshot,
   type PowerInterruptState,
   type StoryState,
@@ -119,6 +120,7 @@ export function resolveP05PowerInterrupt(args: {
           plan.victims.map((victim) => victim.playerId),
         )
       : nextGame;
+  reconcileP08Binding(nextStory, resolvedGame.visitorOrder);
   const result: PowerInterruptResultView = {
     kind: "P05_IMMEDIATELY_BEHIND_YOU",
     officialName: "I'm Behind You",

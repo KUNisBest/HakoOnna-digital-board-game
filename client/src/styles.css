@@ -2147,6 +2147,101 @@ input:focus {
   font-weight: 500;
 }
 
+.p08-binding-panel,
+.p08-result-panel {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: center;
+  width: 100%;
+  max-width: 48rem;
+  border: 1px solid rgba(190, 74, 79, 0.62);
+  margin: 0.9rem auto 0;
+  padding: 0.85rem 1rem;
+  background:
+    radial-gradient(circle at 5% 0%, rgba(142, 32, 39, 0.23), transparent 46%),
+    linear-gradient(135deg, rgba(45, 27, 24, 0.98), rgba(16, 13, 12, 0.98));
+  box-shadow: 0 0.9rem 2rem rgba(0, 0, 0, 0.25);
+}
+
+.p08-binding-panel.status-pending {
+  border-color: rgba(165, 130, 77, 0.5);
+  filter: saturate(0.72);
+}
+
+.p08-binding-panel h3,
+.p08-result-panel h3 {
+  margin: 0.15rem 0 0.3rem;
+  color: var(--paper);
+  font-family: Georgia, "Microsoft YaHei", serif;
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.p08-binding-panel p:not(.eyebrow),
+.p08-result-panel p:not(.eyebrow) {
+  max-width: 34rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1.55;
+}
+
+.p08-progress {
+  display: grid;
+  flex: 0 0 9rem;
+  justify-items: center;
+  border: 1px solid rgba(216, 201, 174, 0.2);
+  padding: 0.5rem 0.7rem;
+  background: rgba(10, 8, 7, 0.46);
+  text-align: center;
+}
+
+.p08-progress > span {
+  color: var(--brass);
+  font-size: 0.55rem;
+  letter-spacing: 0.12em;
+}
+
+.p08-progress > strong {
+  color: #e1c590;
+  font-family: Georgia, serif;
+  font-size: 1.65rem;
+  line-height: 1.1;
+}
+
+.p08-progress > strong small {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.p08-progress > em {
+  color: var(--paper-deep);
+  font-size: 0.56rem;
+  font-style: normal;
+  line-height: 1.35;
+}
+
+.p08-result-panel {
+  display: grid;
+  justify-items: start;
+}
+
+.p08-result-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  width: 100%;
+  border-top: 1px solid rgba(216, 201, 174, 0.12);
+  margin-top: 0.25rem;
+  padding-top: 0.55rem;
+  color: var(--paper-deep);
+  font-size: 0.62rem;
+}
+
 .power-interrupt-result {
   position: relative;
   z-index: 4;
@@ -4018,9 +4113,15 @@ input:focus {
   .fire-response-panel,
   .visitor-action-panel,
   .stolen-items-panel,
+  .p08-binding-panel,
   .dangerous-confirm {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .p08-progress {
+    flex-basis: auto;
+    width: 100%;
   }
 
   .stolen-items-panel > strong {

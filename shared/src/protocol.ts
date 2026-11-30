@@ -348,6 +348,12 @@ export const gameActionPayloadSchema = z.discriminatedUnion("type", [
     .strict(),
   z
     .object({
+      type: z.literal("power.p08.interrupt"),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
       type: z.literal("hako.advanceSubPhase"),
       actionId: actionIdSchema,
     })

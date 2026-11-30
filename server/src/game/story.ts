@@ -12,6 +12,8 @@ import type {
   MapShadowSnapshot,
   P06ForcedPeekView,
   P07InterruptResultView,
+  P08BindingView,
+  P08InterruptResultView,
   P04RoomPreview,
   PeekResultView,
   PowerInterruptResultView,
@@ -110,6 +112,22 @@ export interface P07InterruptState {
   returned: HakoStolenItemState | null;
 }
 
+export interface P08BindingState {
+  recipientPlayerId: string;
+  maryTileId: "ST-ITEM-05";
+  cardLocation: "recipient" | "pending";
+  status: "active" | "pending";
+  faceUp: true;
+  maryLinkStatus: "held" | "moved-pending" | "removed-pending";
+  assignedVisitorTurnId: string;
+  resolvedByActionId: string;
+}
+
+export interface P08InterruptState {
+  actionId: string;
+  result: P08InterruptResultView;
+}
+
 export type P07StealSelection =
   | {
       mode: "visitor-item";
@@ -172,6 +190,9 @@ export interface StoryState {
   /** Hako Onna board 的 STOLEN ITEMS，最多一个对象。 */
   hakoStolenItem: HakoStolenItemState | null;
   lastP07Interrupt: P07InterruptState | null;
+  /** P08 的持久权威绑定；P08 实体卡交给持有 Mary 的访客。 */
+  p08Binding: P08BindingState | null;
+  lastP08Interrupt: P08InterruptState | null;
 }
 
 export interface StorySetupOptions {
@@ -495,6 +516,8 @@ export function createPendingStorySetupState(
     visitorItemCards: {},
     hakoStolenItem: null,
     lastP07Interrupt: null,
+    p08Binding: null,
+    lastP08Interrupt: null,
   };
 }
 
@@ -1189,6 +1212,9 @@ export function resolveP07Steal(
   story.carried = nextCarried;
   story.tileFaceUp = nextTileFaceUp;
   story.hakoStolenItem = stolen;
+  if (stolen.kind === "story-tile" && stolen.tileId === DOLL_MARY_TILE_ID) {
+    markP08MaryMoved(story);
+  }
   intent.status = "interrupted";
   const result: P07InterruptState = {
     actionId,
@@ -1241,6 +1267,199 @@ export function p07InterruptResultView(
         : "I Want Her 已结算：抢取对象进入 STOLEN ITEMS。"
       : "箱女使用了 I Want Her。被中断访客的原行动取消。",
   };
+}
+
+/**
+ * P08 只从服务器真实持有区寻找仍存活的 Mary 持有者。
+ * 客户端不能提交目标、持有判断或感应结果。
+ */
+export function findMaryHolderPlayerId(
+  story: StoryState,
+  visitorOrder: readonly string[],
+): string | null {
+  assertUniqueStoryObjectState(story);
+  const holders = visitorOrder.filter((playerId) =>
+    hasCarried(story, playerId, DOLL_MARY_TILE_ID),
+  );
+  if (holders.length > 1) {
+    throw new RuleError(
+      "DUPLICATE_DOLL_MARY_STATE",
+      "Doll Mary 同时属于多名访客，服务器拒绝猜测 P08 目标。",
+    );
+  }
+  return holders[0] ?? null;
+}
+
+/**
+ * 第 20 页的一般中断规则返回手牌；P08 卡面的 “Give this” 是更具体的
+ * 转移指令。存在 Mary 时由调用方保留本卡并交给接收者；没有 Mary 时
+ * 调用方按一般规则把这张中断牌返回箱女手牌。
+ */
+export function resolveP08MyDearMary(args: {
+  story: StoryState;
+  actionId: string;
+  visitorOrder: readonly string[];
+  currentVisitorId: string;
+  currentVisitorTurnId: string;
+}): P08InterruptResultView {
+  const { story } = args;
+  if (story.p08Binding) {
+    throw new RuleError(
+      "P08_BINDING_ALREADY_ACTIVE",
+      "My Dear Mary 已经交给一名访客，不能生成第二份绑定。",
+    );
+  }
+  const recipientPlayerId = findMaryHolderPlayerId(
+    story,
+    args.visitorOrder,
+  );
+  if (!recipientPlayerId) {
+    const result: P08InterruptResultView = {
+      kind: "P08_MY_DEAR_MARY",
+      officialName: "My Dear Mary",
+      status: "resolved",
+      outcome: "nothing-happened",
+      recipientPlayerId: null,
+      cardLocation: "hand",
+      originalActionCancelled: false,
+      originalActionState: "resumed",
+      message:
+        "没有仍存活的访客持有 Doll Mary；P08 按 nothing happens 结算并返回箱女手牌，原行动可在重新校验后继续。",
+    };
+    story.lastP08Interrupt = {
+      actionId: args.actionId,
+      result,
+    };
+    return result;
+  }
+
+  story.p08Binding = {
+    recipientPlayerId,
+    maryTileId: DOLL_MARY_TILE_ID,
+    cardLocation: "recipient",
+    status: "active",
+    faceUp: true,
+    maryLinkStatus: "held",
+    assignedVisitorTurnId: args.currentVisitorTurnId,
+    resolvedByActionId: args.actionId,
+  };
+  const pausesCurrentVisitor = recipientPlayerId === args.currentVisitorId;
+  const result: P08InterruptResultView = {
+    kind: "P08_MY_DEAR_MARY",
+    officialName: "My Dear Mary",
+    status: "resolved",
+    outcome: "bound",
+    recipientPlayerId,
+    cardLocation: "recipient",
+    originalActionCancelled: false,
+    originalActionState: pausesCurrentVisitor
+      ? "paused-for-required-noise"
+      : "resumed",
+    message: pausesCurrentVisitor
+      ? "My Dear Mary 已面朝上交给持有 Doll Mary 的访客。该访客已经完成一次有效避噪，还需完成本回合第二次避噪后才能重新声明行动。"
+      : "My Dear Mary 已面朝上交给持有 Doll Mary 的访客；当前访客的原行动未被取消，可重新评估后继续。受绑定访客从自己的回合开始必须避开两次声音。",
+  };
+  story.lastP08Interrupt = {
+    actionId: args.actionId,
+    result,
+  };
+  assertUniqueStoryObjectState(story);
+  return result;
+}
+
+export function p08BindingView(
+  story: StoryState,
+  currentVisitorId: string | null,
+  completedNoiseSuccesses: number,
+): P08BindingView | null {
+  const binding = story.p08Binding;
+  if (!binding) {
+    return null;
+  }
+  const completed =
+    binding.status === "active" &&
+    binding.recipientPlayerId === currentVisitorId
+      ? Math.min(completedNoiseSuccesses, 2)
+      : 0;
+  return {
+    kind: "P08_MY_DEAR_MARY",
+    officialName: "My Dear Mary",
+    recipientPlayerId: binding.recipientPlayerId,
+    maryTileId: binding.maryTileId,
+    cardLocation: binding.cardLocation,
+    status: binding.status,
+    faceUp: true,
+    requiredNoiseSuccesses: 2,
+    completedNoiseSuccesses: completed,
+    maryLinkStatus: binding.maryLinkStatus,
+    assignedVisitorTurnId: binding.assignedVisitorTurnId,
+    message:
+      binding.status === "pending"
+        ? "P08 接收者已不再是存活访客，卡牌实体位置与后续效果按 pending 处理，不能自动返回手牌或复制。"
+        : binding.maryLinkStatus === "moved-pending"
+          ? "Doll Mary 已被 Hako Onna 通过 P07 抢走。P08 不跟随 Mary 移动，仍绑定原接收者；Mary 离开后的官方后续边界标记为 pending。"
+          : "该访客受 My Dear Mary 约束：每个自己的回合必须避开两次声音，且不能主动丢弃或转交 Doll Mary。",
+  };
+}
+
+/** P07 成功抢走 Mary 后明确保留“原访客”绑定，不让 P08 跟随 Mary。 */
+export function markP08MaryMoved(story: StoryState): void {
+  const binding = story.p08Binding;
+  if (!binding || binding.status !== "active") {
+    return;
+  }
+  binding.maryLinkStatus = "moved-pending";
+}
+
+/**
+ * 重新核对 P08 接收者是否仍存活、是否仍持有 Mary。
+ * 死亡清理把卡牌实体位置置为 pending，不推测它返回箱女手牌。
+ */
+export function reconcileP08Binding(
+  story: StoryState,
+  aliveVisitorIds: readonly string[],
+): void {
+  const binding = story.p08Binding;
+  if (!binding) {
+    return;
+  }
+  if (!aliveVisitorIds.includes(binding.recipientPlayerId)) {
+    binding.status = "pending";
+    binding.cardLocation = "pending";
+    binding.maryLinkStatus = "removed-pending";
+    return;
+  }
+  binding.status = "active";
+  binding.cardLocation = "recipient";
+  if (hasCarried(story, binding.recipientPlayerId, DOLL_MARY_TILE_ID)) {
+    binding.maryLinkStatus = "held";
+  }
+}
+
+/** 当前免费行动尚未实现；保留中央规则保护供后续交换/弃置路径复用。 */
+export function canVisitorRelinquishTile(
+  story: StoryState,
+  playerId: string,
+  tileId: string,
+): boolean {
+  return !(
+    tileId === DOLL_MARY_TILE_ID &&
+    story.p08Binding?.status === "active" &&
+    story.p08Binding.recipientPlayerId === playerId
+  );
+}
+
+export function assertVisitorCanRelinquishTile(
+  story: StoryState,
+  playerId: string,
+  tileId: string,
+): void {
+  if (!canVisitorRelinquishTile(story, playerId, tileId)) {
+    throw new RuleError(
+      "P08_MARY_LOCKED",
+      "My Dear Mary 生效期间，接收者不能主动丢弃或转交 Doll Mary。",
+    );
+  }
 }
 
 export function clearVisitorActionState(story: StoryState): void {

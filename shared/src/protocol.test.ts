@@ -203,6 +203,10 @@ test("all supported game actions require a usable actionId", () => {
       actionId: "action-p07-tile",
     },
     {
+      type: "power.p08.interrupt",
+      actionId: "action-p08-interrupt",
+    },
+    {
       type: "hako.advanceSubPhase",
       actionId: "action-017",
     },
@@ -423,6 +427,13 @@ test("all supported game actions require a usable actionId", () => {
       type: "power.p07.stealVisitorItem",
       cardId: "V14",
       actionId: "action-p07-item-invalid",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "power.p08.interrupt",
+      targetPlayerId: "visitor-forged-target",
+      actionId: "action-p08-strict",
     }),
   );
 });
