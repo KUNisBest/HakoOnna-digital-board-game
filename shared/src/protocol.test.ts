@@ -194,6 +194,15 @@ test("all supported game actions require a usable actionId", () => {
       actionId: "action-p06-peek",
     },
     {
+      type: "power.p07.stealVisitorItem",
+      cardId: "V01",
+      actionId: "action-p07-item",
+    },
+    {
+      type: "power.p07.stealRandomTile",
+      actionId: "action-p07-tile",
+    },
+    {
       type: "hako.advanceSubPhase",
       actionId: "action-017",
     },
@@ -400,6 +409,20 @@ test("all supported game actions require a usable actionId", () => {
       shadowId: "living-room-shadow-1",
       resolvedBy: "client",
       actionId: "action-p06-strict",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "power.p07.stealRandomTile",
+      tileId: "ST-ITEM-04",
+      actionId: "action-p07-rand-strict",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "power.p07.stealVisitorItem",
+      cardId: "V14",
+      actionId: "action-p07-item-invalid",
     }),
   );
 });

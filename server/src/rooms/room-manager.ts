@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomInt, randomUUID } from "node:crypto";
 
 import type {
   ActionResult,
@@ -33,6 +33,7 @@ import type {
   StoryTileSnapshot,
   VisitorActionDeclarationView,
   VisitorDeclaredAction,
+  VisitorItemCardSnapshot,
 } from "@hako/shared";
 
 import {
@@ -51,6 +52,7 @@ import {
 } from "../game/board.ts";
 import {
   activateP06Interrupt,
+  activateP07Interrupt,
   activatePowerCard,
   advancePowerSubPhase,
   beginHakoPowerTurn,
@@ -98,9 +100,11 @@ import {
   declineP06Interrupt,
   declineFireExtinguisher,
   discardCarriedTiles,
+  discardVisitorItemCards,
   hakoTurnView,
   hakobitoTurnView,
   forcedPeekView,
+  hakoStolenItemView,
   isAllHakobitoReady,
   interruptVisitorActionWithP06,
   lastDangerousItemUse,
@@ -115,10 +119,13 @@ import {
   pendingPeekView,
   placeBones,
   placeHakoStart,
+  p07InterruptResultView,
+  p07RandomStoryTileCandidates,
   publicShadows,
   resetPeekState,
   resetHakoMoveState,
   resolvePendingPeek,
+  resolveP07Steal,
   recordFireExtinguisherResult,
   recordSameRoomDangerousUse,
   safeAttemptView,
@@ -129,6 +136,7 @@ import {
   storyTileSnapshot,
   useFireExtinguisher,
   visitorActionView,
+  visitorItemCards,
   weaknessTileOptions,
   type StoryState,
 } from "../game/story.ts";
@@ -200,6 +208,15 @@ export interface RoomManagerOptions {
   storyStateFactory?: (board: BoardState) => StoryState;
   /** 测试可注入确定性的 Power 手牌与牌堆。 */
   powerStateFactory?: () => PowerState;
+  /** 仅测试/浏览器夹具使用，在自动完成设置后注入私有 Visitor 持有物。 */
+  gameStateFixture?: (context: {
+    board: BoardState;
+    story: StoryState;
+    hakoOnnaId: string;
+    visitorIds: string[];
+  }) => void;
+  /** 测试可注入确定性 P07 随机故事板块选择；返回值必须来自候选列表。 */
+  selectRandomStoryTile?: (tileIds: readonly string[]) => string;
   /** 既有单元测试可继续直达动作；生产默认关闭，必须先公开声明。 */
   allowLegacyUnannouncedVisitorActions?: boolean;
   now?: () => number;
@@ -225,6 +242,10 @@ export class RoomManager {
   readonly #storyStateFactory: ((board: BoardState) => StoryState) | undefined;
   readonly #shufflePowers: (<T>(values: T[]) => T[]) | undefined;
   readonly #powerStateFactory: (() => PowerState) | undefined;
+  readonly #selectRandomStoryTile:
+    | ((tileIds: readonly string[]) => string)
+    | undefined;
+  readonly #gameStateFixture: RoomManagerOptions["gameStateFixture"];
   readonly #allowLegacyUnannouncedVisitorActions: boolean;
   readonly #autoCompleteHakoStartSetup: boolean;
   readonly #now: () => number;
@@ -239,6 +260,8 @@ export class RoomManager {
     this.#storyStateFactory = options.storyStateFactory;
     this.#shufflePowers = options.shufflePowers;
     this.#powerStateFactory = options.powerStateFactory;
+    this.#selectRandomStoryTile = options.selectRandomStoryTile;
+    this.#gameStateFixture = options.gameStateFixture;
     this.#allowLegacyUnannouncedVisitorActions =
       options.allowLegacyUnannouncedVisitorActions ?? false;
     this.#autoCompleteHakoStartSetup =
@@ -380,6 +403,12 @@ export class RoomManager {
     if (this.#autoCompleteHakoStartSetup) {
       this.#completeSetupForTests(room);
     }
+    this.#gameStateFixture?.({
+      board: room.board,
+      story: room.story,
+      hakoOnnaId,
+      visitorIds: [...visitorOrder],
+    });
     room.status = determineSetupPhase(room.story, room.powers)
       ? "setup"
       : "playing";
@@ -482,7 +511,9 @@ export class RoomManager {
       action.type === "visitor.action.resolve" ||
       action.type === "power.p06.decline" ||
       action.type === "power.p06.interrupt" ||
-      action.type === "power.p06.peek"
+      action.type === "power.p06.peek" ||
+      action.type === "power.p07.stealVisitorItem" ||
+      action.type === "power.p07.stealRandomTile"
     ) {
       return this.#performVisitorActionProtocol(
         room,
@@ -537,6 +568,7 @@ export class RoomManager {
       nextBoard.mainActionUsed = true;
       let nextGame = room.game;
       let deathDiscarded: StoryTileSnapshot[] = [];
+      let deathDiscardedVisitorItemCards: VisitorItemCardSnapshot[] = [];
 
       if (result.outcome === "hako-defeated") {
         nextGame = visitorsWin(nextGame);
@@ -550,6 +582,8 @@ export class RoomManager {
         );
         nextGame = death.game;
         deathDiscarded = death.discarded;
+        deathDiscardedVisitorItemCards =
+          death.discardedVisitorItemCards;
         this.#requirePlayer(room, playerId).role = "hakobito";
         nextBoard.mainActionUsed = false;
       }
@@ -578,12 +612,18 @@ export class RoomManager {
         );
       }
       if (result.outcome === "wrong-weakness") {
-        if (deathDiscarded.length > 0) {
+        const discardedNames = [
+          ...deathDiscarded.map((tile) => tile.displayName),
+          ...deathDiscardedVisitorItemCards.map(
+            (card) =>
+              card.officialName ??
+              `Visitor Item ${card.id}（内容待确认）`,
+          ),
+        ];
+        if (discardedNames.length > 0) {
           this.#appendLog(
             room,
-            `${actorName} 公开并移出剩余携带物：${deathDiscarded
-              .map((tile) => tile.displayName)
-              .join("、")}。`,
+            `${actorName} 公开并移出剩余携带物：${discardedNames.join("、")}。`,
           );
         }
         this.#appendLog(
@@ -1284,7 +1324,9 @@ export class RoomManager {
           | "visitor.action.resolve"
           | "power.p06.decline"
           | "power.p06.interrupt"
-          | "power.p06.peek";
+          | "power.p06.peek"
+          | "power.p07.stealVisitorItem"
+          | "power.p07.stealRandomTile";
       }
     >,
     signature: string,
@@ -1464,6 +1506,24 @@ export class RoomManager {
         );
         break;
       }
+      case "power.p07.stealVisitorItem": {
+        this.#performP07Interrupt(
+          room,
+          playerId,
+          action,
+          signature,
+        );
+        break;
+      }
+      case "power.p07.stealRandomTile": {
+        this.#performP07Interrupt(
+          room,
+          playerId,
+          action,
+          signature,
+        );
+        break;
+      }
     }
 
     if (
@@ -1606,6 +1666,7 @@ export class RoomManager {
       nextBoard.mainActionUsed = true;
       markVisitorActionResolved(nextStory);
       let deathDiscarded: StoryTileSnapshot[] = [];
+      let deathDiscardedVisitorItemCards: VisitorItemCardSnapshot[] = [];
       if (result.outcome === "hazard") {
         const death = this.#turnVisitorIntoHakobitoState(
           nextGame,
@@ -1616,6 +1677,8 @@ export class RoomManager {
         );
         nextGame = death.game;
         deathDiscarded = death.discarded;
+        deathDiscardedVisitorItemCards =
+          death.discardedVisitorItemCards;
         player.role = "hakobito";
       } else if (result.outcome === "visitors-win") {
         nextGame = visitorsWin(nextGame);
@@ -1634,6 +1697,7 @@ export class RoomManager {
         player.displayName,
         result.outcome,
         deathDiscarded,
+        deathDiscardedVisitorItemCards,
       );
       this.#touch(room);
       return;
@@ -1661,6 +1725,7 @@ export class RoomManager {
     nextBoard.mainActionUsed = true;
     markVisitorActionResolved(nextStory);
     let deathDiscarded: StoryTileSnapshot[] = [];
+    let deathDiscardedVisitorItemCards: VisitorItemCardSnapshot[] = [];
     if (result.outcome === "hako-defeated") {
       nextGame = visitorsWin(nextGame);
     } else if (
@@ -1676,6 +1741,8 @@ export class RoomManager {
       );
       nextGame = death.game;
       deathDiscarded = death.discarded;
+      deathDiscardedVisitorItemCards =
+        death.discardedVisitorItemCards;
       player.role = "hakobito";
     }
     Object.assign(room.board, nextBoard);
@@ -1704,6 +1771,7 @@ export class RoomManager {
         room,
         player.displayName,
         deathDiscarded,
+        deathDiscardedVisitorItemCards,
       );
       this.#appendLog(
         room,
@@ -1712,6 +1780,126 @@ export class RoomManager {
           : `${player.displayName} 因箱女同房而死亡，成为 Hakobito。`,
       );
     }
+    this.#touch(room);
+  }
+
+  #performP07Interrupt(
+    room: RoomRecord,
+    playerId: string,
+    action: Extract<
+      GameActionPayload,
+      {
+        type:
+          | "power.p07.stealVisitorItem"
+          | "power.p07.stealRandomTile";
+      }
+    >,
+    signature: string,
+  ): void {
+    if (
+      !room.game ||
+      !room.board ||
+      !room.story ||
+      !room.powers
+    ) {
+      throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
+    }
+    if (room.game.phase !== "P06_INTERRUPT_WINDOW") {
+      throw new RuleError(
+        "INVALID_PHASE",
+        "I Want Her 只能在访客行动声明后的中断窗口使用。",
+      );
+    }
+    if (room.game.hakoOnnaId !== playerId) {
+      throw new RuleError(
+        "NOT_HAKO_ONNA",
+        "只有箱女本人可以使用 I Want Her。",
+      );
+    }
+    const intent = room.story.visitorActionIntent;
+    if (
+      !intent ||
+      intent.status !== "interrupt-window" ||
+      !isP07Set(room.powers)
+    ) {
+      throw new RuleError(
+        "P07_NOT_AVAILABLE",
+        "I Want Her 未设置，或当前没有可中断的访客主动作。",
+      );
+    }
+    if (
+      intent.action.type === "useItem" &&
+      room.board.hakoRoomId === intent.roomId
+    ) {
+      throw new RuleError(
+        "P07_NOT_AVAILABLE",
+        "箱女与危险物品使用者同房时，按规则先令使用者死亡，不能以 P07 改写该结果。",
+      );
+    }
+
+    let selection;
+    if (action.type === "power.p07.stealVisitorItem") {
+      if (
+        !(room.story.visitorItemCards[intent.playerId] ?? []).includes(
+          action.cardId,
+        )
+      ) {
+        throw new RuleError(
+          "P07_VISITOR_ITEM_NOT_OWNED",
+          "只能抢取被中断访客当前持有的 Visitor Item card。",
+        );
+      }
+      selection = {
+        mode: "visitor-item" as const,
+        cardId: action.cardId,
+      };
+    } else {
+      const candidates = p07RandomStoryTileCandidates(
+        room.story,
+        intent.playerId,
+      );
+      if (candidates.length === 0) {
+        throw new RuleError(
+          "P07_NO_RANDOM_TILE",
+          "被中断访客当前没有可由 I Want Her 随机抢取的故事板块。",
+        );
+      }
+      const tileId = this.#selectRandomStoryTile
+        ? this.#selectRandomStoryTile([...candidates])
+        : candidates[randomInt(candidates.length)];
+      if (!tileId || !candidates.includes(tileId)) {
+        throw new RuleError(
+          "INVALID_P07_RANDOM_SELECTION",
+          "P07 随机选择必须返回被中断访客当前持有一个候选板块。",
+        );
+      }
+      selection = {
+        mode: "random-tile" as const,
+        tileId,
+      };
+    }
+
+    const nextStory = structuredClone(room.story);
+    const nextPowers = structuredClone(room.powers);
+    const nextGame = structuredClone(room.game);
+    const nextBoard = structuredClone(room.board);
+    resolveP07Steal(nextStory, action.actionId, selection);
+    Object.assign(nextPowers, activateP07Interrupt(nextPowers));
+    clearVisitorActionState(nextStory);
+    nextBoard.mainActionUsed = false;
+    nextGame.phase = "VISITOR_MAIN_ACTION";
+
+    Object.assign(room.story, nextStory);
+    Object.assign(room.powers, nextPowers);
+    Object.assign(room.board, nextBoard);
+    room.game = nextGame;
+    room.revision += 1;
+    room.processedActions[action.actionId] = signature;
+    this.#appendLog(room, "箱女使用了 I Want Her，被中断访客的原行动取消。");
+    this.#appendLog(
+      room,
+      "I Want Her 已返回箱女手牌；Stolen Items 与返还对象的详细内容仅发送给箱女和被中断访客。",
+    );
     this.#touch(room);
   }
 
@@ -1775,6 +1963,7 @@ export class RoomManager {
     markP06ForcedPeekResolved(nextStory, actionId);
     let nextGame = structuredClone(room.game);
     let deathDiscarded: StoryTileSnapshot[] = [];
+    let deathDiscardedVisitorItemCards: VisitorItemCardSnapshot[] = [];
     if (result.outcome === "hazard") {
       const death = this.#turnVisitorIntoHakobitoState(
         nextGame,
@@ -1785,6 +1974,8 @@ export class RoomManager {
       );
       nextGame = death.game;
       deathDiscarded = death.discarded;
+      deathDiscardedVisitorItemCards =
+        death.discardedVisitorItemCards;
       this.#requirePlayer(room, playerId).role = "hakobito";
     } else if (result.outcome === "visitors-win") {
       nextGame = visitorsWin(nextGame);
@@ -1804,6 +1995,7 @@ export class RoomManager {
       playerName,
       result.outcome,
       deathDiscarded,
+      deathDiscardedVisitorItemCards,
     );
     this.#touch(room);
   }
@@ -1841,9 +2033,15 @@ export class RoomManager {
     playerName: string,
     outcome: PeekResultView["outcome"],
     discarded: readonly StoryTileSnapshot[],
+    discardedVisitorItemCards: readonly VisitorItemCardSnapshot[] = [],
   ): void {
     if (outcome === "hazard") {
-      this.#appendLogVisitorDeathDiscard(room, playerName, discarded);
+      this.#appendLogVisitorDeathDiscard(
+        room,
+        playerName,
+        discarded,
+        discardedVisitorItemCards,
+      );
       this.#appendLog(
         room,
         `${playerName} 发现了敌人板块并死亡，成为 Hakobito。`,
@@ -1860,13 +2058,20 @@ export class RoomManager {
     room: RoomRecord,
     playerName: string,
     discarded: readonly StoryTileSnapshot[],
+    discardedVisitorItemCards: readonly VisitorItemCardSnapshot[] = [],
   ): void {
-    if (discarded.length > 0) {
+    const itemNames = [
+      ...discarded.map((tile) => tile.displayName),
+      ...discardedVisitorItemCards.map(
+        (card) =>
+          card.officialName ??
+          `Visitor Item ${card.id}（内容待确认）`,
+      ),
+    ];
+    if (itemNames.length > 0) {
       this.#appendLog(
         room,
-        `${playerName} 公开并移出全部物品：${discarded
-          .map((tile) => tile.displayName)
-          .join("、")}。`,
+        `${playerName} 公开并移出全部物品：${itemNames.join("、")}。`,
       );
     }
   }
@@ -1894,6 +2099,36 @@ export class RoomManager {
     return shadowSlotsForRoom(room.board, intent.roomId).some(
       (slot) => (room.story?.slots[slot.shadowId]?.length ?? 0) > 0,
     );
+  }
+
+  #canUseP07Interrupt(
+    room: RoomRecord,
+    mode: "visitor-item" | "random-tile",
+  ): boolean {
+    if (
+      !room.game ||
+      !room.board ||
+      !room.story ||
+      !room.powers ||
+      room.game.phase !== "P06_INTERRUPT_WINDOW" ||
+      room.story.visitorActionIntent?.status !== "interrupt-window" ||
+      !isP07Set(room.powers)
+    ) {
+      return false;
+    }
+    const intent = room.story.visitorActionIntent;
+    if (
+      intent.action.type === "useItem" &&
+      room.board.hakoRoomId === intent.roomId
+    ) {
+      return false;
+    }
+    return mode === "visitor-item"
+      ? (room.story.visitorItemCards[intent.playerId]?.length ?? 0) > 0
+      : p07RandomStoryTileCandidates(
+          room.story,
+          intent.playerId,
+        ).length > 0;
   }
 
   #performSetupAction(
@@ -2357,12 +2592,18 @@ export class RoomManager {
     for (const victim of resolution.result.victims) {
       this.#requirePlayer(room, victim.playerId).role = "hakobito";
       const player = this.#requirePlayer(room, victim.playerId);
-      if (victim.discardedTiles.length > 0) {
+      const discardedItemNames = [
+        ...victim.discardedTiles.map((tile) => tile.displayName),
+        ...victim.discardedVisitorItemCards.map(
+          (card) =>
+            card.officialName ??
+            `Visitor Item ${card.id}（内容待确认）`,
+        ),
+      ];
+      if (discardedItemNames.length > 0) {
         this.#appendLog(
           room,
-          `${player.displayName} 公开并移出全部物品：${victim.discardedTiles
-            .map((tile) => tile.displayName)
-            .join("、")}。`,
+          `${player.displayName} 公开并移出全部物品：${discardedItemNames.join("、")}。`,
         );
       }
       this.#appendLog(
@@ -2575,8 +2816,13 @@ export class RoomManager {
   ): {
     game: NoiseGameState;
     discarded: StoryTileSnapshot[];
+    discardedVisitorItemCards: VisitorItemCardSnapshot[];
   } {
     const discarded = discardCarriedTiles(story, playerId);
+    const discardedVisitorItemCards = discardVisitorItemCards(
+      story,
+      playerId,
+    );
     story.pendingSafe = null;
     createHakobitoFromDeath(board, story, playerId, deathShadowId);
     delete board.positions[playerId];
@@ -2584,6 +2830,7 @@ export class RoomManager {
     return {
       game: eliminateVisitor(game, playerId),
       discarded,
+      discardedVisitorItemCards,
     };
   }
 
@@ -2718,6 +2965,10 @@ export class RoomManager {
         : null;
     let visitorAction: VisitorActionDeclarationView | null = null;
     let forcedPeek: P06ForcedPeekView | null = null;
+    let yourVisitorItemCards: RoomSnapshot["yourVisitorItemCards"] = [];
+    let interruptVisitorItems: RoomSnapshot["interruptVisitorItems"] = [];
+    let hakoStolenItem: RoomSnapshot["hakoStolenItem"] = null;
+    let lastP07Interrupt: RoomSnapshot["lastP07Interrupt"] = null;
     let hakoState: HakoTurnView | null = null;
     let hakobitoState: HakobitoTurnView | null = null;
     let powerTable = !isSetup && room.powers
@@ -2761,6 +3012,12 @@ export class RoomManager {
           game.allowedActions = [
             ...(this.#canUseP06Interrupt(room)
               ? ["power.p06.interrupt"]
+              : []),
+            ...(this.#canUseP07Interrupt(room, "visitor-item")
+              ? ["power.p07.stealVisitorItem"]
+              : []),
+            ...(this.#canUseP07Interrupt(room, "random-tile")
+              ? ["power.p07.stealRandomTile"]
               : []),
             "power.p06.decline",
           ];
@@ -2944,6 +3201,26 @@ export class RoomManager {
       pendingPeek = pendingPeekView(room.story, viewerId);
       visitorAction = visitorActionView(room.board, room.story);
       forcedPeek = forcedPeekView(room.story);
+      yourVisitorItemCards = visitorItemCards(room.story, viewerId);
+      if (
+        viewer.role === "hako-onna" &&
+        room.game.phase === "P06_INTERRUPT_WINDOW" &&
+        intent?.status === "interrupt-window"
+      ) {
+        interruptVisitorItems = visitorItemCards(
+          room.story,
+          intent.playerId,
+        );
+      }
+      hakoStolenItem =
+        viewer.role === "hako-onna"
+          ? hakoStolenItemView(room.story)
+          : null;
+      lastP07Interrupt = p07InterruptResultView(
+        room.story,
+        viewerId,
+        room.game.hakoOnnaId,
+      );
       lastPeek = lastPeekView(room.story, viewerId);
       yourTiles = carriedTiles(room.story, viewerId);
       yourItems = carriedItems(room.story, viewerId);
@@ -3054,6 +3331,10 @@ export class RoomManager {
       lastPowerInterruptResult,
       visitorAction,
       forcedPeek,
+      yourVisitorItemCards,
+      interruptVisitorItems,
+      hakoStolenItem,
+      lastP07Interrupt,
       hakoOnnaState: hakoState,
       hakobitoState,
       powerTable,
@@ -3231,6 +3512,13 @@ function isSetupAction(actionType: GameActionPayload["type"]): boolean {
   );
 }
 
+function isP07Set(powers: PowerState): boolean {
+  return (
+    powers.setPowers.left === "P07" ||
+    powers.setPowers.right === "P07"
+  );
+}
+
 function sessionFor(room: RoomRecord, player: PlayerRecord): ClientSession {
   return {
     roomCode: room.code,
@@ -3300,6 +3588,10 @@ function actionSignature(
       }`;
     case "power.p06.peek":
       return `${action.type}:${playerId}:${action.shadowId}`;
+    case "power.p07.stealVisitorItem":
+      return `${action.type}:${playerId}:${action.cardId}`;
+    case "power.p07.stealRandomTile":
+      return `${action.type}:${playerId}`;
     case "power.p06.decline":
     case "power.p06.interrupt":
     case "visitor.action.resolve":

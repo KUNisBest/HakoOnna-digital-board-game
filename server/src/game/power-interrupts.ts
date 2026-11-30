@@ -12,6 +12,7 @@ import {
 import {
   createHakobitoFromDeath,
   discardCarriedTiles,
+  discardVisitorItemCards,
   storyTileSnapshot,
   type PowerInterruptState,
   type StoryState,
@@ -91,6 +92,10 @@ export function resolveP05PowerInterrupt(args: {
   const victimViews: PowerInterruptVictimView[] = [];
   for (const victim of plan.victims) {
     const discardedTiles = discardCarriedTiles(nextStory, victim.playerId);
+    const discardedVisitorItemCards = discardVisitorItemCards(
+      nextStory,
+      victim.playerId,
+    );
     const hakobito = createHakobitoFromDeath(
       nextBoard,
       nextStory,
@@ -101,6 +106,7 @@ export function resolveP05PowerInterrupt(args: {
     victimViews.push({
       playerId: victim.playerId,
       discardedTiles,
+      discardedVisitorItemCards,
       hakobitoTileId: hakobito.tileId,
       causingEnemyTileIds: [...victim.causingEnemyTileIds],
     });

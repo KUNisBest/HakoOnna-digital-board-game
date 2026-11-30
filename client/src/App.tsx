@@ -45,6 +45,7 @@ import type {
   SetupSubPhase,
   StoryTileSnapshot,
   VisitorDeclaredAction,
+  VisitorItemCardSnapshot,
 } from "@hako/shared";
 
 import { mapTileAsset } from "./mapAssets.ts";
@@ -79,6 +80,7 @@ export function App() {
     useState<VisitorDeclaredAction | null>(null);
   const [forcedPeekShadowId, setForcedPeekShadowId] =
     useState<string | null>(null);
+  const [p07SheetOpen, setP07SheetOpen] = useState(false);
   const [hakoStartPreview, setHakoStartPreview] =
     useState<HakoStartPreview | null>(null);
   const [p04Preview, setP04Preview] = useState<P04RoomPreview | null>(null);
@@ -177,6 +179,9 @@ export function App() {
     if (snapshot?.game?.phase !== "FORCED_PEEK") {
       setForcedPeekShadowId(null);
     }
+    if (snapshot?.game?.phase !== "P06_INTERRUPT_WINDOW") {
+      setP07SheetOpen(false);
+    }
   }, [
     snapshot?.game?.phase,
     snapshot?.visitorAction,
@@ -253,6 +258,12 @@ export function App() {
         }
         if (action.type === "power.p06.peek") {
           setForcedPeekShadowId(null);
+        }
+        if (
+          action.type === "power.p07.stealVisitorItem" ||
+          action.type === "power.p07.stealRandomTile"
+        ) {
+          setP07SheetOpen(false);
         }
       }
     });
@@ -542,9 +553,25 @@ export function App() {
               <span>总和</span>
               <strong>{game.noise.revealedTotal}</strong>
             </div>
-            {snapshot.yourTiles.length > 0 ? (
+            {snapshot.yourTiles.length > 0 ||
+            snapshot.yourVisitorItemCards.length > 0 ? (
               <div className="carried-panel">
                 <p className="rail-title">你的持有 · 仅你可见</p>
+                {snapshot.yourVisitorItemCards.length > 0 ? (
+                  <>
+                    <p className="carried-subtitle">Visitor Item cards</p>
+                    {snapshot.yourVisitorItemCards.map((card) => (
+                      <div className="visitor-card-item" key={card.id}>
+                        <span>
+                          {card.officialNumber
+                            ? `V${card.officialNumber.padStart(2, "0")}`
+                            : card.id}
+                        </span>
+                        <strong>{visitorItemCardName(card)}</strong>
+                      </div>
+                    ))}
+                  </>
+                ) : null}
                 {snapshot.yourItems.length > 0 ? (
                   <>
                     <p className="carried-subtitle">物品</p>
@@ -629,7 +656,7 @@ export function App() {
                       : "你避开了声音。移动到高亮房间，或点击当前房间的暗格。"
                     : game.phase === "P06_INTERRUPT_WINDOW"
                       ? snapshot.you.role === "hako-onna"
-                        ? "访客已经公开声明行动和目标。你可以在结算前决定是否使用已设置的 Open This。"
+                        ? "访客已经公开声明行动和目标。你可以在结算前决定是否使用已设置的 Open This 或 I Want Her。"
                         : "访客已经公开声明行动与目标。等待箱女决定是否中断。"
                       : game.phase === "VISITOR_ACTION_DECLARED"
                         ? snapshot.visitorAction?.status === "resolved"
@@ -681,6 +708,18 @@ export function App() {
                     actionId: newActionId(),
                   })
                 }
+                onOpenP07={() => setP07SheetOpen(true)}
+              />
+            ) : null}
+
+            {snapshot.you.role === "hako-onna" ? (
+              <StolenItemsPanel item={snapshot.hakoStolenItem} />
+            ) : null}
+
+            {snapshot.lastP07Interrupt ? (
+              <P07InterruptResultPanel
+                result={snapshot.lastP07Interrupt}
+                players={snapshot.players}
               />
             ) : null}
 
@@ -993,6 +1032,37 @@ export function App() {
               />
             ) : null}
 
+            {p07SheetOpen ? (
+              <P07StealSheet
+                items={snapshot.interruptVisitorItems}
+                canStealItem={snapshot.game?.allowedActions.includes(
+                  "power.p07.stealVisitorItem",
+                ) ?? false}
+                canStealTile={snapshot.game?.allowedActions.includes(
+                  "power.p07.stealRandomTile",
+                ) ?? false}
+                stolenItem={snapshot.hakoStolenItem}
+                busy={busy}
+                onClose={() => setP07SheetOpen(false)}
+                onConfirm={(mode, cardId) => {
+                  if (mode === "visitor-item" && cardId) {
+                    void handleAction({
+                      type: "power.p07.stealVisitorItem",
+                      cardId,
+                      actionId: newActionId(),
+                    });
+                    return;
+                  }
+                  if (mode === "random-tile") {
+                    void handleAction({
+                      type: "power.p07.stealRandomTile",
+                      actionId: newActionId(),
+                    });
+                  }
+                }}
+              />
+            ) : null}
+
             <div className="action-deck">
               <div className="selection-copy">
                 <span>当前行动</span>
@@ -1141,7 +1211,7 @@ export function App() {
                 game.phase === "P06_INTERRUPT_WINDOW" ? (
                 <span className="waiting-chip">
                   {snapshot.you.role === "hako-onna"
-                    ? "在上方决定是否使用 Open This 或选择不中断"
+                    ? "在上方选择 Open This、I Want Her，或选择不中断"
                     : "行动已公开声明，等待箱女决定"}
                 </span>
               ) : snapshot.you.canAct &&
@@ -2557,7 +2627,9 @@ function PowerSetSlots({
                       card.id === "P03" &&
                       p03Blocked) ||
                     (mode === "activate" &&
-                      (card.id === "P05" || card.id === "P06"))
+                      (card.id === "P05" ||
+                        card.id === "P06" ||
+                        card.id === "P07"))
                   }
                   onClick={() =>
                     mode === "take-back"
@@ -2569,6 +2641,8 @@ function PowerSetSlots({
                     ? "收回手牌"
                     : card.id === "P06"
                       ? "访客回合中断"
+                      : card.id === "P07"
+                        ? "访客回合中断"
                       : card.id === "P05"
                         ? "Made Noise 自动"
                     : card.id === "P03" && p03Blocked
@@ -2613,6 +2687,179 @@ function PowerCardHeading({
             : `NEEDS ${card.requiredUnlockedPowers}`
           : card.effectStatus.toUpperCase()}
       </em>
+    </div>
+  );
+}
+
+function StolenItemsPanel({
+  item,
+}: {
+  item: RoomSnapshot["hakoStolenItem"];
+}) {
+  return (
+    <section className="stolen-items-panel" aria-label="Stolen Items">
+      <div>
+        <p className="eyebrow">STOLEN ITEMS · 仅箱女可见</p>
+        <h3>I Want Her 槽位</h3>
+      </div>
+      <strong>{item ? stolenItemLabel(item) : "空"}</strong>
+    </section>
+  );
+}
+
+function P07InterruptResultPanel({
+  result,
+  players,
+}: {
+  result: NonNullable<RoomSnapshot["lastP07Interrupt"]>;
+  players: RoomSnapshot["players"];
+}) {
+  const interrupted = players.find(
+    (player) => player.playerId === result.interruptedPlayerId,
+  );
+  return (
+    <section className="p07-result-panel" aria-live="polite">
+      <p className="eyebrow">I WANT HER · 中断已结算</p>
+      <h3>{interrupted?.displayName ?? "一名访客"}的原行动已取消</h3>
+      <p>{result.message}</p>
+      {result.stolenItem ? (
+        <div className="p07-result-objects">
+          <span>
+            新抢取
+            <strong>{stolenItemLabel(result.stolenItem)}</strong>
+          </span>
+          <span>
+            返还给被中断访客
+            <strong>
+              {result.returnedItem
+                ? stolenItemLabel(result.returnedItem)
+                : "无（原槽为空）"}
+            </strong>
+          </span>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function P07StealSheet({
+  items,
+  canStealItem,
+  canStealTile,
+  stolenItem,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  items: VisitorItemCardSnapshot[];
+  canStealItem: boolean;
+  canStealTile: boolean;
+  stolenItem: RoomSnapshot["hakoStolenItem"];
+  busy: boolean;
+  onClose: () => void;
+  onConfirm: (
+    mode: "visitor-item" | "random-tile",
+    cardId?: string,
+  ) => void;
+}) {
+  const [mode, setMode] = useState<
+    "visitor-item" | "random-tile"
+  >(canStealItem ? "visitor-item" : "random-tile");
+  const [cardId, setCardId] = useState<string | null>(
+    items[0]?.id ?? null,
+  );
+  const canConfirm =
+    (mode === "visitor-item" && canStealItem && cardId !== null) ||
+    (mode === "random-tile" && canStealTile);
+
+  return (
+    <div className="power-sheet-backdrop">
+      <section
+        className="power-sheet p07-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label="I Want Her 抢取方式"
+      >
+        <div className="power-sheet-head">
+          <div>
+            <p className="eyebrow">I WANT HER · 仅箱女可见</p>
+            <h3>选择抢取方式</h3>
+            <p>
+              物品牌可指定公开卡；故事板块必须由服务器随机抽取。
+              当前槽位中的对象会在成功结算后交给被中断访客。
+            </p>
+          </div>
+          <button className="text-button" type="button" onClick={onClose}>
+            取消
+          </button>
+        </div>
+
+        <div className="p07-current-slot">
+          <span>当前 STOLEN ITEMS</span>
+          <strong>{stolenItem ? stolenItemLabel(stolenItem) : "空"}</strong>
+        </div>
+
+        <div className="p07-mode-grid">
+          <button
+            type="button"
+            className={mode === "visitor-item" ? "selected" : ""}
+            aria-pressed={mode === "visitor-item"}
+            disabled={!canStealItem}
+            onClick={() => setMode("visitor-item")}
+          >
+            <strong>抢一张 Visitor Item card</strong>
+            <span>
+              {canStealItem
+                ? "从被中断访客当前持有的公开物品牌中选择。"
+                : "该访客当前没有可抢的 Visitor Item card。"}
+            </span>
+          </button>
+          <button
+            type="button"
+            className={mode === "random-tile" ? "selected" : ""}
+            aria-pressed={mode === "random-tile"}
+            disabled={!canStealTile}
+            onClick={() => setMode("random-tile")}
+          >
+            <strong>随机抽取一张故事板块</strong>
+            <span>
+              {canStealTile
+                ? "由服务器从该访客私有持有中随机选择，不显示候选。"
+                : "该访客当前没有可随机抢取的故事板块。"}
+            </span>
+          </button>
+        </div>
+
+        {mode === "visitor-item" ? (
+          <div className="p07-card-options">
+            {items.map((item) => (
+              <button
+                type="button"
+                key={item.id}
+                className={cardId === item.id ? "selected" : ""}
+                aria-pressed={cardId === item.id}
+                onClick={() => setCardId(item.id)}
+              >
+                <span>{item.id}</span>
+                <strong>{visitorItemCardName(item)}</strong>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="p07-random-note">
+            随机结果只会在结算后向箱女和被中断访客显示。
+          </p>
+        )}
+
+        <button
+          className="danger-button compact"
+          type="button"
+          disabled={busy || !canConfirm}
+          onClick={() => onConfirm(mode, cardId ?? undefined)}
+        >
+          {busy ? "服务器结算中…" : "确认使用 I Want Her"}
+        </button>
+      </section>
     </div>
   );
 }
@@ -2721,11 +2968,13 @@ function VisitorActionStatusPanel({
   busy,
   onInterrupt,
   onDecline,
+  onOpenP07,
 }: {
   snapshot: RoomSnapshot;
   busy: boolean;
   onInterrupt: () => void;
   onDecline: () => void;
+  onOpenP07: () => void;
 }) {
   const game = snapshot.game;
   const declaration = snapshot.visitorAction;
@@ -2748,6 +2997,9 @@ function VisitorActionStatusPanel({
   const canInterrupt = game.allowedActions.includes(
     "power.p06.interrupt",
   );
+  const canUseP07 =
+    game.allowedActions.includes("power.p07.stealVisitorItem") ||
+    game.allowedActions.includes("power.p07.stealRandomTile");
   const isInterruptedVisitor =
     forced?.playerId === snapshot.you.playerId;
 
@@ -2759,7 +3011,7 @@ function VisitorActionStatusPanel({
       <div className="visitor-action-panel-copy">
         <p className="eyebrow">
           {game.phase === "P06_INTERRUPT_WINDOW"
-            ? "VISITOR ACTION · 公开声明"
+            ? "VISITOR ACTION · INTERRUPT POWER"
             : game.phase === "FORCED_PEEK"
               ? "OPEN THIS · 强制调查"
               : "DECLARED ACTION"}
@@ -2801,6 +3053,16 @@ function VisitorActionStatusPanel({
               onClick={onInterrupt}
             >
               使用 Open This
+            </button>
+          ) : null}
+          {canUseP07 ? (
+            <button
+              className="danger-button compact"
+              type="button"
+              disabled={busy}
+              onClick={onOpenP07}
+            >
+              使用 I Want Her
             </button>
           ) : null}
           <button
@@ -2868,6 +3130,21 @@ function visitorActionDraftLabel(
     snapshot.yourItems.find((tile) => tile.id === action.itemId)
       ?.displayName ?? "物品";
   return `使用 ${itemName} 对 ${room?.name ?? "当前房间"} 的 ${shadowLabel}`;
+}
+
+function visitorItemCardName(card: VisitorItemCardSnapshot): string {
+  return (
+    card.officialName ??
+    `${card.id} · 官方内容 pending`
+  );
+}
+
+function stolenItemLabel(
+  item: NonNullable<RoomSnapshot["hakoStolenItem"]>,
+): string {
+  return item.kind === "visitor-item"
+    ? `Visitor Item card · ${visitorItemCardName(item.card)}`
+    : `故事板块 · ${item.tile.displayName}`;
 }
 
 function HakoSubPhaseTrack({
@@ -3791,12 +4068,18 @@ function PowerInterruptResultPanel({
               <li key={victim.playerId}>
                 <strong>{playerName(victim.playerId)}</strong>
                 <span>死亡并转为 Hakobito</span>
-                {victim.discardedTiles.length > 0 ? (
+                {victim.discardedTiles.length > 0 ||
+                victim.discardedVisitorItemCards.length > 0 ? (
                   <small>
                     公开移出物品：
-                    {victim.discardedTiles
-                      .map((tile) => tile.displayName)
-                      .join("、")}
+                    {[
+                      ...victim.discardedTiles.map(
+                        (tile) => tile.displayName,
+                      ),
+                      ...victim.discardedVisitorItemCards.map(
+                        visitorItemCardName,
+                      ),
+                    ].join("、")}
                   </small>
                 ) : (
                   <small>没有携带物品需要公开移出</small>
@@ -4271,7 +4554,7 @@ function phaseLabel(phase: string): string {
     case "VISITOR_MAIN_ACTION":
       return "访客 · 主动作";
     case "P06_INTERRUPT_WINDOW":
-      return "访客 · 中断窗口";
+      return "访客 · 中断 Power 窗口";
     case "VISITOR_ACTION_DECLARED":
       return "访客 · 已声明";
     case "FORCED_PEEK":

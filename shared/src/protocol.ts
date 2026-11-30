@@ -63,6 +63,10 @@ const weaknessTileIdSchema = z.enum([
   "ST-WEAKNESS-02",
   "ST-WEAKNESS-03",
 ]);
+const visitorItemCardIdSchema = z
+  .string()
+  .trim()
+  .regex(/^V(?:0[1-9]|1[0-3])$/, "目标 Visitor Item card 无效。");
 const powerCardIdSchema = z
   .string()
   .trim()
@@ -326,6 +330,19 @@ export const gameActionPayloadSchema = z.discriminatedUnion("type", [
     .object({
       type: z.literal("power.p06.peek"),
       shadowId: shadowIdSchema,
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("power.p07.stealVisitorItem"),
+      cardId: visitorItemCardIdSchema,
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("power.p07.stealRandomTile"),
       actionId: actionIdSchema,
     })
     .strict(),

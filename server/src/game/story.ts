@@ -5,11 +5,13 @@ import type {
   FireExtinguisherResultView,
   HakoMovePreview,
   HakoStartPreview,
+  HakoStolenItemView,
   HakoTurnView,
   HakobitoMovePreview,
   HakobitoTurnView,
   MapShadowSnapshot,
   P06ForcedPeekView,
+  P07InterruptResultView,
   P04RoomPreview,
   PeekResultView,
   PowerInterruptResultView,
@@ -18,6 +20,9 @@ import type {
   StoryTileSnapshot,
   VisitorActionDeclarationView,
   VisitorDeclaredAction,
+  VisitorItemCardGroup,
+  VisitorItemCardSnapshot,
+  VisitorItemCardVerification,
 } from "@hako/shared";
 
 import {
@@ -85,6 +90,36 @@ export interface PowerInterruptState {
   result: PowerInterruptResultView | null;
 }
 
+export type HakoStolenItemState =
+  | {
+      kind: "visitor-item";
+      cardId: string;
+      faceUp: boolean;
+    }
+  | {
+      kind: "story-tile";
+      tileId: string;
+      faceUp: boolean;
+    };
+
+export interface P07InterruptState {
+  actionId: string;
+  interruptedPlayerId: string;
+  mode: "visitor-item" | "random-tile";
+  stolen: HakoStolenItemState;
+  returned: HakoStolenItemState | null;
+}
+
+export type P07StealSelection =
+  | {
+      mode: "visitor-item";
+      cardId: string;
+    }
+  | {
+      mode: "random-tile";
+      tileId: string;
+    };
+
 export interface LocationTileEntry {
   tileId: string;
   faceUp: boolean;
@@ -132,6 +167,11 @@ export interface StoryState {
   powerInterrupt: PowerInterruptState | null;
   visitorActionIntent: VisitorActionIntentState | null;
   p06ForcedPeek: P06ForcedPeekState | null;
+  /** Visitor Item card 的服务器权威所有权；故事板块仍保存在 carried。 */
+  visitorItemCards: Record<string, string[]>;
+  /** Hako Onna board 的 STOLEN ITEMS，最多一个对象。 */
+  hakoStolenItem: HakoStolenItemState | null;
+  lastP07Interrupt: P07InterruptState | null;
 }
 
 export interface StorySetupOptions {
@@ -207,6 +247,91 @@ const HAKOBITO_TILE_IDS = [
   "ST-HAKOBITO-03",
   "ST-HAKOBITO-04",
 ] as const;
+
+interface VisitorItemCardDefinition {
+  id: string;
+  officialNumber: string | null;
+  officialName: string | null;
+  officialText: string | null;
+  group: VisitorItemCardGroup;
+  verification: VisitorItemCardVerification;
+}
+
+const VISITOR_ITEM_CARD_DEFINITIONS: readonly VisitorItemCardDefinition[] =
+  Object.freeze([
+    visitorItemCard(
+      "V01",
+      "1",
+      "Smartphone",
+      "You may look at either one of the set Hako Onna powers, or any one power in her hand.",
+      "basic",
+    ),
+    visitorItemCard(
+      "V02",
+      "2",
+      "Dowsing Rod",
+      'Ask, "On which floor are you located?" The Hako Onna answers by pointing with both her index fingers to each floor of Room boards (Basement, 1st, & 2nd). Her fingers remain parallel when pointing to a floor she is not on. Her fingers will move outward when she points to a floor she is on.',
+      "basic",
+    ),
+    visitorItemCard(
+      "V03",
+      "3",
+      "Ouija Board",
+      'Can only be used if another Visitor is in the same room. Ask, "Are you in the ____ room?". The Hako Onna replies by shaking her head (no) or nodding (yes).',
+      "basic",
+    ),
+    visitorItemCard("V04", null, null, null, "basic", "pending"),
+    visitorItemCard("V05", null, null, null, "basic", "pending"),
+    visitorItemCard("V06", null, null, null, "basic", "pending"),
+    visitorItemCard(
+      "V07",
+      "7",
+      "Letter from the Black Dream",
+      'Take out the "Time of Despair" from the Hako Onna\'s deck, and put it on the bottom of the deck.',
+      "advanced",
+    ),
+    visitorItemCard(
+      "V08",
+      "8",
+      "Walkie Talkie",
+      "'Check In' Free Action: You may check in with another Visitor who has a Walkie Talkie. Show each other items and share info without speaking aloud.",
+      "advanced",
+    ),
+    visitorItemCard("V09", null, null, null, "advanced", "pending"),
+    visitorItemCard(
+      "V10",
+      "10",
+      "Ventriloquist Doll",
+      'Pick a room. The Hako Onna looks at all tiles in that room. If she finds the Doll Mary, she says "I am Mary!". If she finds a Diary tile, she reveals it, and places it on the corresponding Diary card.',
+      "advanced",
+    ),
+    visitorItemCard(
+      "V11",
+      "11",
+      "Suitcase",
+      'Use once only. Place under the room you are in, and place an "Empty" tile facedown anywhere in the room. This "Empty" tile is now "inside the suitcase" and becomes an extra Shadow in that room.',
+      "advanced",
+    ),
+    visitorItemCard(
+      "V12",
+      "12",
+      "King of Memories / Ring of Memories",
+      "When you die, give all your tiles and items to any Visitor. You also win the game if the Visitors win before the next Hako Onna turn.",
+      "advanced",
+      "conflict",
+    ),
+    visitorItemCard(
+      "V13",
+      "13",
+      "Infrared Goggles",
+      "To use this item, flip it facedown during your Peek action, before looking at a tile. If you use the item, and it's a Diary tile, you may take an unused Visitor item.",
+      "advanced",
+    ),
+  ]);
+
+const VISITOR_ITEM_CARD_BY_ID = new Map(
+  VISITOR_ITEM_CARD_DEFINITIONS.map((card) => [card.id, card]),
+);
 
 const DANGEROUS_ITEM_TO_WEAKNESS: Readonly<
   Record<DangerousItemId, string>
@@ -367,6 +492,9 @@ export function createPendingStorySetupState(
     powerInterrupt: null,
     visitorActionIntent: null,
     p06ForcedPeek: null,
+    visitorItemCards: {},
+    hakoStolenItem: null,
+    lastP07Interrupt: null,
   };
 }
 
@@ -920,6 +1048,199 @@ export function markP06ForcedPeekResolved(
   forced.status = "resolved";
   forced.resolvedByActionId = actionId;
   intent.status = "resolved";
+}
+
+export function visitorItemCards(
+  story: StoryState,
+  playerId: string,
+): VisitorItemCardSnapshot[] {
+  return (story.visitorItemCards[playerId] ?? []).map(
+    visitorItemCardSnapshot,
+  );
+}
+
+export function visitorItemCardSnapshot(
+  cardId: string,
+): VisitorItemCardSnapshot {
+  const card = VISITOR_ITEM_CARD_BY_ID.get(cardId);
+  if (!card) {
+    throw new RuleError(
+      "UNKNOWN_VISITOR_ITEM_CARD",
+      `未知 Visitor Item card：${cardId}`,
+    );
+  }
+  return {
+    id: card.id,
+    officialNumber: card.officialNumber,
+    officialName: card.officialName,
+    officialText: card.officialText,
+    group: card.group,
+    verification: card.verification,
+  };
+}
+
+/** P07 模式 B 的唯一候选：被中断访客私有携带的可携带故事板块。 */
+export function p07RandomStoryTileCandidates(
+  story: StoryState,
+  playerId: string,
+): string[] {
+  return [...(story.carried[playerId] ?? [])].filter((tileId) => {
+    try {
+      return requireTile(tileId).portable;
+    } catch {
+      return false;
+    }
+  });
+}
+
+/**
+ * P07 在调用方已确认 P07 设置与中断窗口后执行。两种模式都先在原状态上
+ * 完成所有权、对象类型和全局唯一性校验，再一次性交换 STOLEN ITEMS。
+ */
+export function resolveP07Steal(
+  story: StoryState,
+  actionId: string,
+  selection: P07StealSelection,
+): P07InterruptState {
+  const intent = requireVisitorActionIntent(story);
+  if (intent.status !== "interrupt-window") {
+    throw new RuleError(
+      "P07_INTERRUPT_WINDOW_CLOSED",
+      "P07 只能在访客行动声明后、原行动结算前使用。",
+    );
+  }
+  assertUniqueStoryObjectState(story);
+
+  let stolen: HakoStolenItemState;
+  if (selection.mode === "visitor-item") {
+    const cards = story.visitorItemCards[intent.playerId] ?? [];
+    if (!cards.includes(selection.cardId)) {
+      throw new RuleError(
+        "P07_VISITOR_ITEM_NOT_OWNED",
+        "只能抢取被中断访客当前持有的 Visitor Item card。",
+      );
+    }
+    visitorItemCardSnapshot(selection.cardId);
+    stolen = {
+      kind: "visitor-item",
+      cardId: selection.cardId,
+      faceUp: false,
+    };
+  } else {
+    const candidates = p07RandomStoryTileCandidates(
+      story,
+      intent.playerId,
+    );
+    if (!candidates.includes(selection.tileId)) {
+      throw new RuleError(
+        "P07_RANDOM_TILE_NOT_LEGAL",
+        "只能由服务器从被中断访客当前持有的可携带故事板块中随机抽取。",
+      );
+    }
+    stolen = {
+      kind: "story-tile",
+      tileId: selection.tileId,
+      faceUp: false,
+    };
+  }
+
+  const returned = story.hakoStolenItem
+    ? structuredClone(story.hakoStolenItem)
+    : null;
+  const nextCards = Object.fromEntries(
+    Object.entries(story.visitorItemCards).map(([playerId, cardIds]) => [
+      playerId,
+      [...cardIds],
+    ]),
+  );
+  const nextCarried = Object.fromEntries(
+    Object.entries(story.carried).map(([playerId, tileIds]) => [
+      playerId,
+      [...tileIds],
+    ]),
+  );
+  const nextTileFaceUp = { ...story.tileFaceUp };
+
+  if (stolen.kind === "visitor-item") {
+    nextCards[intent.playerId] = (
+      nextCards[intent.playerId] ?? []
+    ).filter((cardId) => cardId !== stolen.cardId);
+  } else {
+    nextCarried[intent.playerId] = (
+      nextCarried[intent.playerId] ?? []
+    ).filter((tileId) => tileId !== stolen.tileId);
+    delete nextTileFaceUp[stolen.tileId];
+  }
+
+  if (returned?.kind === "visitor-item") {
+    nextCards[intent.playerId] = [
+      ...(nextCards[intent.playerId] ?? []),
+      returned.cardId,
+    ];
+  } else if (returned?.kind === "story-tile") {
+    nextCarried[intent.playerId] = [
+      ...(nextCarried[intent.playerId] ?? []),
+      returned.tileId,
+    ];
+    nextTileFaceUp[returned.tileId] = returned.faceUp;
+  }
+
+  story.visitorItemCards = nextCards;
+  story.carried = nextCarried;
+  story.tileFaceUp = nextTileFaceUp;
+  story.hakoStolenItem = stolen;
+  intent.status = "interrupted";
+  const result: P07InterruptState = {
+    actionId,
+    interruptedPlayerId: intent.playerId,
+    mode: selection.mode,
+    stolen,
+    returned,
+  };
+  story.lastP07Interrupt = result;
+  assertUniqueStoryObjectState(story);
+  return result;
+}
+
+export function hakoStolenItemView(
+  story: StoryState,
+): HakoStolenItemView | null {
+  return story.hakoStolenItem
+    ? stolenItemView(story.hakoStolenItem)
+    : null;
+}
+
+export function p07InterruptResultView(
+  story: StoryState,
+  viewerId: string,
+  hakoPlayerId: string,
+): P07InterruptResultView | null {
+  const result = story.lastP07Interrupt;
+  if (!result) {
+    return null;
+  }
+  const canSeeDetails =
+    viewerId === hakoPlayerId ||
+    viewerId === result.interruptedPlayerId;
+  return {
+    kind: "P07_I_WANT_HER",
+    officialName: "I Want Her",
+    status: "resolved",
+    interruptedPlayerId: result.interruptedPlayerId,
+    originalActionCancelled: true,
+    stolenItem: canSeeDetails
+      ? stolenItemView(result.stolen)
+      : null,
+    returnedItem:
+      canSeeDetails && result.returned
+        ? stolenItemView(result.returned)
+        : null,
+    message: canSeeDetails
+      ? result.returned
+        ? "I Want Her 已结算：新抢取对象进入 STOLEN ITEMS，原有对象已交给被中断访客。"
+        : "I Want Her 已结算：抢取对象进入 STOLEN ITEMS。"
+      : "箱女使用了 I Want Her。被中断访客的原行动取消。",
+  };
 }
 
 export function clearVisitorActionState(story: StoryState): void {
@@ -2234,6 +2555,15 @@ export function discardCarriedTiles(
   return discarded;
 }
 
+export function discardVisitorItemCards(
+  story: StoryState,
+  playerId: string,
+): VisitorItemCardSnapshot[] {
+  const discarded = visitorItemCards(story, playerId);
+  delete story.visitorItemCards[playerId];
+  return discarded;
+}
+
 export function resetPeekState(story: StoryState): void {
   story.pendingPeek = null;
   story.pendingSafe = null;
@@ -2320,6 +2650,63 @@ function publicTile(tile: StoryTileDefinition): StoryTileSnapshot {
   };
 }
 
+function stolenItemView(
+  item: HakoStolenItemState,
+): HakoStolenItemView {
+  return item.kind === "visitor-item"
+    ? {
+        kind: "visitor-item",
+        card: visitorItemCardSnapshot(item.cardId),
+        faceUp: item.faceUp,
+      }
+    : {
+        kind: "story-tile",
+        tile: storyTileSnapshot(item.tileId),
+        faceUp: item.faceUp,
+      };
+}
+
+export function assertUniqueStoryObjectState(story: StoryState): void {
+  const storyTileIds = [
+    ...Object.values(story.slots).flat(),
+    ...story.locationTiles.map((entry) => entry.tileId),
+    ...Object.values(story.carried).flat(),
+    ...Object.values(story.hakobitoByPlayer).flatMap((record) =>
+      record.locationTiles.map((entry) => entry.tileId),
+    ),
+    ...(story.hakoStolenItem?.kind === "story-tile"
+      ? [story.hakoStolenItem.tileId]
+      : []),
+  ];
+  for (const tileId of storyTileIds) {
+    requireTile(tileId);
+  }
+  if (new Set(storyTileIds).size !== storyTileIds.length) {
+    throw new RuleError(
+      "DUPLICATE_STORY_TILE_STATE",
+      "同一故事板块不能同时出现在 Shadow、LOCATION、持有区或 STOLEN ITEMS。",
+    );
+  }
+
+  const visitorItemCardIds = [
+    ...Object.values(story.visitorItemCards).flat(),
+    ...(story.hakoStolenItem?.kind === "visitor-item"
+      ? [story.hakoStolenItem.cardId]
+      : []),
+  ];
+  for (const cardId of visitorItemCardIds) {
+    visitorItemCardSnapshot(cardId);
+  }
+  if (
+    new Set(visitorItemCardIds).size !== visitorItemCardIds.length
+  ) {
+    throw new RuleError(
+      "DUPLICATE_VISITOR_ITEM_CARD_STATE",
+      "同一 Visitor Item card 不能同时属于多名玩家或同时位于 STOLEN ITEMS。",
+    );
+  }
+}
+
 function hasCarried(
   story: StoryState,
   playerId: string,
@@ -2381,6 +2768,24 @@ function item(
     displayName,
     effectText: null,
     portable,
+  };
+}
+
+function visitorItemCard(
+  id: string,
+  officialNumber: string | null,
+  officialName: string | null,
+  officialText: string | null,
+  group: VisitorItemCardGroup,
+  verification: VisitorItemCardVerification = "confirmed",
+): VisitorItemCardDefinition {
+  return {
+    id,
+    officialNumber,
+    officialName,
+    officialText,
+    group,
+    verification,
   };
 }
 

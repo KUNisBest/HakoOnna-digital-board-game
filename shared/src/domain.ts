@@ -126,6 +126,49 @@ export interface VisitorActionDeclarationView {
   message: string;
 }
 
+export type VisitorItemCardGroup = "basic" | "advanced";
+export type VisitorItemCardVerification =
+  | "confirmed"
+  | "pending"
+  | "conflict";
+
+/** Visitor Item card 与 Story tile 是两种不同对象。 */
+export interface VisitorItemCardSnapshot {
+  id: string;
+  officialNumber: string | null;
+  officialName: string | null;
+  officialText: string | null;
+  group: VisitorItemCardGroup;
+  verification: VisitorItemCardVerification;
+}
+
+export type HakoStolenItemView =
+  | {
+      kind: "visitor-item";
+      card: VisitorItemCardSnapshot;
+      faceUp: boolean;
+    }
+  | {
+      kind: "story-tile";
+      tile: StoryTileSnapshot;
+      faceUp: boolean;
+    };
+
+/**
+ * P07 的公开结果保留中断事实；stolenItem 与 returnedItem 只向箱女和
+ * 被中断访客下发，其他访客固定收到 null。
+ */
+export interface P07InterruptResultView {
+  kind: "P07_I_WANT_HER";
+  officialName: "I Want Her";
+  status: "resolved";
+  interruptedPlayerId: string;
+  originalActionCancelled: true;
+  stolenItem: HakoStolenItemView | null;
+  returnedItem: HakoStolenItemView | null;
+  message: string;
+}
+
 export interface P06ForcedPeekView {
   playerId: string;
   roomId: string;
@@ -185,6 +228,7 @@ export interface PowerInterruptEnemyView {
 export interface PowerInterruptVictimView {
   playerId: string;
   discardedTiles: StoryTileSnapshot[];
+  discardedVisitorItemCards: VisitorItemCardSnapshot[];
   hakobitoTileId: string;
   causingEnemyTileIds: string[];
 }
@@ -458,6 +502,14 @@ export interface RoomSnapshot {
   visitorAction: VisitorActionDeclarationView | null;
   /** P06 强制 Peek 的公开等待状态；调查结果仍只走 lastPeek/pendingPeek。 */
   forcedPeek: P06ForcedPeekView | null;
+  /** 仅当前查看者自己的 Visitor Item cards。 */
+  yourVisitorItemCards: VisitorItemCardSnapshot[];
+  /** 仅箱女在中断窗口看到的被中断访客公开物品牌。 */
+  interruptVisitorItems: VisitorItemCardSnapshot[];
+  /** Hako Onna board 的 STOLEN ITEMS；仅箱女可见。 */
+  hakoStolenItem: HakoStolenItemView | null;
+  /** 最近一次 P07 结果；秘密对象内容按查看者裁剪。 */
+  lastP07Interrupt: P07InterruptResultView | null;
   /** 仅在箱女本人的 HAKO_TURN 中带有秘密位置和预览。 */
   hakoOnnaState: HakoTurnView | null;
   /** 仅发送给对应死亡玩家本人。 */

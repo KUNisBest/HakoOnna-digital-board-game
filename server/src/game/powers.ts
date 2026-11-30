@@ -109,7 +109,7 @@ const BASIC_POWER_IDS = [
 
 /**
  * 官方文字均来自本地规则书第 3、5、24 页与已核对的美术资料清单。
- * 本阶段执行 P01-P06；其余牌保留准确卡文但禁止产生未实现效果。
+ * 本阶段执行 P01-P07；其余牌保留准确卡文但禁止产生未实现效果。
  */
 export const POWER_CARD_DEFINITIONS: readonly PowerCardDefinition[] =
   Object.freeze([
@@ -181,7 +181,7 @@ export const POWER_CARD_DEFINITIONS: readonly PowerCardDefinition[] =
       "I Want Her",
       "Use as an interrupt. Steal either a Visitor's item or a random tile from the interrupted Visitor (may look at it after). Place the stolen item above your board. If something is already there, give that to the interrupted Visitor.",
       "basic",
-      "pending",
+      "implemented",
       "ST-DIARY-07",
     ),
     power(
@@ -563,10 +563,10 @@ export function activatePowerCard(
       "I'm Behind You 只能在 Makes Noise 时自动触发，不能作为主动 Power 激活。",
     );
   }
-  if (cardId === "P06") {
+  if (cardId === "P06" || cardId === "P07") {
     throw new RuleError(
       "INTERRUPT_POWER_ONLY",
-      "Open This 只能在访客主动作声明后的中断窗口使用。",
+      `${card.officialName} 只能在访客主动作声明后的中断窗口使用。`,
     );
   }
   if (card.effectStatus === "pending") {
@@ -793,25 +793,37 @@ export function completeP04Resolution(state: PowerState): PowerState {
  * 成功后按第 17 页规则清空对应 Set Power 槽并返回手牌。
  */
 export function activateP06Interrupt(state: PowerState): PowerState {
+  return activateInterruptPower(state, "P06");
+}
+
+/** P07 与 P06 共用“成功结算后返回手牌、清空 Set Power 槽”的规则。 */
+export function activateP07Interrupt(state: PowerState): PowerState {
+  return activateInterruptPower(state, "P07");
+}
+
+function activateInterruptPower(
+  state: PowerState,
+  cardId: "P06" | "P07",
+): PowerState {
   const slot = (["left", "right"] as const).find(
-    (candidate) => state.setPowers[candidate] === "P06",
+    (candidate) => state.setPowers[candidate] === cardId,
   );
   if (!slot) {
     throw new RuleError(
       "POWER_NOT_SET",
-      "Open This 必须先在 Set Power 槽中才能使用。",
+      `${requirePowerCard(cardId).officialName} 必须先在 Set Power 槽中才能使用。`,
     );
   }
-  const card = requirePowerCard("P06");
+  const card = requirePowerCard(cardId);
   if (card.effectStatus !== "implemented") {
     throw new RuleError(
       "PENDING_POWER_EFFECT",
-      "Open This 的效果尚未实现。",
+      `${card.officialName} 的效果尚未实现。`,
     );
   }
   return {
     ...state,
-    hand: [...state.hand, "P06"],
+    hand: [...state.hand, cardId],
     setPowers: { ...state.setPowers, [slot]: null },
   };
 }
