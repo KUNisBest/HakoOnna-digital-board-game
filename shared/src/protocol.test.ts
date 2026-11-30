@@ -177,6 +177,15 @@ test("all supported game actions require a usable actionId", () => {
       actionId: "action-visitor-declare",
     },
     {
+      type: "visitor.action.declare",
+      action: {
+        type: "useVisitorItem",
+        cardId: "V02",
+        request: { kind: "dowsing-rod" },
+      },
+      actionId: "action-visitor-item-declare",
+    },
+    {
       type: "power.p06.decline",
       actionId: "action-p06-decline",
     },
@@ -187,6 +196,12 @@ test("all supported game actions require a usable actionId", () => {
     {
       type: "visitor.action.resolve",
       actionId: "action-visitor-resolve",
+    },
+    {
+      type: "visitor.item.answer",
+      pendingUseId: "30ee3ef4-229a-4c86-9538-08e05b7208bc",
+      answer: { kind: "floor", floor: "first" },
+      actionId: "action-visitor-item-answer",
     },
     {
       type: "power.p06.peek",
@@ -454,6 +469,34 @@ test("all supported game actions require a usable actionId", () => {
         weaknessTileId: "ST-WEAKNESS-01",
       },
       actionId: "action-declare-strict",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "visitor.action.declare",
+      action: {
+        type: "useVisitorItem",
+        cardId: "V01",
+        request: { kind: "dowsing-rod" },
+      },
+      actionId: "action-item-request-mismatch",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "visitor.item.answer",
+      pendingUseId: "30ee3ef4-229a-4c86-9538-08e05b7208bc",
+      answer: { kind: "yes-no", value: true },
+      wasLie: true,
+      actionId: "action-item-answer-forged-lie",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "visitor.item.answer",
+      pendingUseId: "30ee3ef4-229a-4c86-9538-08e05b7208bc",
+      answer: { kind: "floor", floor: "attic" },
+      actionId: "action-item-answer-invalid-floor",
     }),
   );
   assert.throws(() =>

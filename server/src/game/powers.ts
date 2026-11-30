@@ -121,7 +121,7 @@ const BASIC_POWER_IDS = [
 
 /**
  * 官方文字均来自本地规则书第 3、5、24 页与已核对的美术资料清单。
- * 本阶段执行 P01-P08；其余牌保留准确卡文但禁止产生未实现效果。
+ * P01-P10 已接入；P11 保留官方文本冲突，P12 不进入本阶段正常牌组。
  */
 export const POWER_CARD_DEFINITIONS: readonly PowerCardDefinition[] =
   Object.freeze([
@@ -213,7 +213,7 @@ export const POWER_CARD_DEFINITIONS: readonly PowerCardDefinition[] =
       "False Answers",
       "Passive effect: You may lie when giving answers from Visitor item effects (Dowsing Rod, Ouija Board). You do not need to reveal that this power is set when answering.",
       "basic",
-      "pending",
+      "implemented",
       "ST-DIARY-09",
     ),
     power(
@@ -588,6 +588,12 @@ export function activatePowerCard(
     throw new RuleError(
       "P05_AUTOMATIC_ONLY",
       "I'm Behind You 只能在 Makes Noise 时自动触发，不能作为主动 Power 激活。",
+    );
+  }
+  if (cardId === "P09") {
+    throw new RuleError(
+      "PASSIVE_POWER_ONLY",
+      "False Answers 是设置后持续生效的 passive effect，不能主动激活。",
     );
   }
   if (

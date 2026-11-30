@@ -1,0 +1,432 @@
+import { useEffect, useMemo, useState } from "react";
+
+import type {
+  GameActionPayload,
+  PowerCardSnapshot,
+  RoomSnapshot,
+  VisitorItemActionCardId,
+  VisitorItemAnswer,
+  VisitorItemUseRequest,
+} from "@hako/shared";
+
+import {
+  visiblePowerCardAsset,
+  visitorItemCardAsset,
+} from "./visitorItemAssets.ts";
+
+export function VisitorItemsPanel({
+  snapshot,
+  busy,
+  onAction,
+}: {
+  snapshot: RoomSnapshot;
+  busy: boolean;
+  onAction: (action: GameActionPayload) => void;
+}) {
+  const availability = snapshot.visitorItemAction;
+  const question = snapshot.visitorItemQuestion;
+  const result = snapshot.lastVisitorItemUse;
+  const [selectedCardId, setSelectedCardId] =
+    useState<VisitorItemActionCardId | null>(null);
+  const [smartphoneSource, setSmartphoneSource] = useState<
+    "set-left" | "set-right" | `hand-${number}` | null
+  >(null);
+  const [ouijaRoomId, setOuijaRoomId] = useState<string | null>(null);
+  const [zoomedPower, setZoomedPower] = useState<PowerCardSnapshot | null>(
+    null,
+  );
+
+  useEffect(() => {
+    setSelectedCardId(null);
+    setSmartphoneSource(null);
+    setOuijaRoomId(null);
+  }, [snapshot.revision]);
+
+  const ownCards = useMemo(
+    () =>
+      snapshot.yourVisitorItemCards.filter(
+        (card) =>
+          card.id === "V01" || card.id === "V02" || card.id === "V03",
+      ),
+    [snapshot.yourVisitorItemCards],
+  );
+  const targetRooms = useMemo(
+    () =>
+      snapshot.board?.rooms.filter((room) =>
+        availability?.ouijaBoardRoomIds.includes(room.roomId),
+      ) ?? [],
+    [availability?.ouijaBoardRoomIds, snapshot.board?.rooms],
+  );
+
+  if ((!availability || ownCards.length === 0) && !question && !result) {
+    return null;
+  }
+
+  const selectedOption = availability?.cards.find(
+    (card) => card.cardId === selectedCardId,
+  );
+  const request = buildRequest({
+    selectedCardId,
+    smartphoneSource,
+    ouijaRoomId,
+  });
+
+  return (
+    <section className="visitor-items-panel" aria-label="Visitor Item cards">
+      {availability && ownCards.length > 0 ? (
+        <>
+          <div className="visitor-items-heading">
+            <div>
+              <p className="eyebrow">VISITOR ITEMS · 使用物品主动作</p>
+              <h3>选择你持有的基础物品</h3>
+              <p>{availability.message}</p>
+            </div>
+            <span>每回合最多一个主动作</span>
+          </div>
+
+          <div className="visitor-item-card-grid">
+            {ownCards.map((card) => {
+              const option = availability.cards.find(
+                (candidate) => candidate.cardId === card.id,
+              );
+              const selected = selectedCardId === card.id;
+              return (
+                <button
+                  key={card.id}
+                  type="button"
+                  className={`visitor-item-card-option${
+                    selected ? " selected" : ""
+                  }`}
+                  aria-pressed={selected}
+                  disabled={busy || !option?.canUse}
+                  onClick={() => {
+                    setSelectedCardId(
+                      card.id as VisitorItemActionCardId,
+                    );
+                    setSmartphoneSource(null);
+                    setOuijaRoomId(null);
+                  }}
+                >
+                  <img
+                    src={visitorItemCardAsset(card.id)}
+                    alt={`${card.officialName ?? card.id} 正面`}
+                  />
+                  <span className="visitor-item-card-copy">
+                    <small>{card.id} · VISITOR ITEM</small>
+                    <strong>{card.officialName ?? card.id}</strong>
+                    <em>{option?.reason ?? "当前不可使用。"}</em>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {selectedCardId === "V01" ? (
+            <div className="visitor-item-target">
+              <p className="eyebrow">SMARTPHONE · 选择目标来源</p>
+              <div className="visitor-item-target-grid">
+                {availability.setPowerSlots.left ? (
+                  <button
+                    type="button"
+                    className={
+                      smartphoneSource === "set-left" ? "selected" : ""
+                    }
+                    aria-pressed={smartphoneSource === "set-left"}
+                    onClick={() => setSmartphoneSource("set-left")}
+                  >
+                    <strong>左侧 Set Power</strong>
+                    <span>牌面保密，位置公开</span>
+                  </button>
+                ) : null}
+                {availability.setPowerSlots.right ? (
+                  <button
+                    type="button"
+                    className={
+                      smartphoneSource === "set-right" ? "selected" : ""
+                    }
+                    aria-pressed={smartphoneSource === "set-right"}
+                    onClick={() => setSmartphoneSource("set-right")}
+                  >
+                    <strong>右侧 Set Power</strong>
+                    <span>牌面保密，位置公开</span>
+                  </button>
+                ) : null}
+                {Array.from(
+                  { length: availability.handCardCount },
+                  (_, position) => position,
+                ).map((position) => {
+                  const source = `hand-${position}` as const;
+                  return (
+                    <button
+                      key={source}
+                      type="button"
+                      className={
+                        smartphoneSource === source ? "selected" : ""
+                      }
+                      aria-pressed={smartphoneSource === source}
+                      onClick={() => setSmartphoneSource(source)}
+                    >
+                      <strong>不透明手牌位置 {position + 1}</strong>
+                      <span>服务器只返回最终查看的一张 Power</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
+          {selectedCardId === "V02" ? (
+            <p className="visitor-item-question-preview">
+              固定问题：<strong>“On which floor are you located?”</strong>
+              回答只会发送给你；箱女界面会显示三个楼层。
+            </p>
+          ) : null}
+
+          {selectedCardId === "V03" ? (
+            <div className="visitor-item-target">
+              <p className="eyebrow">OUIJA BOARD · 选择一个公开房间</p>
+              <div className="visitor-item-room-grid">
+                {targetRooms.map((room) => (
+                  <button
+                    key={room.roomId}
+                    type="button"
+                    className={
+                      ouijaRoomId === room.roomId ? "selected" : ""
+                    }
+                    aria-pressed={ouijaRoomId === room.roomId}
+                    onClick={() => setOuijaRoomId(room.roomId)}
+                  >
+                    <strong>{room.name}</strong>
+                    <span>{room.subtitle}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {selectedOption ? (
+            <div className="visitor-item-confirm">
+              <p>
+                {selectedCardId === "V01" && !smartphoneSource
+                  ? "先选择 Set Power 位置或一张不公开的手牌位置。"
+                  : selectedCardId === "V03" && !ouijaRoomId
+                    ? "先选择一个公开房间。"
+                    : "确认后只进入公开声明；箱女结束中断链后，服务器重新校验并结算。"}
+              </p>
+              <button
+                type="button"
+                className="primary-button compact"
+                disabled={busy || !request}
+                onClick={() => {
+                  if (request && selectedCardId) {
+                    onAction({
+                      type: "visitor.action.declare",
+                      action: {
+                        type: "useVisitorItem",
+                        cardId: selectedCardId,
+                        request,
+                      },
+                      actionId: newActionId(),
+                    });
+                  }
+                }}
+              >
+                {busy ? "提交中…" : "声明使用物品"}
+              </button>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+
+      {question ? (
+        <VisitorItemQuestionPanel
+          question={question}
+          busy={busy}
+          onAnswer={(answer) =>
+            onAction({
+              type: "visitor.item.answer",
+              pendingUseId: question.pendingUseId,
+              answer,
+              actionId: newActionId(),
+            })
+          }
+        />
+      ) : null}
+
+      {result ? (
+        <div className="visitor-item-result" aria-live="polite">
+          <div>
+            <p className="eyebrow">VISITOR ITEM RESULT · 仅你可见</p>
+            <h3>{result.cardName}</h3>
+            <p>{result.message}</p>
+            {result.answer ? (
+              <strong className="visitor-item-answer">
+                {answerLabel(result.answer)}
+              </strong>
+            ) : null}
+          </div>
+          {result.viewedPower ? (
+            <button
+              type="button"
+              className="visitor-item-viewed-power"
+              onClick={() => setZoomedPower(result.viewedPower)}
+            >
+              <img
+                src={visiblePowerCardAsset(result.viewedPower.id)}
+                alt={`${result.viewedPower.officialName} 正面`}
+              />
+              <span>
+                <small>Smartphone 查看结果</small>
+                <strong>{result.viewedPower.officialName}</strong>
+                <em>点击放大查看</em>
+              </span>
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {zoomedPower ? (
+        <div
+          className="visitor-item-lightbox"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setZoomedPower(null);
+            }
+          }}
+        >
+          <section role="dialog" aria-modal="true">
+            <button
+              type="button"
+              className="tile-lightbox-close"
+              onClick={() => setZoomedPower(null)}
+            >
+              关闭预览
+            </button>
+            <img
+              src={visiblePowerCardAsset(zoomedPower.id)}
+              alt={`${zoomedPower.officialName} 正面放大预览`}
+            />
+            <div>
+              <p className="eyebrow">SMARTPHONE · 仅你可见</p>
+              <h3>{zoomedPower.officialName}</h3>
+              <p>{zoomedPower.officialText}</p>
+            </div>
+          </section>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function VisitorItemQuestionPanel({
+  question,
+  busy,
+  onAnswer,
+}: {
+  question: NonNullable<RoomSnapshot["visitorItemQuestion"]>;
+  busy: boolean;
+  onAnswer: (answer: VisitorItemAnswer) => void;
+}) {
+  return (
+    <section className="visitor-item-question">
+      <div>
+        <p className="eyebrow">HAKO ONNA ONLY · PRIVATE ANSWER</p>
+        <h3>{question.cardName}</h3>
+        <p className="visitor-item-question-text">
+          “{question.question}”
+        </p>
+        <small>
+          {question.p09Active
+            ? "False Answers 正在 Set Power 槽中：你可以说真话或选择相反答案。该状态只在此界面显示。"
+            : "当前只能提交服务器给出的真实答案；False Answers 未生效。"}
+        </small>
+      </div>
+      <div className="visitor-item-answer-grid">
+        {question.options.map((answer) => (
+          <button
+            key={answerLabel(answer)}
+            type="button"
+            disabled={busy}
+            onClick={() => onAnswer(answer)}
+          >
+            <strong>{answerButtonLabel(answer)}</strong>
+            <span>
+              {answersEqual(answer, question.trueAnswer)
+                ? "真实答案"
+                : question.p09Active
+                  ? "False Answers 谎言"
+                  : "不可提交"}
+            </span>
+          </button>
+        ))}
+      </div>
+      <p className="visitor-item-question-truth">
+        服务器真实答案：<strong>{answerLabel(question.trueAnswer)}</strong>
+        {question.p09Active ? " · 可选择说真话或撒谎" : " · 当前唯一合法选项"}
+      </p>
+    </section>
+  );
+}
+
+function buildRequest(args: {
+  selectedCardId: VisitorItemActionCardId | null;
+  smartphoneSource:
+    | "set-left"
+    | "set-right"
+    | `hand-${number}`
+    | null;
+  ouijaRoomId: string | null;
+}): VisitorItemUseRequest | null {
+  if (args.selectedCardId === "V01") {
+    if (args.smartphoneSource === "set-left") {
+      return { kind: "smartphone-set-power", slot: "left" };
+    }
+    if (args.smartphoneSource === "set-right") {
+      return { kind: "smartphone-set-power", slot: "right" };
+    }
+    if (args.smartphoneSource?.startsWith("hand-")) {
+      return {
+        kind: "smartphone-hand",
+        position: Number(args.smartphoneSource.slice(5)),
+      };
+    }
+    return null;
+  }
+  if (args.selectedCardId === "V02") {
+    return { kind: "dowsing-rod" };
+  }
+  if (args.selectedCardId === "V03" && args.ouijaRoomId) {
+    return { kind: "ouija-board", roomId: args.ouijaRoomId };
+  }
+  return null;
+}
+
+function answerLabel(answer: VisitorItemAnswer): string {
+  if (answer.kind === "yes-no") {
+    return answer.value ? "Yes" : "No";
+  }
+  return answer.floor === "basement"
+    ? "Basement"
+    : answer.floor === "first"
+      ? "1st floor"
+      : "2nd floor";
+}
+
+function answerButtonLabel(answer: VisitorItemAnswer): string {
+  return answer.kind === "floor" ? answerLabel(answer) : answerLabel(answer);
+}
+
+function answersEqual(
+  left: VisitorItemAnswer,
+  right: VisitorItemAnswer,
+): boolean {
+  return left.kind === right.kind
+    ? left.kind === "floor"
+      ? right.kind === "floor" && left.floor === right.floor
+      : right.kind === "yes-no" && left.value === right.value
+    : false;
+}
+
+function newActionId(): string {
+  return globalThis.crypto?.randomUUID?.() ?? `item-${Date.now()}-${Math.random()}`;
+}

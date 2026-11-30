@@ -360,7 +360,7 @@ test("a rejected P05 activation does not consume the normal Power activation ste
   assert.deepEqual(activated.currentTurn?.activatedPowerIds, ["P01"]);
 });
 
-test("P09 remains pending while P10 is interrupt-only", () => {
+test("P09 is passive-only while P10 is interrupt-only", () => {
   const p09 = setPowerCard(
     toPowerSet(started(["P09"])),
     "P09",
@@ -369,9 +369,15 @@ test("P09 remains pending while P10 is interrupt-only", () => {
   const before = JSON.stringify(p09);
   assert.throws(
     () => activatePowerCard(p09, board(), "P09", undefined, 10),
-    ruleError("PENDING_POWER_EFFECT"),
+    ruleError("PASSIVE_POWER_ONLY"),
   );
   assert.equal(JSON.stringify(p09), before);
+  assert.equal(
+    POWER_CARD_DEFINITIONS.find((card) => card.id === "P09")
+      ?.effectStatus,
+    "implemented",
+  );
+  assert.deepEqual(p09.currentTurn?.activatedPowerIds, []);
 
   const p10 = setPowerCard(
     toPowerSet(started(["P10"])),

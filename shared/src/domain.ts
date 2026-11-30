@@ -11,6 +11,7 @@ export type GamePhase =
   | "VISITOR_MAIN_ACTION"
   | "P06_INTERRUPT_WINDOW"
   | "VISITOR_ACTION_DECLARED"
+  | "VISITOR_ITEM_ANSWER"
   | "FORCED_PEEK"
   | "FIRE_EXTINGUISHER_RESPONSE"
   | "HAKO_TURN"
@@ -114,6 +115,55 @@ export interface PeekResultView {
 }
 
 export type VisitorDeclaredActionType = "move" | "peek" | "use-item";
+export type VisitorItemActionCardId = "V01" | "V02" | "V03";
+export type VisitorItemFloor = "basement" | "first" | "second";
+
+export type VisitorItemUseRequest =
+  | {
+      kind: "smartphone-set-power";
+      slot: "left" | "right";
+    }
+  | {
+      kind: "smartphone-hand";
+      position: number;
+    }
+  | {
+      kind: "dowsing-rod";
+    }
+  | {
+      kind: "ouija-board";
+      roomId: string;
+    };
+
+export type VisitorItemAnswer =
+  | {
+      kind: "floor";
+      floor: VisitorItemFloor;
+    }
+  | {
+      kind: "yes-no";
+      value: boolean;
+    };
+
+export type VisitorDeclaredAction =
+  | {
+      type: "move";
+      roomId: string;
+    }
+  | {
+      type: "peek";
+      shadowId: string;
+    }
+  | {
+      type: "useItem";
+      itemId: DangerousItemId;
+      shadowId: string;
+    }
+  | {
+      type: "useVisitorItem";
+      cardId: VisitorItemActionCardId;
+      request: VisitorItemUseRequest;
+    };
 
 export interface VisitorActionDeclarationView {
   playerId: string;
@@ -124,8 +174,52 @@ export interface VisitorActionDeclarationView {
   shadowId: string | null;
   shadowLabel: string | null;
   itemId: DangerousItemId | null;
+  visitorItemCardId: VisitorItemActionCardId | null;
   itemName: string | null;
   status: "interrupt-window" | "declared" | "resolved" | "interrupted";
+  message: string;
+}
+
+export interface VisitorItemCardUseAvailability {
+  cardId: VisitorItemActionCardId;
+  canUse: boolean;
+  reason: string;
+}
+
+/** 只发送给当前、可行动且尚未消耗主动作的访客。 */
+export interface VisitorItemActionAvailabilityView {
+  cards: VisitorItemCardUseAvailability[];
+  setPowerSlots: {
+    left: boolean;
+    right: boolean;
+  };
+  handCardCount: number;
+  ouijaBoardRoomIds: string[];
+  message: string;
+}
+
+/** 问答界面只发送给箱女；真实答案与 P09 权限不会进入其他玩家快照。 */
+export interface VisitorItemQuestionView {
+  pendingUseId: string;
+  cardId: VisitorItemActionCardId;
+  cardName: string;
+  question: string;
+  answerKind: VisitorItemAnswer["kind"];
+  trueAnswer: VisitorItemAnswer;
+  options: VisitorItemAnswer[];
+  p09Active: boolean;
+  canAnswer: boolean;
+  message: string;
+}
+
+/** 最近一次成功物品结果只发送给使用者本人。 */
+export interface VisitorItemUseResultView {
+  pendingUseId: string;
+  cardId: VisitorItemActionCardId;
+  cardName: string;
+  status: "resolved";
+  viewedPower: PowerCardSnapshot | null;
+  answer: VisitorItemAnswer | null;
   message: string;
 }
 
@@ -629,6 +723,12 @@ export interface RoomSnapshot {
   lastPowerInterruptResult: PowerInterruptResultView | null;
   /** 访客公开声明与 P06 中断状态；不含箱女手牌或 P06 是否设置。 */
   visitorAction: VisitorActionDeclarationView | null;
+  /** 仅当前访客可见的 V01–V03 合法使用入口。 */
+  visitorItemAction: VisitorItemActionAvailabilityView | null;
+  /** 仅箱女的私有问答界面，含其真实答案与 P09 是否正在生效。 */
+  visitorItemQuestion: VisitorItemQuestionView | null;
+  /** 仅使用者本人保留的最近一次物品结果。 */
+  lastVisitorItemUse: VisitorItemUseResultView | null;
   /** P06 强制 Peek 的公开等待状态；调查结果仍只走 lastPeek/pendingPeek。 */
   forcedPeek: P06ForcedPeekView | null;
   /** 仅当前查看者自己的 Visitor Item cards。 */

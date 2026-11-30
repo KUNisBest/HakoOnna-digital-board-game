@@ -37,6 +37,10 @@ import type {
   StoryTileSnapshot,
   VisitorActionDeclarationView,
   VisitorDeclaredAction,
+  VisitorItemActionAvailabilityView,
+  VisitorItemAnswer,
+  VisitorItemQuestionView,
+  VisitorItemUseResultView,
   VisitorItemCardSnapshot,
 } from "@hako/shared";
 
@@ -53,6 +57,7 @@ import {
   publicBoardTiles,
   roomName,
   roomIdsForFloor,
+  roomFloor,
   type BoardState,
 } from "../game/board.ts";
 import {
@@ -97,6 +102,7 @@ import {
   carriedTiles,
   chooseSafeCombination,
   chooseWeakness,
+  clearVisitorItemUseForPlayer,
   clearVisitorActionState,
   clearHakobitoPreview,
   clearHakoPreview,
@@ -106,6 +112,7 @@ import {
   createHakoStartPreview,
   createPendingStorySetupState,
   createP04RoomPreview,
+  createPendingVisitorItemUse,
   createHakoMovePreview,
   currentFireExtinguisherResponder,
   dangerousItemTargets,
@@ -126,6 +133,7 @@ import {
   knownTileViews,
   interruptVisitorActionWithP06,
   lastDangerousItemUse,
+  lastVisitorItemUseView,
   lastPeekView,
   moveHakoOnna,
   moveHakobito,
@@ -152,6 +160,7 @@ import {
   respondToFreeActionOffer,
   resolvePendingPeek,
   resolveP07Steal,
+  resolveSmartphoneVisitorItemUse,
   recordFireExtinguisherResult,
   recordSameRoomDangerousUse,
   safeAttemptView,
@@ -160,9 +169,12 @@ import {
   finishHakobitoTurn,
   shadowSlotsForRoom,
   storyTileSnapshot,
+  submitVisitorItemAnswer,
   useFireExtinguisher,
+  validateVisitorItemUseRequest,
   visitorActionView,
   visitorItemCards,
+  visitorItemQuestionView,
   weaknessTileOptions,
   type StoryState,
   type FreeActionOfferState,
@@ -536,8 +548,20 @@ export class RoomManager {
     }
 
     if (
+      room.story.pendingVisitorItemUse?.status ===
+        "awaiting_hako_answer" &&
+      action.type !== "visitor.item.answer"
+    ) {
+      throw new RuleError(
+        "VISITOR_ITEM_ANSWER_PENDING",
+        "Visitor Item card 正在等待箱女回答，不能插入其他动作。",
+      );
+    }
+
+    if (
       action.type === "visitor.action.declare" ||
       action.type === "visitor.action.resolve" ||
+      action.type === "visitor.item.answer" ||
       action.type === "power.p06.decline" ||
       action.type === "power.p06.interrupt" ||
       action.type === "power.p06.peek" ||
@@ -2074,6 +2098,7 @@ export class RoomManager {
         type:
           | "visitor.action.declare"
           | "visitor.action.resolve"
+          | "visitor.item.answer"
           | "power.p06.decline"
           | "power.p06.interrupt"
           | "power.p06.peek"
@@ -2120,6 +2145,14 @@ export class RoomManager {
             "请先处理当前调查结果。",
           );
         }
+        if (action.action.type === "useVisitorItem") {
+          return this.#performVisitorItemDeclaration(
+            room,
+            playerId,
+            action,
+            signature,
+          );
+        }
 
         const nextBoard = structuredClone(room.board);
         const nextStory = structuredClone(room.story);
@@ -2138,6 +2171,8 @@ export class RoomManager {
           nextStory,
           playerId,
           action.action,
+          room.game.visitorOrder,
+          room.powers,
           blockedLinkIds,
           p10MoveRoomIds,
         );
@@ -2268,12 +2303,28 @@ export class RoomManager {
             "当前没有可以结算的原声明行动。",
           );
         }
+        if (intent.action.type === "useVisitorItem") {
+          return this.#resolveDeclaredVisitorItemUse(
+            room,
+            playerId,
+            action.actionId,
+            signature,
+          );
+        }
         this.#resolveDeclaredVisitorAction(
           room,
           action.actionId,
           signature,
         );
         break;
+      }
+      case "visitor.item.answer": {
+        return this.#performVisitorItemAnswer(
+          room,
+          playerId,
+          action,
+          signature,
+        );
       }
       case "power.p06.peek": {
         this.#performP06ForcedPeek(
@@ -2348,6 +2399,8 @@ export class RoomManager {
     story: StoryState,
     playerId: string,
     action: VisitorDeclaredAction,
+    visitorOrder: readonly string[],
+    powers: PowerState,
     blockedLinkIds: readonly string[],
     p10MoveRoomIds: string[] | null = null,
   ): { roomId: string; currentRoomId: string } {
@@ -2383,6 +2436,22 @@ export class RoomManager {
           "只能移动到使最短合法距离恰好减少一的相邻房间。",
         );
       }
+    }
+    if (action.type === "useVisitorItem") {
+      return validateVisitorItemUseRequest({
+        board,
+        story,
+        playerId,
+        cardId: action.cardId,
+        request: action.request,
+        hand: powers.hand,
+        setPowers: powers.setPowers,
+        hasOtherVisitorInRoom: this.#hasOtherVisitorInRoom(
+          board,
+          playerId,
+          visitorOrder,
+        ),
+      });
     }
     if (action.type === "move") {
       const legalMoves = availableMoves(board, playerId, blockedLinkIds);
@@ -2428,6 +2497,362 @@ export class RoomManager {
     };
   }
 
+  #performVisitorItemDeclaration(
+    room: RoomRecord,
+    playerId: string,
+    action: Extract<
+      GameActionPayload,
+      { type: "visitor.action.declare" }
+    >,
+    signature: string,
+  ): ActionResult {
+    if (!room.game || !room.board || !room.story || !room.powers) {
+      throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
+    }
+    if (action.action.type !== "useVisitorItem") {
+      throw new RuleError(
+        "VISITOR_ITEM_ACTION_NOT_DECLARED",
+        "当前声明不是 Visitor Item card 主动作。",
+      );
+    }
+    const nextBoard = structuredClone(room.board);
+    const nextStory = structuredClone(room.story);
+    const nextGame = structuredClone(room.game);
+    const p10MoveRoomIds =
+      room.powers.p10State.status === "active"
+        ? movesTowardRoom(
+            nextBoard,
+            nextBoard.positions[playerId] ?? "",
+            "living-room",
+            blockedVisitorLinkIds(room.powers),
+          )
+        : null;
+    const target = this.#validateDeclaredAction(
+      nextBoard,
+      nextStory,
+      playerId,
+      action.action,
+      nextGame.visitorOrder,
+      room.powers,
+      blockedVisitorLinkIds(room.powers),
+      p10MoveRoomIds,
+    );
+    declareVisitorAction(
+      nextStory,
+      playerId,
+      action.actionId,
+      action.action,
+      target.roomId,
+    );
+    const player = this.#requirePlayer(room, playerId);
+
+    if (nextBoard.hakoRoomId === target.currentRoomId) {
+      const hakoShadowId = nextStory.hakoShadowId;
+      if (!hakoShadowId) {
+        throw new RuleError(
+          "HAKO_POSITION_MISSING",
+          "箱女与使用者同房，但服务器缺少其真实 Shadow。",
+        );
+      }
+      const death = this.#turnVisitorIntoHakobitoState(
+        nextGame,
+        nextBoard,
+        nextStory,
+        playerId,
+        hakoShadowId,
+      );
+      clearVisitorActionState(nextStory);
+      clearVisitorItemUseForPlayer(nextStory, playerId);
+      this.#appendVisitorItemDeclarationLog(
+        room,
+        playerId,
+        action.action,
+      );
+      player.role = "hakobito";
+      Object.assign(room.board, nextBoard);
+      Object.assign(room.story, nextStory);
+      room.game = death.game;
+      room.board.mainActionUsed = false;
+      room.revision += 1;
+      room.processedActions[action.actionId] = signature;
+      this.#appendLogVisitorDeathDiscard(
+        room,
+        player.displayName,
+        death.discarded,
+        death.discardedVisitorItemCards,
+      );
+      this.#appendLog(
+        room,
+        `${player.displayName} 因箱女同房，在 Visitor Item card 效果解析前死亡并成为 Hakobito。`,
+      );
+      if (room.game.phase === "GAME_OVER") {
+        this.#appendLog(room, "所有访客均已死亡，箱女获胜。");
+      }
+      this.#touch(room);
+      return {
+        snapshot: this.#snapshotFor(room, playerId),
+        duplicate: false,
+      };
+    }
+
+    nextGame.phase = "P06_INTERRUPT_WINDOW";
+    this.#appendVisitorItemDeclarationLog(
+      room,
+      playerId,
+      action.action,
+    );
+    Object.assign(room.board, nextBoard);
+    Object.assign(room.story, nextStory);
+    room.game = nextGame;
+    room.revision += 1;
+    room.processedActions[action.actionId] = signature;
+    this.#appendLog(
+      room,
+      "Visitor Item card 已公开声明，等待箱女决定是否中断。",
+    );
+    this.#touch(room);
+    return {
+      snapshot: this.#snapshotFor(room, playerId),
+      duplicate: false,
+    };
+  }
+
+  #resolveDeclaredVisitorItemUse(
+    room: RoomRecord,
+    playerId: string,
+    actionId: string,
+    signature: string,
+  ): ActionResult {
+    if (!room.game || !room.board || !room.story || !room.powers) {
+      throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
+    }
+    const intent = room.story.visitorActionIntent;
+    if (
+      !intent ||
+      intent.action.type !== "useVisitorItem" ||
+      intent.playerId !== playerId ||
+      intent.status !== "declared"
+    ) {
+      throw new RuleError(
+        "VISITOR_ITEM_ACTION_NOT_DECLARED",
+        "当前没有可结算的 Visitor Item card 声明。",
+      );
+    }
+    const nextBoard = structuredClone(room.board);
+    const nextStory = structuredClone(room.story);
+    let nextGame = structuredClone(room.game);
+    const nextPowers = structuredClone(room.powers);
+    const target = validateVisitorItemUseRequest({
+      board: nextBoard,
+      story: nextStory,
+      playerId,
+      cardId: intent.action.cardId,
+      request: intent.action.request,
+      hand: nextPowers.hand,
+      setPowers: nextPowers.setPowers,
+      hasOtherVisitorInRoom: this.#hasOtherVisitorInRoom(
+        nextBoard,
+        playerId,
+          nextGame.visitorOrder,
+      ),
+    });
+    const player = this.#requirePlayer(room, playerId);
+
+    if (nextBoard.hakoRoomId === target.roomId) {
+      const hakoShadowId = nextStory.hakoShadowId;
+      if (!hakoShadowId) {
+        throw new RuleError(
+          "HAKO_POSITION_MISSING",
+          "箱女与使用者同房，但服务器缺少其真实 Shadow。",
+        );
+      }
+      const death = this.#turnVisitorIntoHakobitoState(
+        nextGame,
+        nextBoard,
+        nextStory,
+        playerId,
+        hakoShadowId,
+      );
+      clearVisitorActionState(nextStory);
+      clearVisitorItemUseForPlayer(nextStory, playerId);
+      player.role = "hakobito";
+      Object.assign(room.board, nextBoard);
+      Object.assign(room.story, nextStory);
+      room.game = death.game;
+      room.board.mainActionUsed = false;
+      room.revision += 1;
+      room.processedActions[actionId] = signature;
+      this.#appendLogVisitorDeathDiscard(
+        room,
+        player.displayName,
+        death.discarded,
+        death.discardedVisitorItemCards,
+      );
+      this.#appendLog(
+        room,
+        `${player.displayName} 因箱女同房，在 Visitor Item card 效果解析前死亡并成为 Hakobito。`,
+      );
+      this.#touch(room);
+      return {
+        snapshot: this.#snapshotFor(room, playerId),
+        duplicate: false,
+      };
+    }
+
+    const pendingUseId = randomUUID();
+    if (intent.action.cardId === "V01") {
+      const request = intent.action.request;
+      let powerId: string | null;
+      if (request.kind === "smartphone-set-power") {
+        powerId = nextPowers.setPowers[request.slot];
+      } else if (request.kind === "smartphone-hand") {
+        powerId = nextPowers.hand[request.position] ?? null;
+      } else {
+        throw new RuleError(
+          "SMARTPHONE_TARGET_INVALID",
+          "Smartphone 的声明目标类型无效。",
+        );
+      }
+      if (!powerId) {
+        throw new RuleError(
+          "SMARTPHONE_TARGET_INVALID",
+          "Smartphone 选择的目标已经不存在，本次不消耗主动作。",
+        );
+      }
+      resolveSmartphoneVisitorItemUse({
+        story: nextStory,
+        pendingUseId,
+        viewedPower: powerCardSnapshot(powerId, nextStory.diaryTiles),
+      });
+      markVisitorActionResolved(nextStory);
+      nextBoard.mainActionUsed = true;
+      nextGame.phase = "VISITOR_MAIN_ACTION";
+      this.#appendLog(
+        room,
+        `${player.displayName} 使用了 Smartphone，查看了一张 Power。`,
+      );
+    } else {
+      createPendingVisitorItemUse(nextStory, pendingUseId);
+      const trueAnswer = this.#visitorItemTrueAnswer(
+        nextBoard,
+        nextStory,
+      );
+      if (!trueAnswer) {
+        throw new RuleError(
+          "VISITOR_ITEM_TRUTH_UNAVAILABLE",
+          "服务器无法确定当前问题的真实答案。",
+        );
+      }
+      if (nextStory.pendingVisitorItemUse) {
+        nextStory.pendingVisitorItemUse.trueAnswer = trueAnswer;
+      }
+      nextGame.phase = "VISITOR_ITEM_ANSWER";
+      this.#appendLog(
+        room,
+        intent.action.cardId === "V02"
+          ? `${player.displayName} 使用了 Dowsing Rod，并询问箱女所在楼层。`
+          : `${player.displayName} 使用了 Ouija Board，并询问箱女是否在 ${roomName(
+              intent.action.request.kind === "ouija-board"
+                ? intent.action.request.roomId
+                : target.roomId,
+            )}。`,
+      );
+      this.#appendLog(room, "等待箱女通过私有回答界面作答。");
+    }
+
+    Object.assign(room.board, nextBoard);
+    Object.assign(room.story, nextStory);
+    room.game = nextGame;
+    room.revision += 1;
+    room.processedActions[actionId] = signature;
+    this.#touch(room);
+    return {
+      snapshot: this.#snapshotFor(room, playerId),
+      duplicate: false,
+    };
+  }
+
+  #performVisitorItemAnswer(
+    room: RoomRecord,
+    playerId: string,
+    action: Extract<
+      GameActionPayload,
+      { type: "visitor.item.answer" }
+    >,
+    signature: string,
+  ): ActionResult {
+    if (!room.game || !room.board || !room.story || !room.powers) {
+      throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
+    }
+    const pending = room.story.pendingVisitorItemUse;
+    if (
+      pending?.pendingUseId === action.pendingUseId &&
+      pending.status === "resolved"
+    ) {
+      return {
+        snapshot: this.#snapshotFor(room, playerId),
+        duplicate: true,
+      };
+    }
+    if (room.game.phase !== "VISITOR_ITEM_ANSWER") {
+      throw new RuleError(
+        "INVALID_PHASE",
+        "当前没有等待箱女回答的 Visitor Item card 问题。",
+      );
+    }
+    if (room.game.hakoOnnaId !== playerId) {
+      throw new RuleError(
+        "NOT_HAKO_ONNA",
+        "只有箱女本人可以回答 Visitor Item card 问题。",
+      );
+    }
+    if (
+      !pending ||
+      pending.pendingUseId !== action.pendingUseId ||
+      pending.status !== "awaiting_hako_answer"
+    ) {
+      throw new RuleError(
+        "VISITOR_ITEM_QUESTION_NOT_PENDING",
+        "待处理问题与提交的 pendingUseId 不匹配。",
+      );
+    }
+    const trueAnswer = this.#visitorItemTrueAnswer(room.board, room.story);
+    if (!trueAnswer) {
+      throw new RuleError(
+        "VISITOR_ITEM_TRUTH_UNAVAILABLE",
+        "服务器无法确定当前问题的真实答案。",
+      );
+    }
+    const nextBoard = structuredClone(room.board);
+    const nextStory = structuredClone(room.story);
+    const nextGame = structuredClone(room.game);
+    submitVisitorItemAnswer({
+      story: nextStory,
+      answer: action.answer,
+      actionId: action.actionId,
+      trueAnswer,
+      p09Active: isP09Set(room.powers),
+    });
+    nextBoard.mainActionUsed = true;
+    nextGame.phase = "VISITOR_MAIN_ACTION";
+    Object.assign(room.board, nextBoard);
+    Object.assign(room.story, nextStory);
+    room.game = nextGame;
+    room.revision += 1;
+    room.processedActions[action.actionId] = signature;
+    this.#appendLog(
+      room,
+      pending.cardId === "V02"
+        ? "箱女回答了 Dowsing Rod 的楼层问题；回答只发送给使用者。"
+        : "箱女回答了 Ouija Board 的房间问题；回答只发送给使用者。",
+    );
+    this.#touch(room);
+    return {
+      snapshot: this.#snapshotFor(room, playerId),
+      duplicate: false,
+    };
+  }
+
   #resolveDeclaredVisitorAction(
     room: RoomRecord,
     actionId: string,
@@ -2444,6 +2869,12 @@ export class RoomManager {
       );
     }
     const action = intent.action;
+    if (action.type === "useVisitorItem") {
+      throw new RuleError(
+        "VISITOR_ITEM_ACTION_MISROUTED",
+        "Visitor Item card 必须通过专用结算分支处理。",
+      );
+    }
     const player = this.#requirePlayer(room, intent.playerId);
     const nextBoard = structuredClone(room.board);
     const nextStory = structuredClone(room.story);
@@ -3015,6 +3446,12 @@ export class RoomManager {
       );
       return;
     }
+    if (action.type === "useVisitorItem") {
+      throw new RuleError(
+        "VISITOR_ITEM_ACTION_MISROUTED",
+        "Visitor Item card 必须通过专用声明记录处理。",
+      );
+    }
     const number = action.shadowId.split("-shadow-")[1] ?? action.shadowId;
     if (action.type === "peek") {
       this.#appendLog(
@@ -3027,6 +3464,155 @@ export class RoomManager {
       room,
       `${name} 声明要使用 ${storyTileSnapshot(action.itemId).displayName} 对 ${roomName(roomId)} 的 Shadow ${number}。`,
     );
+  }
+
+  #appendVisitorItemDeclarationLog(
+    room: RoomRecord,
+    playerId: string,
+    action: Extract<
+      VisitorDeclaredAction,
+      { type: "useVisitorItem" }
+    >,
+  ): void {
+    const name = this.#requirePlayer(room, playerId).displayName;
+    const cardName =
+      action.cardId === "V01"
+        ? "Smartphone"
+        : action.cardId === "V02"
+          ? "Dowsing Rod"
+          : "Ouija Board";
+    if (action.request.kind === "ouija-board") {
+      this.#appendLog(
+        room,
+        `${name} 声明使用 Ouija Board 并询问 ${roomName(action.request.roomId)}。`,
+      );
+      return;
+    }
+    this.#appendLog(room, `${name} 声明使用 ${cardName}。`);
+  }
+
+  #hasOtherVisitorInRoom(
+    board: BoardState,
+    playerId: string,
+    visitorIds: readonly string[],
+  ): boolean {
+    if (!visitorIds.includes(playerId)) {
+      return false;
+    }
+    const roomId = board.positions[playerId];
+    if (!roomId) {
+      return false;
+    }
+    return visitorIds.some(
+      (candidateId) =>
+        candidateId !== playerId &&
+        board.positions[candidateId] === roomId,
+    );
+  }
+
+  #visitorItemTrueAnswer(
+    board: BoardState,
+    story: StoryState,
+  ): VisitorItemAnswer | null {
+    const pending = story.pendingVisitorItemUse;
+    if (!pending || !board.hakoRoomId) {
+      return null;
+    }
+    if (pending.cardId === "V02") {
+      const floor = roomFloor(board, board.hakoRoomId);
+      return floor ? { kind: "floor", floor } : null;
+    }
+    if (
+      pending.cardId === "V03" &&
+      pending.request.kind === "ouija-board"
+    ) {
+      return {
+        kind: "yes-no",
+        value: board.hakoRoomId === pending.request.roomId,
+      };
+    }
+    return null;
+  }
+
+  #visitorItemActionAvailability(
+    room: RoomRecord,
+    viewerId: string,
+  ): VisitorItemActionAvailabilityView | null {
+    if (!room.game || !room.board || !room.story || !room.powers) {
+      return null;
+    }
+    const viewer = this.#requirePlayer(room, viewerId);
+    if (
+      viewer.role !== "visitor" ||
+      currentVisitorId(room.game) !== viewerId ||
+      room.game.phase !== "VISITOR_MAIN_ACTION" ||
+      room.board.mainActionUsed ||
+      room.story.visitorActionIntent ||
+      room.story.pendingPeek ||
+      room.story.pendingSafe ||
+      room.story.pendingVisitorItemUse?.status === "awaiting_hako_answer" ||
+      room.powers.p10State.status === "active"
+    ) {
+      return null;
+    }
+    const cards = room.story.visitorItemCards[viewerId] ?? [];
+    const owns = (cardId: string): boolean => cards.includes(cardId);
+    const hasSetPower =
+      room.powers.setPowers.left !== null ||
+      room.powers.setPowers.right !== null;
+    const hasHandPower = room.powers.hand.length > 0;
+    const hasHakoPosition =
+      room.board.hakoRoomId !== null && room.story.hakoShadowId !== null;
+    const hasSameRoomVisitor = this.#hasOtherVisitorInRoom(
+      room.board,
+      viewerId,
+      room.game.visitorOrder,
+    );
+    return {
+      cards: [
+        {
+          cardId: "V01",
+          canUse:
+            owns("V01") && (hasSetPower || hasHandPower),
+          reason:
+            !owns("V01")
+              ? "你没有 Smartphone。"
+              : hasSetPower || hasHandPower
+                ? "可选择一张已设置 Power 或一个不公开的手牌位置。"
+                : "箱女当前没有已设置 Power 或手牌 Power。",
+        },
+        {
+          cardId: "V02",
+          canUse: owns("V02") && hasHakoPosition,
+          reason:
+            !owns("V02")
+              ? "你没有 Dowsing Rod。"
+              : hasHakoPosition
+                ? "询问箱女位于哪个楼层。"
+                : "箱女当前没有可确定的位置。",
+        },
+        {
+          cardId: "V03",
+          canUse: owns("V03") && hasSameRoomVisitor,
+          reason:
+            !owns("V03")
+              ? "你没有 Ouija Board。"
+              : hasSameRoomVisitor
+                ? "选择当前公开地图中的任意一个房间。"
+                : "必须至少有一名其他存活访客与你同房。",
+        },
+      ],
+      setPowerSlots: {
+        left: room.powers.setPowers.left !== null,
+        right: room.powers.setPowers.right !== null,
+      },
+      handCardCount: room.powers.hand.length,
+      ouijaBoardRoomIds: hasSameRoomVisitor
+        ? publicBoardRooms().map((entry) => entry.roomId)
+        : [],
+      message:
+        "V01–V03 使用会先公开声明；箱女可在中断链结束后重新校验。",
+    };
   }
 
   #appendVisitorOutcomeLog(
@@ -3996,6 +4582,7 @@ export class RoomManager {
       story,
       playerId,
     );
+    clearVisitorItemUseForPlayer(story, playerId);
     story.pendingSafe = null;
     createHakobitoFromDeath(board, story, playerId, deathShadowId);
     delete board.positions[playerId];
@@ -4141,6 +4728,9 @@ export class RoomManager {
         ? room.story.powerInterrupt.result
         : null;
     let visitorAction: VisitorActionDeclarationView | null = null;
+    let visitorItemAction: VisitorItemActionAvailabilityView | null = null;
+    let visitorItemQuestion: VisitorItemQuestionView | null = null;
+    let lastVisitorItemUse: VisitorItemUseResultView | null = null;
     let forcedPeek: P06ForcedPeekView | null = null;
     let yourVisitorItemCards: RoomSnapshot["yourVisitorItemCards"] = [];
     let interruptVisitorItems: RoomSnapshot["interruptVisitorItems"] = [];
@@ -4242,6 +4832,15 @@ export class RoomManager {
         } else {
           game.allowedActions = [];
         }
+      } else if (
+        game &&
+        canAct &&
+        room.game.phase === "VISITOR_ITEM_ANSWER"
+      ) {
+        game.allowedActions =
+          viewer.role === "hako-onna"
+            ? ["visitor.item.answer"]
+            : [];
       } else if (
         game &&
         canAct &&
@@ -4402,6 +5001,30 @@ export class RoomManager {
       };
       pendingPeek = pendingPeekView(room.story, viewerId);
       visitorAction = visitorActionView(room.board, room.story);
+      visitorItemAction = this.#visitorItemActionAvailability(
+        room,
+        viewerId,
+      );
+      lastVisitorItemUse = lastVisitorItemUseView(
+        room.story,
+        viewerId,
+      );
+      if (
+        viewer.role === "hako-onna" &&
+        room.story.pendingVisitorItemUse?.status ===
+          "awaiting_hako_answer"
+      ) {
+        visitorItemQuestion = visitorItemQuestionView({
+          story: room.story,
+          viewerId,
+          hakoPlayerId: room.game.hakoOnnaId,
+          trueAnswer: this.#visitorItemTrueAnswer(
+            room.board,
+            room.story,
+          ),
+          p09Active: room.powers ? isP09Set(room.powers) : false,
+        });
+      }
       forcedPeek = forcedPeekView(room.story);
       yourVisitorItemCards = visitorItemCards(room.story, viewerId);
       if (
@@ -4547,6 +5170,9 @@ export class RoomManager {
       lastFireExtinguisherResult,
       lastPowerInterruptResult,
       visitorAction,
+      visitorItemAction,
+      visitorItemQuestion,
+      lastVisitorItemUse,
       forcedPeek,
       yourVisitorItemCards,
       interruptVisitorItems,
@@ -4744,11 +5370,41 @@ function isP07Set(powers: PowerState): boolean {
   );
 }
 
+function isP09Set(powers: PowerState): boolean {
+  return (
+    powers.setPowers.left === "P09" ||
+    powers.setPowers.right === "P09"
+  );
+}
+
 function isP10Set(powers: PowerState): boolean {
   return (
     powers.setPowers.left === "P10" ||
     powers.setPowers.right === "P10"
   );
+}
+
+function visitorDeclarationSignature(
+  action: VisitorDeclaredAction,
+): string {
+  if (action.type === "move") {
+    return `move:${action.roomId}`;
+  }
+  if (action.type === "peek") {
+    return `peek:${action.shadowId}`;
+  }
+  if (action.type === "useItem") {
+    return `use-item:${action.itemId}:${action.shadowId}`;
+  }
+  const request =
+    action.request.kind === "smartphone-set-power"
+      ? `set-power:${action.request.slot}`
+      : action.request.kind === "smartphone-hand"
+        ? `hand:${action.request.position}`
+        : action.request.kind === "ouija-board"
+          ? `ouija:${action.request.roomId}`
+          : "dowsing-rod";
+  return `use-visitor-item:${action.cardId}:${request}`;
 }
 
 function sessionFor(room: RoomRecord, player: PlayerRecord): ClientSession {
@@ -4839,10 +5495,12 @@ function actionSignature(
         )
         .join(",")}:${[...action.flipFaceDown].sort().join(",")}`;
     case "visitor.action.declare":
-      return `${action.type}:${playerId}:${action.action.type}:${
-        action.action.type === "move"
-          ? action.action.roomId
-          : `${action.action.shadowId}:${action.action.type === "useItem" ? action.action.itemId : ""}`
+      return `${action.type}:${playerId}:${visitorDeclarationSignature(action.action)}`;
+    case "visitor.item.answer":
+      return `${action.type}:${playerId}:${action.pendingUseId}:${
+        action.answer.kind === "floor"
+          ? `floor:${action.answer.floor}`
+          : `yes-no:${String(action.answer.value)}`
       }`;
     case "power.p06.peek":
       return `${action.type}:${playerId}:${action.shadowId}`;

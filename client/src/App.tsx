@@ -60,6 +60,7 @@ import {
   visitorPawnAssetFor,
 } from "./tableAssets.ts";
 import { FreeActionsPanel } from "./FreeActionsPanel.tsx";
+import { VisitorItemsPanel } from "./VisitorItemsPanel.tsx";
 
 const SESSION_KEY = "hako-onna-session-v1";
 
@@ -678,6 +679,10 @@ export function App() {
                         ? snapshot.visitorAction?.status === "resolved"
                           ? "已声明行动完成。处理必要结果后结束访客回合。"
                           : "箱女没有中断。服务器会按声明重新校验并结算原行动。"
+                        : game.phase === "VISITOR_ITEM_ANSWER"
+                          ? snapshot.you.role === "hako-onna"
+                            ? "Visitor Item card 正在等待你的私有回答。真实答案与 P09 权限只发送给你。"
+                            : "正在等待箱女回答物品问题。真实楼层、Yes/No 与谎言标记不会发送给其他玩家。"
                         : game.phase === "FORCED_PEEK"
                           ? snapshot.forcedPeek?.status === "pending"
                             ? "Open This 取消了原行动。被中断访客只能在自己当前房间选择有板块的 Shadow。"
@@ -723,6 +728,12 @@ export function App() {
               />
             ) : null}
 
+            <VisitorItemsPanel
+              snapshot={snapshot}
+              busy={busy}
+              onAction={(action) => void handleAction(action)}
+            />
+
             {game.phase === "HAKO_TURN" &&
             snapshot.powerTable &&
             !snapshot.hakoOnnaState ? (
@@ -735,6 +746,7 @@ export function App() {
 
             {snapshot.visitorAction ||
             game.phase === "P06_INTERRUPT_WINDOW" ||
+            game.phase === "VISITOR_ITEM_ANSWER" ||
             game.phase === "FORCED_PEEK" ? (
               <VisitorActionStatusPanel
                 snapshot={snapshot}
@@ -1167,6 +1179,10 @@ export function App() {
                         ? snapshot.visitorAction?.status === "resolved"
                           ? "已声明行动已结算"
                           : "已声明行动等待执行"
+                      : game.phase === "VISITOR_ITEM_ANSWER"
+                        ? snapshot.you.role === "hako-onna"
+                          ? "选择 Visitor Item card 的私有回答"
+                          : "等待箱女选择回答"
                       : game.phase === "FORCED_PEEK"
                         ? snapshot.forcedPeek?.status === "pending"
                           ? forcedPeekShadowId
@@ -1326,6 +1342,12 @@ export function App() {
                 ) : (
                   <span className="waiting-chip">等待服务器状态</span>
                 )
+              ) : game.phase === "VISITOR_ITEM_ANSWER" ? (
+                <span className="waiting-chip">
+                  {snapshot.you.role === "hako-onna"
+                    ? "在上方私有回答界面选择合法答案"
+                    : "等待箱女回答；其他玩家不会收到回答"}
+                </span>
               ) : snapshot.you.canAct &&
                 game.phase === "FORCED_PEEK" ? (
                 snapshot.pendingPeek ? (
@@ -2726,6 +2748,7 @@ function PowerSetSlots({
                       p03Blocked) ||
                     (mode === "activate" &&
                       (card.id === "P05" ||
+                        card.id === "P09" ||
                         card.id === "P06" ||
                         card.id === "P07" ||
                         card.id === "P08" ||
@@ -2749,6 +2772,8 @@ function PowerSetSlots({
                         ? "访客回合中断"
                       : card.id === "P05"
                         ? "Made Noise 自动"
+                      : card.id === "P09"
+                        ? "Passive · 设置后持续生效"
                     : card.id === "P03" && p03Blocked
                       ? "连续回合禁用"
                       : card.effectStatus !== "implemented"
@@ -3227,6 +3252,7 @@ function VisitorActionStatusPanel({
     !game ||
     (!declaration &&
       game.phase !== "P06_INTERRUPT_WINDOW" &&
+      game.phase !== "VISITOR_ITEM_ANSWER" &&
       game.phase !== "FORCED_PEEK")
   ) {
     return null;
@@ -3258,6 +3284,8 @@ function VisitorActionStatusPanel({
         <p className="eyebrow">
           {game.phase === "P06_INTERRUPT_WINDOW"
             ? "VISITOR ACTION · INTERRUPT POWER"
+            : game.phase === "VISITOR_ITEM_ANSWER"
+              ? "DOWSING ROD / OUIJA BOARD · PRIVATE ANSWER"
             : game.phase === "FORCED_PEEK"
               ? "OPEN THIS · 强制调查"
               : "DECLARED ACTION"}
@@ -3265,6 +3293,8 @@ function VisitorActionStatusPanel({
         <h3>
           {game.phase === "P06_INTERRUPT_WINDOW"
             ? "等待箱女决定是否中断"
+            : game.phase === "VISITOR_ITEM_ANSWER"
+              ? "箱女正在准备私有回答"
             : game.phase === "FORCED_PEEK"
               ? "你的行动被 Open This 中断"
               : declaration?.status === "resolved"
@@ -3283,6 +3313,10 @@ function VisitorActionStatusPanel({
             ? snapshot.interruptChain.length > 0
               ? "第一张中断 Power 已结算；若另一张 Set Power 仍有合法目标，可以继续使用。完成后由箱女结束中断窗口。"
               : "目标已经公开。箱女不中断时，服务器会重新校验并结算原行动。"
+            : game.phase === "VISITOR_ITEM_ANSWER"
+              ? snapshot.you.role === "hako-onna"
+                ? "真实答案、P09 可选范围与最终提交均由服务器校验。普通玩家只会看到问题正在等待回答。"
+                : "回答结果只发送给物品使用者；公开日志不会记录真实楼层、Yes/No 或谎言标记。"
             : game.phase === "FORCED_PEEK" && forced?.status === "pending"
               ? isInterruptedVisitor
                 ? "只能在自己当前房间选择有板块的 Shadow。原 Move、Peek 或物品行动不会执行。"
@@ -3356,6 +3390,10 @@ function VisitorActionStatusPanel({
         <span className="visitor-action-waiting">
           {game.phase === "P06_INTERRUPT_WINDOW"
             ? "等待中断窗口关闭"
+            : game.phase === "VISITOR_ITEM_ANSWER"
+              ? snapshot.you.role === "hako-onna"
+                ? "在私有回答界面提交答案"
+                : "等待箱女选择"
             : game.phase === "FORCED_PEEK" && forced?.status === "pending"
               ? "等待被中断访客选择"
               : "按行动区继续"}
@@ -3379,6 +3417,11 @@ function visitorActionViewLabel(
   if (declaration.kind === "peek") {
     return `声明查看 ${declaration.roomName} 的 ${target ?? "一个 Shadow"}`;
   }
+  if (declaration.visitorItemCardId) {
+    return declaration.visitorItemCardId === "V03"
+      ? `声明使用 Ouija Board 询问 ${declaration.roomName}`
+      : `声明使用 ${declaration.itemName ?? declaration.visitorItemCardId}`;
+  }
   return `声明使用 ${declaration.itemName ?? "物品"} 对 ${declaration.roomName} 的 ${target ?? "一个 Shadow"}`;
 }
 
@@ -3401,6 +3444,24 @@ function visitorActionDraftLabel(
       (candidate) => candidate.roomId === action.roomId,
     );
     return room ? `移动到 ${room.name}` : "已选择移动目标";
+  }
+  if (action.type === "useVisitorItem") {
+    if (action.cardId === "V01") {
+      return action.request.kind === "smartphone-set-power"
+        ? `使用 Smartphone 查看${action.request.slot === "left" ? "左" : "右"}侧 Set Power`
+        : "使用 Smartphone 查看一张不透明手牌";
+    }
+    if (action.cardId === "V02") {
+      return "使用 Dowsing Rod 询问箱女所在楼层";
+    }
+    const roomId =
+      action.request.kind === "ouija-board"
+        ? action.request.roomId
+        : null;
+    return `使用 Ouija Board 询问 ${
+      snapshot.board?.rooms.find((room) => room.roomId === roomId)?.name ??
+      "所选房间"
+    }`;
   }
   const shadow = snapshot.board?.shadows.find(
     (candidate) => candidate.shadowId === action.shadowId,
@@ -4857,6 +4918,8 @@ function phaseLabel(phase: string): string {
       return "访客 · 中断 Power 窗口";
     case "VISITOR_ACTION_DECLARED":
       return "访客 · 已声明";
+    case "VISITOR_ITEM_ANSWER":
+      return "箱女 · 私有回答";
     case "FORCED_PEEK":
       return "Open This · 强制 Peek";
     case "FIRE_EXTINGUISHER_RESPONSE":

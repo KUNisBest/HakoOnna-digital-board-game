@@ -20,6 +20,7 @@ import type {
   P08InterruptResultView,
   P04RoomPreview,
   PeekResultView,
+  PowerCardSnapshot,
   PowerInterruptEntryView,
   PowerInterruptResultView,
   SafeAttemptView,
@@ -27,9 +28,14 @@ import type {
   StoryTileSnapshot,
   VisitorActionDeclarationView,
   VisitorDeclaredAction,
+  VisitorItemActionCardId,
+  VisitorItemAnswer,
+  VisitorItemQuestionView,
   VisitorItemCardGroup,
   VisitorItemCardSnapshot,
   VisitorItemCardVerification,
+  VisitorItemUseRequest,
+  VisitorItemUseResultView,
 } from "@hako/shared";
 
 import {
@@ -37,6 +43,7 @@ import {
   type BoardState,
   type ShadowSlot,
   connectedRoomIds,
+  roomFloor,
   roomName,
 } from "./board.ts";
 import { RuleError } from "../rules/noise.ts";
@@ -70,6 +77,21 @@ export interface VisitorActionIntentState {
   roomId: string;
   action: VisitorDeclaredAction;
   status: "interrupt-window" | "declared" | "resolved" | "interrupted";
+}
+
+export interface PendingVisitorItemUseState {
+  pendingUseId: string;
+  playerId: string;
+  cardId: VisitorItemActionCardId;
+  declarationActionId: string;
+  status: "awaiting_hako_answer" | "resolved";
+  request: VisitorItemUseRequest;
+  /** 以下字段只保存在服务器内部，不进入公开快照。 */
+  trueAnswer: VisitorItemAnswer | null;
+  submittedAnswer: VisitorItemAnswer | null;
+  wasLie: boolean | null;
+  answeredByActionId: string | null;
+  result: VisitorItemUseResultView | null;
 }
 
 export interface PowerInterruptEntryState {
@@ -217,6 +239,7 @@ export interface StoryState {
   fireExtinguisherResult: FireExtinguisherResultView | null;
   powerInterrupt: PowerInterruptState | null;
   visitorActionIntent: VisitorActionIntentState | null;
+  pendingVisitorItemUse: PendingVisitorItemUseState | null;
   p06ForcedPeek: P06ForcedPeekState | null;
   interruptChain: PowerInterruptEntryState[];
   interruptOriginalActionCancelled: boolean;
@@ -550,6 +573,7 @@ export function createPendingStorySetupState(
     fireExtinguisherResult: null,
     powerInterrupt: null,
     visitorActionIntent: null,
+    pendingVisitorItemUse: null,
     p06ForcedPeek: null,
       interruptChain: [],
       interruptOriginalActionCancelled: false,
@@ -988,18 +1012,28 @@ export function visitorActionView(
   }
   const action = intent.action;
   const roomId =
-    action.type === "move" ? action.roomId : intent.roomId;
-  const shadowId = action.type === "move" ? null : action.shadowId;
+    action.type === "move"
+      ? action.roomId
+      : action.type === "useVisitorItem" &&
+          action.request.kind === "ouija-board"
+        ? action.request.roomId
+        : intent.roomId;
+  const shadowId =
+    action.type === "move" || action.type === "useVisitorItem"
+      ? null
+      : action.shadowId;
   const shadowLabel =
     shadowId === null
       ? null
       : (board.shadowSlots.find((slot) => slot.shadowId === shadowId)
           ?.label ?? null);
   const itemId = action.type === "useItem" ? action.itemId : null;
+  const visitorItemCardId =
+    action.type === "useVisitorItem" ? action.cardId : null;
   return {
     playerId: intent.playerId,
     kind:
-      action.type === "useItem"
+      action.type === "useItem" || action.type === "useVisitorItem"
         ? "use-item"
         : action.type,
     roomId,
@@ -1007,10 +1041,346 @@ export function visitorActionView(
     shadowId,
     shadowLabel,
     itemId,
-    itemName: itemId ? requireTile(itemId).displayName : null,
+    visitorItemCardId,
+    itemName: itemId
+      ? requireTile(itemId).displayName
+      : visitorItemCardId
+        ? visitorItemCardSnapshot(visitorItemCardId).officialName
+        : null,
     status: intent.status,
     message: visitorActionMessage(intent),
   };
+}
+
+export function validateVisitorItemUseRequest(args: {
+  board: BoardState;
+  story: StoryState;
+  playerId: string;
+  cardId: VisitorItemActionCardId;
+  request: VisitorItemUseRequest;
+  hand: readonly string[];
+  setPowers: {
+    left: string | null;
+    right: string | null;
+  };
+  hasOtherVisitorInRoom: boolean;
+}): { roomId: string; currentRoomId: string } {
+  const { board, story, playerId, cardId, request } = args;
+  if (!(story.visitorItemCards[playerId] ?? []).includes(cardId)) {
+    throw new RuleError(
+      "VISITOR_ITEM_NOT_OWNED",
+      "只能使用自己当前持有的 Visitor Item card。",
+    );
+  }
+  const currentRoomId = board.positions[playerId];
+  if (!currentRoomId) {
+    throw new RuleError(
+      "VISITOR_POSITION_MISSING",
+      "当前访客没有可执行行动的房间位置。",
+    );
+  }
+  if (!board.hakoRoomId || !story.hakoShadowId) {
+    throw new RuleError(
+      "HAKO_POSITION_MISSING",
+      "箱女当前没有可用于回答问题的位置。",
+    );
+  }
+
+  if (cardId === "V01") {
+    const requestMatches =
+      request.kind === "smartphone-set-power" ||
+      request.kind === "smartphone-hand";
+    if (!requestMatches) {
+      throw new RuleError(
+        "VISITOR_ITEM_REQUEST_MISMATCH",
+        "Smartphone 必须选择一张已设置 Power 或一张私有手牌。",
+      );
+    }
+    if (request.kind === "smartphone-set-power") {
+      if (!args.setPowers[request.slot]) {
+        throw new RuleError(
+          "SMARTPHONE_SET_POWER_EMPTY",
+          "所选 Set Power 槽当前没有卡牌。",
+        );
+      }
+    } else if (
+      !Number.isInteger(request.position) ||
+      request.position < 0 ||
+      request.position >= args.hand.length
+    ) {
+      throw new RuleError(
+        "SMARTPHONE_HAND_POSITION_INVALID",
+        "所选私有手牌位置不存在。",
+      );
+    }
+    return { roomId: currentRoomId, currentRoomId };
+  }
+
+  if (cardId === "V02") {
+    if (request.kind !== "dowsing-rod") {
+      throw new RuleError(
+        "VISITOR_ITEM_REQUEST_MISMATCH",
+        "Dowsing Rod 不需要额外目标字段。",
+      );
+    }
+    if (!roomFloor(board, board.hakoRoomId)) {
+      throw new RuleError(
+        "HAKO_FLOOR_UNAVAILABLE",
+        "无法从当前公开地图确定箱女所在楼层。",
+      );
+    }
+    return { roomId: currentRoomId, currentRoomId };
+  }
+
+  if (request.kind !== "ouija-board") {
+    throw new RuleError(
+      "VISITOR_ITEM_REQUEST_MISMATCH",
+      "Ouija Board 必须选择一个当前公开地图中的房间。",
+    );
+  }
+  if (!roomFloor(board, request.roomId)) {
+    throw new RuleError(
+      "OUIJA_ROOM_INVALID",
+      "Ouija Board 的目标房间必须来自当前公开地图。",
+    );
+  }
+  if (!args.hasOtherVisitorInRoom) {
+    throw new RuleError(
+      "OUIJA_REQUIRES_SAME_ROOM_VISITOR",
+      "Ouija Board 只有另一名存活访客与使用者同房时才能使用。",
+    );
+  }
+  return { roomId: currentRoomId, currentRoomId };
+}
+
+export function createPendingVisitorItemUse(
+  story: StoryState,
+  pendingUseId: string,
+): PendingVisitorItemUseState {
+  const intent = requireVisitorActionIntent(story);
+  if (intent.action.type !== "useVisitorItem") {
+    throw new RuleError(
+      "VISITOR_ITEM_ACTION_NOT_DECLARED",
+      "当前声明不是 Visitor Item card 主动作。",
+    );
+  }
+  if (intent.action.cardId === "V01") {
+    throw new RuleError(
+      "SMARTPHONE_ANSWER_NOT_REQUIRED",
+      "Smartphone 不进入箱女回答阶段。",
+    );
+  }
+  const pending: PendingVisitorItemUseState = {
+    pendingUseId,
+    playerId: intent.playerId,
+    cardId: intent.action.cardId,
+    declarationActionId: intent.actionId,
+    status: "awaiting_hako_answer",
+    request: structuredClone(intent.action.request),
+    trueAnswer: null,
+    submittedAnswer: null,
+    wasLie: null,
+    answeredByActionId: null,
+    result: null,
+  };
+  story.pendingVisitorItemUse = pending;
+  return pending;
+}
+
+/**
+ * Smartphone 不询问箱女，仍在中断链结束、卡牌和持有者重新校验后原子结算。
+ * viewedPower 只能由服务端按声明目标从当前 Power 状态中取出。
+ */
+export function resolveSmartphoneVisitorItemUse(args: {
+  story: StoryState;
+  pendingUseId: string;
+  viewedPower: PowerCardSnapshot;
+}): VisitorItemUseResultView {
+  const intent = requireVisitorActionIntent(args.story);
+  if (
+    intent.action.type !== "useVisitorItem" ||
+    intent.action.cardId !== "V01"
+  ) {
+    throw new RuleError(
+      "VISITOR_ITEM_ACTION_NOT_DECLARED",
+      "当前没有可结算的 Smartphone 声明。",
+    );
+  }
+  const result: VisitorItemUseResultView = {
+    pendingUseId: args.pendingUseId,
+    cardId: "V01",
+    cardName: "Smartphone",
+    status: "resolved",
+    viewedPower: args.viewedPower,
+    answer: null,
+    message:
+      "Smartphone 已结算。仅你收到本次查看的一张 Power；卡牌仍由你持有。",
+  };
+  args.story.pendingVisitorItemUse = {
+    pendingUseId: args.pendingUseId,
+    playerId: intent.playerId,
+    cardId: "V01",
+    declarationActionId: intent.actionId,
+    status: "resolved",
+    request: structuredClone(intent.action.request),
+    trueAnswer: null,
+    submittedAnswer: null,
+    wasLie: null,
+    answeredByActionId: null,
+    result,
+  };
+  return result;
+}
+
+export function submitVisitorItemAnswer(args: {
+  story: StoryState;
+  answer: VisitorItemAnswer;
+  actionId: string;
+  trueAnswer: VisitorItemAnswer;
+  p09Active: boolean;
+}): VisitorItemUseResultView {
+  const pending = args.story.pendingVisitorItemUse;
+  if (!pending || pending.status !== "awaiting_hako_answer") {
+    throw new RuleError(
+      "VISITOR_ITEM_QUESTION_NOT_PENDING",
+      "当前没有等待箱女回答的 Visitor Item card 问题。",
+    );
+  }
+  if (
+    pending.cardId === "V01" ||
+    args.answer.kind !== expectedAnswerKind(pending.cardId)
+  ) {
+    throw new RuleError(
+      "VISITOR_ITEM_ANSWER_TYPE_INVALID",
+      "回答类型与当前物品问题不匹配。",
+    );
+  }
+  const matchesTruth = visitorAnswersEqual(args.answer, args.trueAnswer);
+  if (!matchesTruth && !args.p09Active) {
+    throw new RuleError(
+      "FALSE_ANSWER_FORBIDDEN",
+      "False Answers 当前没有设置在 Set Power 槽，箱女只能提交真实答案。",
+    );
+  }
+  const wasLie = !matchesTruth;
+  const result: VisitorItemUseResultView = {
+    pendingUseId: pending.pendingUseId,
+    cardId: pending.cardId,
+    cardName: visitorItemCardSnapshot(pending.cardId).officialName ?? pending.cardId,
+    status: "resolved",
+    viewedPower: null,
+    answer: structuredClone(args.answer),
+    message:
+      pending.cardId === "V02"
+        ? "Dowsing Rod 问答已结算。楼层回答只发送给使用者。"
+        : "Ouija Board 问答已结算。Yes/No 回答只发送给使用者。",
+  };
+  pending.status = "resolved";
+  pending.trueAnswer = structuredClone(args.trueAnswer);
+  pending.submittedAnswer = structuredClone(args.answer);
+  pending.wasLie = wasLie;
+  pending.answeredByActionId = args.actionId;
+  pending.result = result;
+  markVisitorActionResolved(args.story);
+  return result;
+}
+
+export function visitorItemQuestionView(args: {
+  story: StoryState;
+  viewerId: string;
+  hakoPlayerId: string;
+  trueAnswer: VisitorItemAnswer | null;
+  p09Active: boolean;
+}): VisitorItemQuestionView | null {
+  const pending = args.story.pendingVisitorItemUse;
+  if (
+    !pending ||
+    pending.status !== "awaiting_hako_answer" ||
+    pending.cardId === "V01" ||
+    args.viewerId !== args.hakoPlayerId
+  ) {
+    return null;
+  }
+  const trueAnswer =
+    args.trueAnswer ??
+    pending.trueAnswer ??
+    (pending.cardId === "V02"
+      ? ({ kind: "floor", floor: "first" } satisfies VisitorItemAnswer)
+      : ({ kind: "yes-no", value: false } satisfies VisitorItemAnswer));
+  const card = visitorItemCardSnapshot(pending.cardId);
+  return {
+    pendingUseId: pending.pendingUseId,
+    cardId: pending.cardId,
+    cardName: card.officialName ?? pending.cardId,
+    question:
+      pending.cardId === "V02"
+        ? "On which floor are you located?"
+        : `Are you in the ${
+            pending.request.kind === "ouija-board"
+              ? roomName(pending.request.roomId)
+              : "selected"
+          }?`,
+    answerKind: trueAnswer.kind,
+    trueAnswer,
+    options: args.p09Active
+      ? allAnswersForKind(trueAnswer.kind)
+      : [trueAnswer],
+    p09Active: args.p09Active,
+    canAnswer: true,
+    message:
+      "该问题只发送给箱女。False Answers 生效时可以选择真话或谎言；其他玩家无法收到真实答案或谎言标记。",
+  };
+}
+
+export function lastVisitorItemUseView(
+  story: StoryState,
+  viewerId: string,
+): VisitorItemUseResultView | null {
+  const pending = story.pendingVisitorItemUse;
+  return pending?.playerId === viewerId && pending.status === "resolved"
+    ? pending.result
+    : null;
+}
+
+export function clearVisitorItemUseForPlayer(
+  story: StoryState,
+  playerId: string,
+): void {
+  if (story.pendingVisitorItemUse?.playerId === playerId) {
+    story.pendingVisitorItemUse = null;
+  }
+}
+
+function expectedAnswerKind(
+  cardId: VisitorItemActionCardId,
+): VisitorItemAnswer["kind"] {
+  return cardId === "V02" ? "floor" : "yes-no";
+}
+
+function allAnswersForKind(
+  kind: VisitorItemAnswer["kind"],
+): VisitorItemAnswer[] {
+  return kind === "floor"
+    ? [
+        { kind: "floor", floor: "basement" },
+        { kind: "floor", floor: "first" },
+        { kind: "floor", floor: "second" },
+      ]
+    : [
+        { kind: "yes-no", value: true },
+        { kind: "yes-no", value: false },
+      ];
+}
+
+function visitorAnswersEqual(
+  left: VisitorItemAnswer,
+  right: VisitorItemAnswer,
+): boolean {
+  return left.kind === right.kind
+    ? left.kind === "floor"
+      ? right.kind === "floor" && left.floor === right.floor
+      : right.kind === "yes-no" && left.value === right.value
+    : false;
 }
 
 export function forcedPeekView(
@@ -3140,7 +3510,7 @@ function visitorActionMessage(intent: VisitorActionIntentState): string {
     case "resolved":
       return "已声明的行动已经结算。";
     case "interrupted":
-      return "Open This 已中断原声明行动；该访客现在必须强制 Peek。";
+      return "中断 Power 已结算；原声明行动不会继续解析。";
   }
 }
 

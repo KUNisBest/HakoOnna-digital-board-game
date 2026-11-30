@@ -378,6 +378,8 @@ export function publicNoiseView(state: NoiseGameState): PublicNoiseView {
           ? null
         : state.phase === "HAKO_TURN"
           ? state.hakoOnnaId
+          : state.phase === "VISITOR_ITEM_ANSWER"
+            ? state.hakoOnnaId
           : state.phase === "P06_INTERRUPT_WINDOW"
             ? state.hakoOnnaId
             : activeVisitorId,

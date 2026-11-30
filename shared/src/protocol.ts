@@ -67,6 +67,8 @@ const visitorItemCardIdSchema = z
   .string()
   .trim()
   .regex(/^V(?:0[1-9]|1[0-3])$/, "目标 Visitor Item card 无效。");
+const visitorItemActionCardIdSchema = z.enum(["V01", "V02", "V03"]);
+const floorSchema = z.enum(["basement", "first", "second"]);
 const powerCardIdSchema = z
   .string()
   .trim()
@@ -96,6 +98,33 @@ const p04MoveSchema = z
   })
   .strict();
 
+const visitorItemUseRequestSchema = z.discriminatedUnion("kind", [
+  z
+    .object({
+      kind: z.literal("smartphone-set-power"),
+      slot: z.enum(["left", "right"]),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("smartphone-hand"),
+      position: z.number().int().min(0).max(20),
+    })
+    .strict(),
+  z.object({ kind: z.literal("dowsing-rod") }).strict(),
+  z
+    .object({
+      kind: z.literal("ouija-board"),
+      roomId: roomIdSchema,
+    })
+    .strict(),
+]);
+
+export const visitorItemAnswerSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("floor"), floor: floorSchema }).strict(),
+  z.object({ kind: z.literal("yes-no"), value: z.boolean() }).strict(),
+]);
+
 export const visitorDeclaredActionSchema = z.discriminatedUnion("type", [
   z
     .object({
@@ -116,6 +145,28 @@ export const visitorDeclaredActionSchema = z.discriminatedUnion("type", [
       shadowId: shadowIdSchema,
     })
     .strict(),
+  z
+    .object({
+      type: z.literal("useVisitorItem"),
+      cardId: visitorItemActionCardIdSchema,
+      request: visitorItemUseRequestSchema,
+    })
+    .strict()
+    .superRefine((action, context) => {
+      const expectedKind =
+        action.cardId === "V01"
+          ? "smartphone"
+          : action.cardId === "V02"
+            ? "dowsing-rod"
+            : "ouija-board";
+      if (!action.request.kind.startsWith(expectedKind)) {
+        context.addIssue({
+          code: "custom",
+          message: "物品目标类型与 Visitor Item card 不匹配。",
+          path: ["request", "kind"],
+        });
+      }
+    }),
 ]);
 
 export const gameActionPayloadSchema = z.discriminatedUnion("type", [
@@ -328,6 +379,14 @@ export const gameActionPayloadSchema = z.discriminatedUnion("type", [
     .strict(),
   z
     .object({
+      type: z.literal("visitor.item.answer"),
+      pendingUseId: z.string().uuid("待处理物品问题无效。"),
+      answer: visitorItemAnswerSchema,
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
       type: z.literal("power.p06.peek"),
       shadowId: shadowIdSchema,
       actionId: actionIdSchema,
@@ -461,9 +520,6 @@ export type HakoStartPreviewPayload = z.infer<
   typeof hakoStartPreviewPayloadSchema
 >;
 export type P04PreviewPayload = z.infer<typeof p04PreviewPayloadSchema>;
-export type VisitorDeclaredAction = z.infer<
-  typeof visitorDeclaredActionSchema
->;
 export type GameActionPayload = z.infer<typeof gameActionPayloadSchema>;
 
 export interface SocketError {
