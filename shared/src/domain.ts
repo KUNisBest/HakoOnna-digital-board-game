@@ -214,6 +214,84 @@ export interface P10StateView {
   message: string;
 }
 
+export type FreeActionOfferStatus =
+  | "pending"
+  | "accepted"
+  | "declined"
+  | "cancelled"
+  | "invalid";
+
+export type FreeActionOfferKind = "offer" | "request";
+
+/**
+ * 只发送给 offer/request 的两名参与者。未参与玩家无法取得 tile、offerId
+ * 或响应权限。
+ */
+export interface FreeActionOfferView {
+  offerId: string;
+  kind: FreeActionOfferKind;
+  fromPlayerId: string;
+  toPlayerId: string;
+  initiatedByPlayerId: string;
+  roomId: string;
+  roomName: string;
+  status: FreeActionOfferStatus;
+  createdAtTurnId: string;
+  tile: StoryTileSnapshot;
+  canAccept: boolean;
+  canDecline: boolean;
+  canCancel: boolean;
+  message: string;
+}
+
+/** 某访客因同房展示或合法转入而持久知道的板块。 */
+export interface KnownTileView {
+  tile: StoryTileSnapshot;
+  ownerPlayerId: string | null;
+  shownByPlayerId: string;
+  roomId: string;
+  roomName: string;
+  turnId: string;
+}
+
+export interface FreeActionEligibleVisitor {
+  playerId: string;
+  displayName: string;
+  connected: boolean;
+}
+
+/** 服务端按查看者裁剪的免费行动状态；不包含其他玩家私有持有。 */
+export interface FreeActionAvailabilityView {
+  canExchange: boolean;
+  canDiscard: boolean;
+  canShareInformation: boolean;
+  canRespondToOffer: boolean;
+  eligibleVisitors: FreeActionEligibleVisitor[];
+  transferableTileIds: string[];
+  discardableTileIds: string[];
+  emptyShadowIds: string[];
+  message: string;
+}
+
+export interface FreeActionEventView {
+  kind:
+    | "show"
+    | "offer"
+    | "request"
+    | "accepted"
+    | "declined"
+    | "cancelled"
+    | "invalid"
+    | "discarded"
+    | "share-information";
+  actorPlayerId: string;
+  counterpartyPlayerId: string | null;
+  roomId: string | null;
+  roomName: string | null;
+  shadowId: string | null;
+  message: string;
+}
+
 export interface PowerInterruptEntryView {
   cardId: "P06" | "P07" | "P08" | "P10";
   actionId: string;
@@ -569,6 +647,14 @@ export interface RoomSnapshot {
   p10State: P10StateView | null;
   /** 本回合同一次访客中断中已结算的 Power 顺序。 */
   interruptChain: PowerInterruptEntryView[];
+  /** 仅当前查看者因合法展示或转入而知道的板块内容。 */
+  knownTiles: KnownTileView[];
+  /** 仅与当前查看者有关的待处理或最近失效的交换请求。 */
+  tileOffers: FreeActionOfferView[];
+  /** 免费行动的公开发生事实；不含板块 ID、类别或名称。 */
+  lastFreeAction: FreeActionEventView | null;
+  /** 按查看者裁剪的免费行动能力和可选目标。 */
+  freeAction: FreeActionAvailabilityView | null;
   /** 仅在箱女本人的 HAKO_TURN 中带有秘密位置和预览。 */
   hakoOnnaState: HakoTurnView | null;
   /** 仅发送给对应死亡玩家本人。 */

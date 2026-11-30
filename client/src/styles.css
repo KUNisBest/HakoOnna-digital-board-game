@@ -2347,6 +2347,309 @@ input:focus {
   font-weight: 500;
 }
 
+.free-actions-panel {
+  position: relative;
+  z-index: 6;
+  display: grid;
+  gap: 0.8rem;
+  width: 100%;
+  max-width: 48rem;
+  min-width: 0;
+  border: 1px solid rgba(165, 130, 77, 0.52);
+  margin: 0.9rem auto 0;
+  padding: clamp(0.8rem, 2.5vw, 1.1rem);
+  background:
+    linear-gradient(135deg, rgba(165, 130, 77, 0.08), transparent 42%),
+    rgba(16, 13, 11, 0.9);
+  box-shadow: 0 0.9rem 2rem rgba(0, 0, 0, 0.25);
+}
+
+.free-actions-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8rem;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.free-actions-heading > div {
+  min-width: 0;
+}
+
+.free-actions-heading h3 {
+  margin: 0.15rem 0 0.35rem;
+  color: var(--paper);
+  font-family: Georgia, "Microsoft YaHei", serif;
+  font-size: clamp(1rem, 2.8vw, 1.28rem);
+  font-weight: 500;
+}
+
+.free-actions-heading p:not(.eyebrow) {
+  max-width: 36rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1.55;
+}
+
+.free-actions-state {
+  flex: 0 0 auto;
+  border: 1px solid rgba(165, 130, 77, 0.32);
+  padding: 0.35rem 0.5rem;
+  color: var(--muted);
+  font-size: 0.58rem;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.free-actions-state.available {
+  border-color: rgba(150, 174, 144, 0.55);
+  color: #b9cbb0;
+  background: rgba(80, 104, 71, 0.14);
+}
+
+.free-actions-target-count {
+  margin: -0.25rem 0 0;
+  color: var(--brass);
+  font-size: 0.58rem;
+  letter-spacing: 0.04em;
+}
+
+.free-actions-lock {
+  border-left: 2px solid var(--blood-bright);
+  margin: 0;
+  padding: 0.48rem 0.65rem;
+  color: #e1bbb4;
+  background: rgba(142, 32, 39, 0.15);
+  font-size: 0.67rem;
+  line-height: 1.5;
+}
+
+.free-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.free-action-buttons > button {
+  min-width: 0;
+}
+
+.free-action-share {
+  align-self: center;
+  color: var(--muted);
+  font-size: 0.64rem;
+}
+
+.free-action-step {
+  display: grid;
+  gap: 0.48rem;
+  min-width: 0;
+  border-top: 1px solid rgba(216, 201, 174, 0.1);
+  padding-top: 0.65rem;
+}
+
+.free-action-step > strong {
+  color: var(--brass);
+  font-size: 0.6rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+
+.free-action-tile-grid,
+.free-action-player-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(8.8rem, 100%), 1fr));
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.free-action-choice {
+  min-width: 0;
+  border: 1px solid rgba(216, 201, 174, 0.15);
+  padding: 0.55rem;
+  color: var(--paper-deep);
+  background: rgba(8, 7, 6, 0.38);
+  text-align: left;
+}
+
+.free-action-choice:hover:not(:disabled),
+.free-action-choice:focus-visible,
+.free-action-choice.selected {
+  border-color: rgba(214, 181, 117, 0.7);
+  background: rgba(165, 130, 77, 0.14);
+}
+
+.free-action-choice:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+
+.free-action-tile {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  gap: 0.3rem 0.5rem;
+  align-items: center;
+}
+
+.free-action-tile img {
+  grid-row: 1 / span 2;
+  width: 2.5rem;
+  aspect-ratio: 1;
+  border-radius: 2px;
+  object-fit: cover;
+}
+
+.free-action-tile span,
+.free-action-choice strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: Georgia, "Microsoft YaHei", serif;
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+
+.free-action-tile small,
+.free-action-choice span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 0.58rem;
+  line-height: 1.4;
+}
+
+.free-action-choice:not(.free-action-tile) {
+  display: grid;
+  gap: 0.18rem;
+}
+
+.free-action-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  border-top: 1px solid rgba(216, 201, 174, 0.1);
+  padding-top: 0.65rem;
+}
+
+.free-action-offers {
+  display: grid;
+  gap: 0.45rem;
+  min-width: 0;
+  border-top: 1px solid rgba(216, 201, 174, 0.12);
+  padding-top: 0.65rem;
+}
+
+.free-action-offers > article {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr) auto;
+  gap: 0.6rem;
+  align-items: center;
+  min-width: 0;
+  border: 1px solid rgba(214, 181, 117, 0.22);
+  padding: 0.55rem;
+  background: rgba(10, 8, 7, 0.48);
+}
+
+.free-action-offers img {
+  width: 3rem;
+  aspect-ratio: 1;
+  border-radius: 2px;
+  object-fit: cover;
+}
+
+.free-action-offers article > div:nth-child(2) {
+  display: grid;
+  gap: 0.16rem;
+  min-width: 0;
+}
+
+.free-action-offers strong {
+  overflow-wrap: anywhere;
+  color: var(--paper);
+  font-family: Georgia, "Microsoft YaHei", serif;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.free-action-offers span,
+.free-action-offers small {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 0.6rem;
+  line-height: 1.45;
+}
+
+.free-action-offer-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.35rem;
+}
+
+.free-known-tiles {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+  border-top: 1px solid rgba(216, 201, 174, 0.12);
+  padding-top: 0.65rem;
+}
+
+.free-known-tiles > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  gap: 0.45rem;
+}
+
+.free-known-tiles article {
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr);
+  gap: 0.22rem 0.5rem;
+  min-width: 0;
+  border-left: 2px solid var(--brass);
+  padding: 0.45rem;
+  background: rgba(165, 130, 77, 0.07);
+}
+
+.free-known-tiles img {
+  grid-row: 1 / span 2;
+  width: 2.6rem;
+  aspect-ratio: 1;
+  border-radius: 2px;
+  object-fit: cover;
+}
+
+.free-known-tiles span {
+  overflow-wrap: anywhere;
+  color: var(--paper-deep);
+  font-family: Georgia, "Microsoft YaHei", serif;
+  font-size: 0.68rem;
+}
+
+.free-known-tiles small {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 0.56rem;
+  line-height: 1.4;
+}
+
+.free-action-result,
+.free-action-history {
+  margin: 0;
+  border-left: 2px solid var(--brass);
+  padding: 0.45rem 0.6rem;
+  color: var(--muted);
+  background: rgba(165, 130, 77, 0.07);
+  font-size: 0.65rem;
+  line-height: 1.5;
+}
+
+.free-action-result strong {
+  color: var(--paper-deep);
+  font-weight: 500;
+}
+
 .interrupt-chain {
   display: flex;
   flex-wrap: wrap;

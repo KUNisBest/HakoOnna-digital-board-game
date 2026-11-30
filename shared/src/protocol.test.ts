@@ -207,6 +207,55 @@ test("all supported game actions require a usable actionId", () => {
       actionId: "action-p08-interrupt",
     },
     {
+      type: "power.p10.interrupt",
+      actionId: "action-p10-interrupt",
+    },
+    {
+      type: "visitor.freeAction.showTile",
+      tileId: "ST-COMBINATION-01",
+      recipientPlayerId: "30ee3ef4-229a-4c86-9538-08e05b7208bc",
+      actionId: "action-free-show",
+    },
+    {
+      type: "visitor.freeAction.offerTile",
+      tileId: "ST-COMBINATION-01",
+      recipientPlayerId: "30ee3ef4-229a-4c86-9538-08e05b7208bc",
+      actionId: "action-free-offer",
+    },
+    {
+      type: "visitor.freeAction.respondToTileOffer",
+      offerId: "30ee3ef4-229a-4c86-9538-08e05b7208bc",
+      accept: true,
+      actionId: "action-free-offer-response",
+    },
+    {
+      type: "visitor.freeAction.cancelTileOffer",
+      offerId: "30ee3ef4-229a-4c86-9538-08e05b7208bc",
+      actionId: "action-free-cancel",
+    },
+    {
+      type: "visitor.freeAction.requestTile",
+      tileId: "ST-ITEM-04",
+      ownerPlayerId: "30ee3ef4-229a-4c86-9538-08e05b7208bc",
+      actionId: "action-free-request",
+    },
+    {
+      type: "visitor.freeAction.respondToTileRequest",
+      offerId: "30ee3ef4-229a-4c86-9538-08e05b7208bc",
+      accept: false,
+      actionId: "action-free-request-response",
+    },
+    {
+      type: "visitor.freeAction.discardTile",
+      tileId: "ST-COMBINATION-02",
+      shadowId: "1f-hall-shadow-1",
+      actionId: "action-free-discard",
+    },
+    {
+      type: "visitor.freeAction.shareInformation",
+      actionId: "action-free-share",
+    },
+    {
       type: "hako.advanceSubPhase",
       actionId: "action-017",
     },
@@ -434,6 +483,47 @@ test("all supported game actions require a usable actionId", () => {
       type: "power.p08.interrupt",
       targetPlayerId: "visitor-forged-target",
       actionId: "action-p08-strict",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "visitor.freeAction.showTile",
+      tileId: "ST-COMBINATION-01",
+      recipientPlayerId: "30ee3ef4-229a-4c86-9538-08e05b7208bc",
+      safeCombination: [1, 2, 3],
+      actionId: "action-free-show-strict",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "visitor.freeAction.offerTile",
+      tileId: "ST-ITEM-03",
+      recipientPlayerId: "not-a-uuid",
+      actionId: "action-free-offer-invalid",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "visitor.freeAction.respondToTileOffer",
+      offerId: "not-a-uuid",
+      accept: "yes",
+      actionId: "action-free-response-invalid",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "visitor.freeAction.discardTile",
+      tileId: "ST-ITEM-05",
+      shadowId: "1f-hall-shadow-1",
+      bypassMaryLock: true,
+      actionId: "action-free-discard-strict",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "visitor.freeAction.shareInformation",
+      text: "forged chat",
+      actionId: "action-free-share-strict",
     }),
   );
 });

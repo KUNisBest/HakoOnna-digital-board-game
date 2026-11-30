@@ -7,6 +7,8 @@ import type {
   DangerousItemUseResultView,
   FireExtinguisherResponseView,
   FireExtinguisherResultView,
+  FreeActionAvailabilityView,
+  FreeActionOfferView,
   GameActionPayload,
   HakoMovePreview,
   HakoSetupView,
@@ -87,7 +89,9 @@ import { resolveP05PowerInterrupt } from "../game/power-interrupts.ts";
 import {
   applyDangerousItemUse,
   applyP04Rearrange,
+  addKnownTile,
   attemptSafe,
+  assertVisitorCanRelinquishTile,
   bonesCandidateSlots,
   carriedItems,
   carriedTiles,
@@ -97,6 +101,7 @@ import {
   clearHakobitoPreview,
   clearHakoPreview,
   createHakobitoFromDeath,
+  createFreeActionOffer,
   createHakobitoMovePreview,
   createHakoStartPreview,
   createPendingStorySetupState,
@@ -105,15 +110,20 @@ import {
   currentFireExtinguisherResponder,
   dangerousItemTargets,
   declareVisitorAction,
+  cancelFreeActionOffer,
+  canVisitorRelinquishTile,
   declineP06Interrupt,
   declineFireExtinguisher,
   discardCarriedTiles,
+  discardFreeActionTile,
   discardVisitorItemCards,
   hakoTurnView,
   hakobitoTurnView,
   forcedPeekView,
   hakoStolenItemView,
   isAllHakobitoReady,
+  isFreeActionStoryTile,
+  knownTileViews,
   interruptVisitorActionWithP06,
   lastDangerousItemUse,
   lastPeekView,
@@ -133,11 +143,13 @@ import {
   p08BindingView,
   powerInterruptChainView,
   publicShadows,
+  reconcileFreeActionOffers,
   resetPeekState,
   resetHakoMoveState,
   reconcileP08Binding,
   recordPowerInterrupt,
   resolveP08MyDearMary,
+  respondToFreeActionOffer,
   resolvePendingPeek,
   resolveP07Steal,
   recordFireExtinguisherResult,
@@ -153,6 +165,7 @@ import {
   visitorItemCards,
   weaknessTileOptions,
   type StoryState,
+  type FreeActionOfferState,
 } from "../game/story.ts";
 import {
   RuleError,
@@ -534,6 +547,15 @@ export class RoomManager {
       action.type === "power.p10.interrupt"
     ) {
       return this.#performVisitorActionProtocol(
+        room,
+        playerId,
+        action,
+        signature,
+      );
+    }
+
+    if (action.type.startsWith("visitor.freeAction.")) {
+      return this.#performFreeAction(
         room,
         playerId,
         action,
@@ -1330,6 +1352,717 @@ export class RoomManager {
       snapshot: this.#snapshotFor(room, playerId),
       duplicate: result.duplicate,
     };
+  }
+
+  #performFreeAction(
+    room: RoomRecord,
+    playerId: string,
+    action: GameActionPayload,
+    signature: string,
+  ): ActionResult {
+    if (
+      !room.game ||
+      !room.board ||
+      !room.story ||
+      !room.powers
+    ) {
+      throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
+    }
+    const player = this.#requirePlayer(room, playerId);
+    if (
+      player.role !== "visitor" ||
+      !room.game.visitorOrder.includes(playerId)
+    ) {
+      throw new RuleError(
+        "FREE_ACTION_VISITOR_ONLY",
+        "只有仍存活的访客可以执行该免费行动。",
+      );
+    }
+
+    if (action.type === "visitor.freeAction.shareInformation") {
+      if (
+        room.game.phase === "HAKO_TURN" ||
+        room.game.phase === "GAME_OVER"
+      ) {
+        throw new RuleError(
+          "FREE_ACTION_SHARE_INFORMATION_FORBIDDEN",
+          "箱女回合或游戏结束后不能执行分享信息免费行动。",
+        );
+      }
+      room.story.lastFreeAction = {
+        kind: "share-information",
+        actorPlayerId: playerId,
+        counterpartyPlayerId: null,
+        roomId: room.board.positions[playerId] ?? null,
+        roomName: room.board.positions[playerId]
+          ? roomName(room.board.positions[playerId])
+          : null,
+        shadowId: null,
+        message:
+          "该访客公开分享了一条信息；具体内容仅由玩家语音交流，服务器不保存。",
+      };
+      this.#appendLog(
+        room,
+        `${player.displayName} 公开分享了一条信息（具体内容不在服务器保存）。`,
+      );
+      room.revision += 1;
+      room.processedActions[action.actionId] = signature;
+      this.#touch(room);
+      return {
+        snapshot: this.#snapshotFor(room, playerId),
+        duplicate: false,
+      };
+    }
+
+    if (!this.#freeActionWindow(room, playerId)) {
+      throw new RuleError(
+        "FREE_ACTION_WINDOW_CLOSED",
+        "当前不在可执行同房展示、给予、取得或丢弃的访客回合时点。",
+      );
+    }
+
+    switch (action.type) {
+      case "visitor.freeAction.showTile": {
+        const recipient = this.#requireLiveSameRoomVisitor(
+          room,
+          playerId,
+          action.recipientPlayerId,
+        );
+        this.#requireCarriedFreeActionTile(
+          room,
+          playerId,
+          action.tileId,
+          false,
+        );
+        if (!recipient.connected) {
+          throw new RuleError(
+            "FREE_ACTION_PARTICIPANT_DISCONNECTED",
+            "目标访客当前已断线，不能接收展示内容。",
+          );
+        }
+        const nextStory = structuredClone(room.story);
+        addKnownTile(nextStory, {
+          tileId: action.tileId,
+          knownByPlayerId: recipient.id,
+          ownerPlayerId: playerId,
+          shownByPlayerId: playerId,
+          roomId: room.board.positions[playerId] ?? "",
+          turnId: room.game.visitorTurnId,
+        });
+        nextStory.lastFreeAction = {
+          kind: "show",
+          actorPlayerId: playerId,
+          counterpartyPlayerId: recipient.id,
+          roomId: room.board.positions[playerId] ?? null,
+          roomName: room.board.positions[playerId]
+            ? roomName(room.board.positions[playerId])
+            : null,
+          shadowId: null,
+          message:
+            "同房间访客之间完成了一次板块展示；板块内容只发送给被选中的访客。",
+        };
+        Object.assign(room.story, nextStory);
+        this.#appendLog(
+          room,
+          `${player.displayName} 向同房间访客展示了板块。`,
+        );
+        break;
+      }
+      case "visitor.freeAction.offerTile": {
+        const recipient = this.#requireLiveSameRoomVisitor(
+          room,
+          playerId,
+          action.recipientPlayerId,
+        );
+        this.#requireCarriedFreeActionTile(
+          room,
+          playerId,
+          action.tileId,
+          true,
+        );
+        if (!recipient.connected) {
+          throw new RuleError(
+            "FREE_ACTION_PARTICIPANT_DISCONNECTED",
+            "目标访客当前已断线，不能完成交换确认。",
+          );
+        }
+        const nextStory = structuredClone(room.story);
+        createFreeActionOffer(nextStory, {
+          offerId: randomUUID(),
+          kind: "offer",
+          fromPlayerId: playerId,
+          toPlayerId: recipient.id,
+          initiatedByPlayerId: playerId,
+          tileId: action.tileId,
+          roomId: room.board.positions[playerId] ?? "",
+          currentTurnId: room.game.visitorTurnId,
+          createdAt: this.#now(),
+        });
+        nextStory.lastFreeAction = {
+          kind: "offer",
+          actorPlayerId: playerId,
+          counterpartyPlayerId: recipient.id,
+          roomId: room.board.positions[playerId] ?? null,
+          roomName: room.board.positions[playerId]
+            ? roomName(room.board.positions[playerId])
+            : null,
+          shadowId: null,
+          message: "一项板块交换请求正在等待接收者确认。",
+        };
+        Object.assign(room.story, nextStory);
+        this.#appendLog(
+          room,
+          `${player.displayName} 向同房间访客发起了一次板块交换请求。`,
+        );
+        break;
+      }
+      case "visitor.freeAction.requestTile": {
+        const owner = this.#requireLiveSameRoomVisitor(
+          room,
+          playerId,
+          action.ownerPlayerId,
+        );
+        this.#requireCarriedFreeActionTile(
+          room,
+          owner.id,
+          action.tileId,
+          true,
+        );
+        if (!owner.connected) {
+          throw new RuleError(
+            "FREE_ACTION_PARTICIPANT_DISCONNECTED",
+            "板块持有者当前已断线，不能完成取得请求确认。",
+          );
+        }
+        const nextStory = structuredClone(room.story);
+        createFreeActionOffer(nextStory, {
+          offerId: randomUUID(),
+          kind: "request",
+          fromPlayerId: owner.id,
+          toPlayerId: playerId,
+          initiatedByPlayerId: playerId,
+          tileId: action.tileId,
+          roomId: room.board.positions[playerId] ?? "",
+          currentTurnId: room.game.visitorTurnId,
+          createdAt: this.#now(),
+        });
+        nextStory.lastFreeAction = {
+          kind: "request",
+          actorPlayerId: playerId,
+          counterpartyPlayerId: owner.id,
+          roomId: room.board.positions[playerId] ?? null,
+          roomName: room.board.positions[playerId]
+            ? roomName(room.board.positions[playerId])
+            : null,
+          shadowId: null,
+          message: "一项取得板块请求正在等待当前持有者确认。",
+        };
+        Object.assign(room.story, nextStory);
+        this.#appendLog(
+          room,
+          `${player.displayName} 向同房间访客发起了一次取得板块请求。`,
+        );
+        break;
+      }
+      case "visitor.freeAction.respondToTileOffer":
+      case "visitor.freeAction.respondToTileRequest": {
+        const expectedKind =
+          action.type === "visitor.freeAction.respondToTileOffer"
+            ? "offer"
+            : "request";
+        const offer = room.story.freeActionOffers.find(
+          (candidate) => candidate.offerId === action.offerId,
+        );
+        if (!offer || offer.kind !== expectedKind) {
+          throw new RuleError(
+            "FREE_ACTION_OFFER_NOT_FOUND",
+            "该板块交换请求不存在或回应动作不匹配。",
+          );
+        }
+        if (offer.status !== "pending") {
+          throw new RuleError(
+            "FREE_ACTION_OFFER_NOT_PENDING",
+            "该板块交换请求已经结束或失效。",
+          );
+        }
+        const responderId =
+          offer.kind === "offer" ? offer.toPlayerId : offer.fromPlayerId;
+        if (responderId !== playerId) {
+          throw new RuleError(
+            "NOT_FREE_ACTION_RESPONDER",
+            "只有请求指定的回应者可以接受或拒绝。",
+          );
+        }
+        this.#assertFreeActionParticipants(room, offer, action.accept);
+        const nextStory = structuredClone(room.story);
+        reconcileFreeActionOffers(nextStory, {
+          aliveVisitorIds: room.game.visitorOrder,
+          positions: room.board.positions,
+        });
+        const resolved = respondToFreeActionOffer(
+          nextStory,
+          action.offerId,
+          playerId,
+          action.accept,
+        );
+        resolved.status = action.accept ? "accepted" : "declined";
+        nextStory.lastFreeAction = {
+          kind: action.accept ? "accepted" : "declined",
+          actorPlayerId: playerId,
+          counterpartyPlayerId:
+            offer.kind === "offer"
+              ? offer.fromPlayerId
+              : offer.toPlayerId,
+          roomId: offer.roomId,
+          roomName: roomName(offer.roomId),
+          shadowId: null,
+          message: action.accept
+            ? "两位同房间访客完成了一次板块交换。"
+            : "板块交换请求被明确拒绝，所有权没有改变。",
+        };
+        Object.assign(room.story, nextStory);
+        this.#appendLog(
+          room,
+          action.accept
+            ? `${player.displayName} 接受了一次同房间板块交换。`
+            : `${player.displayName} 拒绝了一次同房间板块交换请求。`,
+        );
+        break;
+      }
+      case "visitor.freeAction.cancelTileOffer": {
+        const offer = room.story.freeActionOffers.find(
+          (candidate) => candidate.offerId === action.offerId,
+        );
+        if (!offer) {
+          throw new RuleError(
+            "FREE_ACTION_OFFER_NOT_FOUND",
+            "该板块交换请求不存在。",
+          );
+        }
+        const nextStory = structuredClone(room.story);
+        const cancelled = cancelFreeActionOffer(
+          nextStory,
+          action.offerId,
+          playerId,
+        );
+        nextStory.lastFreeAction = {
+          kind: "cancelled",
+          actorPlayerId: playerId,
+          counterpartyPlayerId:
+            offer.kind === "offer"
+              ? offer.toPlayerId
+              : offer.fromPlayerId,
+          roomId: cancelled.roomId,
+          roomName: roomName(cancelled.roomId),
+          shadowId: null,
+          message: "板块交换请求已由发起者取消，所有权没有改变。",
+        };
+        Object.assign(room.story, nextStory);
+        this.#appendLog(
+          room,
+          `${player.displayName} 取消了一次同房间板块交换请求。`,
+        );
+        break;
+      }
+      case "visitor.freeAction.discardTile": {
+        if (currentVisitorId(room.game) !== playerId) {
+          throw new RuleError(
+            "FREE_ACTION_DISCARD_CURRENT_VISITOR_ONLY",
+            "只有当前访客可以把自己的板块面朝下丢到本房间空 Shadow。",
+          );
+        }
+        const currentRoomId = room.board.positions[playerId];
+        const shadow = room.board.shadowSlots.find(
+          (candidate) => candidate.shadowId === action.shadowId,
+        );
+        if (!currentRoomId || !shadow || shadow.roomId !== currentRoomId) {
+          throw new RuleError(
+            "FREE_ACTION_DISCARD_ROOM_MISMATCH",
+            "只能在当前访客所在房间执行丢弃。",
+          );
+        }
+        if ((room.story.slots[action.shadowId]?.length ?? 0) > 0) {
+          throw new RuleError(
+            "FREE_ACTION_SHADOW_NOT_EMPTY",
+            "目标 Shadow 已经被占用，板块未被丢弃。",
+          );
+        }
+        this.#requireCarriedFreeActionTile(
+          room,
+          playerId,
+          action.tileId,
+          true,
+        );
+        const nextStory = structuredClone(room.story);
+        discardFreeActionTile(
+          nextStory,
+          playerId,
+          action.tileId,
+          action.shadowId,
+        );
+        nextStory.lastFreeAction = {
+          kind: "discarded",
+          actorPlayerId: playerId,
+          counterpartyPlayerId: null,
+          roomId: currentRoomId,
+          roomName: roomName(currentRoomId),
+          shadowId: action.shadowId,
+          message:
+            "当前访客把一张板块面朝下放入了本房间的空 Shadow；主动作状态没有改变。",
+        };
+        Object.assign(room.story, nextStory);
+        const targetNumber =
+          action.shadowId.split("-shadow-")[1] ?? action.shadowId;
+        this.#appendLog(
+          room,
+          `${player.displayName} 将一张板块面朝下放入 ${roomName(currentRoomId)} 的 Shadow ${targetNumber}。`,
+        );
+        break;
+      }
+      default:
+        throw new RuleError(
+          "UNKNOWN_FREE_ACTION",
+          "不支持的免费行动。",
+        );
+    }
+
+    room.revision += 1;
+    room.processedActions[action.actionId] = signature;
+    this.#touch(room);
+    return {
+      snapshot: this.#snapshotFor(room, playerId),
+      duplicate: false,
+    };
+  }
+
+  #freeActionWindow(room: RoomRecord, playerId: string): boolean {
+    if (
+      !room.game ||
+      !room.board ||
+      !room.story ||
+      !room.game.visitorOrder.includes(playerId) ||
+      this.#requirePlayer(room, playerId).role !== "visitor" ||
+      room.story.pendingPeek ||
+      room.story.pendingSafe
+    ) {
+      return false;
+    }
+    if (
+      ![
+        "VISITOR_MAIN_ACTION",
+        "VISITOR_ACTION_DECLARED",
+        "FORCED_PEEK",
+      ].includes(room.game.phase)
+    ) {
+      return false;
+    }
+    const intent = room.story.visitorActionIntent;
+    if (intent && intent.status !== "resolved") {
+      return false;
+    }
+    const forced = room.story.p06ForcedPeek;
+    if (forced && forced.status !== "resolved") {
+      return false;
+    }
+    return true;
+  }
+
+  #reconcileFreeActionOffers(room: RoomRecord): void {
+    if (!room.game || !room.board || !room.story) {
+      return;
+    }
+    reconcileFreeActionOffers(room.story, {
+      aliveVisitorIds: room.game.visitorOrder,
+      positions: room.board.positions,
+      canRemainPending: room.game.phase !== "GAME_OVER",
+    });
+  }
+
+  #freeActionOffersForViewer(
+    room: RoomRecord,
+    viewerId: string,
+  ): FreeActionOfferView[] {
+    if (!room.game || !room.story) {
+      return [];
+    }
+    return room.story.freeActionOffers
+      .filter(
+        (offer) =>
+          offer.fromPlayerId === viewerId ||
+          offer.toPlayerId === viewerId,
+      )
+      .slice(-20)
+      .reverse()
+      .map((offer) => {
+        const responderId =
+          offer.kind === "offer" ? offer.toPlayerId : offer.fromPlayerId;
+        const canRespond =
+          offer.status === "pending" &&
+          responderId === viewerId &&
+          this.#freeActionWindow(room, viewerId) &&
+          this.#canCompleteFreeActionTransfer(room, offer, true);
+        return {
+          offerId: offer.offerId,
+          kind: offer.kind,
+          fromPlayerId: offer.fromPlayerId,
+          toPlayerId: offer.toPlayerId,
+          initiatedByPlayerId: offer.initiatedByPlayerId,
+          roomId: offer.roomId,
+          roomName: roomName(offer.roomId),
+          status: offer.status,
+          createdAtTurnId: offer.createdAtTurnId,
+          tile: storyTileSnapshot(offer.tileId),
+          canAccept: canRespond,
+          canDecline: canRespond,
+          canCancel:
+            offer.status === "pending" &&
+            offer.initiatedByPlayerId === viewerId &&
+            this.#freeActionWindow(room, viewerId),
+          message: freeActionOfferMessage(offer, viewerId),
+        };
+      });
+  }
+
+  #freeActionAvailability(
+    room: RoomRecord,
+    viewerId: string,
+  ): FreeActionAvailabilityView | null {
+    if (!room.game || !room.board || !room.story) {
+      return null;
+    }
+    const viewer = this.#requirePlayer(room, viewerId);
+    if (
+      viewer.role !== "visitor" ||
+      !room.game.visitorOrder.includes(viewerId)
+    ) {
+      return null;
+    }
+    const viewerRoomId = room.board.positions[viewerId] ?? null;
+    const eligibleVisitors =
+      viewerRoomId === null
+        ? []
+        : room.game.visitorOrder
+            .filter((playerId) => playerId !== viewerId)
+            .filter(
+              (playerId) =>
+                room.board?.positions[playerId] === viewerRoomId,
+            )
+            .flatMap((playerId) => {
+              const candidate = room.players.find(
+                (entry) => entry.id === playerId,
+              );
+              return candidate?.role === "visitor"
+                ? [
+                    {
+                      playerId: candidate.id,
+                      displayName: candidate.displayName,
+                      connected: candidate.connected,
+                    },
+                  ]
+                : [];
+            });
+    const windowOpen = this.#freeActionWindow(room, viewerId);
+    const transferableTileIds = (
+      room.story.carried[viewerId] ?? []
+    ).filter(
+      (tileId) =>
+        isFreeActionStoryTile(tileId) &&
+        canVisitorRelinquishTile(room.story!, viewerId, tileId),
+    );
+    const isCurrentVisitor =
+      room.game.visitorOrder[room.game.currentVisitorIndex] === viewerId;
+    const emptyShadowIds =
+      isCurrentVisitor && viewerRoomId
+        ? room.board.shadowSlots
+            .filter(
+              (slot) =>
+                slot.roomId === viewerRoomId &&
+                (room.story?.slots[slot.shadowId]?.length ?? 0) === 0,
+            )
+            .map((slot) => slot.shadowId)
+        : [];
+    const canDiscard =
+      windowOpen &&
+      isCurrentVisitor &&
+      transferableTileIds.length > 0 &&
+      emptyShadowIds.length > 0;
+    const canExchange =
+      windowOpen &&
+      eligibleVisitors.some((candidate) => candidate.connected);
+    const canShareInformation =
+      room.game.phase !== "HAKO_TURN" &&
+      room.game.phase !== "GAME_OVER";
+    const canRespondToOffer = room.story.freeActionOffers.some(
+      (offer) =>
+        offer.status === "pending" &&
+        (offer.kind === "offer"
+          ? offer.toPlayerId
+          : offer.fromPlayerId) === viewerId &&
+        this.#freeActionWindow(room, viewerId) &&
+        this.#canCompleteFreeActionTransfer(room, offer, true),
+    );
+    const message = !windowOpen
+      ? "免费交换只在访客正常行动时点开放；待处理 Peek、Safe 或行动中断期间不能发起或接受。"
+      : room.powers?.p10State.status === "active"
+        ? "The Phone Rings 只限制主动作为向 Living Room 的 Move；免费行动仍是独立类别，不会移动角色，也不能解除或绕过强制 Move。"
+        : canExchange
+          ? "第 13、15 页允许在当前访客正常行动时与同房间存活访客展示、给予或取得 Story tile；不消耗主动作。"
+          : "同房间没有另一名当前可联络的存活访客；纯语音分享信息不受位置限制。";
+    return {
+      canExchange,
+      canDiscard,
+      canShareInformation,
+      canRespondToOffer,
+      eligibleVisitors,
+      transferableTileIds,
+      discardableTileIds: isCurrentVisitor ? transferableTileIds : [],
+      emptyShadowIds,
+      message,
+    };
+  }
+
+  #canCompleteFreeActionTransfer(
+    room: RoomRecord,
+    offer: FreeActionOfferState,
+    requireConnected: boolean,
+  ): boolean {
+    if (!room.game || !room.board || !room.story) {
+      return false;
+    }
+    const from = room.players.find(
+      (player) => player.id === offer.fromPlayerId,
+    );
+    const to = room.players.find(
+      (player) => player.id === offer.toPlayerId,
+    );
+    return Boolean(
+      from &&
+        to &&
+        from.role === "visitor" &&
+        to.role === "visitor" &&
+        room.game.visitorOrder.includes(from.id) &&
+        room.game.visitorOrder.includes(to.id) &&
+        room.board.positions[from.id] === offer.roomId &&
+        room.board.positions[to.id] === offer.roomId &&
+        (room.story?.carried[from.id] ?? []).includes(offer.tileId) &&
+        isFreeActionStoryTile(offer.tileId) &&
+        canVisitorRelinquishTile(room.story!, from.id, offer.tileId) &&
+        (!requireConnected || (from.connected && to.connected)),
+    );
+  }
+
+  #requireLiveSameRoomVisitor(
+    room: RoomRecord,
+    viewerId: string,
+    targetId: string,
+  ): PlayerRecord {
+    if (!room.game || !room.board) {
+      throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
+    }
+    if (viewerId === targetId) {
+      throw new RuleError(
+        "FREE_ACTION_SELF_TARGET",
+        "免费交换必须选择另一名同房间存活访客。",
+      );
+    }
+    const target = this.#requirePlayer(room, targetId);
+    if (
+      target.role !== "visitor" ||
+      !room.game.visitorOrder.includes(targetId)
+    ) {
+      throw new RuleError(
+        "FREE_ACTION_TARGET_NOT_VISITOR",
+        "目标必须是仍存活的访客；Hako Onna 与 Hakobito 不能参与访客免费交换。",
+      );
+    }
+    const viewerRoomId = room.board.positions[viewerId];
+    if (
+      !viewerRoomId ||
+      room.board.positions[targetId] !== viewerRoomId
+    ) {
+      throw new RuleError(
+        "FREE_ACTION_ROOM_MISMATCH",
+        "展示、给予或取得只能发生在同一房间的存活访客之间。",
+      );
+    }
+    return target;
+  }
+
+  #requireCarriedFreeActionTile(
+    room: RoomRecord,
+    ownerId: string,
+    tileId: string,
+    checkRelinquish: boolean,
+  ): void {
+    if (!room.story) {
+      throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
+    }
+    if (!(room.story.carried[ownerId] ?? []).includes(tileId)) {
+      throw new RuleError(
+        "FREE_ACTION_TILE_NOT_OWNED",
+        "该访客当前并未持有提交的 Story tile。",
+      );
+    }
+    if (!isFreeActionStoryTile(tileId)) {
+      throw new RuleError(
+        "FREE_ACTION_TILE_NOT_ALLOWED",
+        "Hako Onna、Hakobito、Safe、Secret Exit、Bones、Empty、Diary 等对象不能通过免费行动转交或丢弃。",
+      );
+    }
+    if (checkRelinquish) {
+      assertVisitorCanRelinquishTile(
+        room.story,
+        ownerId,
+        tileId,
+      );
+    }
+  }
+
+  #assertFreeActionParticipants(
+    room: RoomRecord,
+    offer: FreeActionOfferState,
+    accepting: boolean,
+  ): void {
+    if (!room.game || !room.board) {
+      throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
+    }
+    for (const participantId of [
+      offer.fromPlayerId,
+      offer.toPlayerId,
+    ]) {
+      this.#requireLiveSameRoomVisitor(
+        room,
+        participantId === offer.fromPlayerId
+          ? offer.toPlayerId
+          : offer.fromPlayerId,
+        participantId,
+      );
+    }
+    this.#requireCarriedFreeActionTile(
+      room,
+      offer.fromPlayerId,
+      offer.tileId,
+      true,
+    );
+    if (
+      room.board.positions[offer.fromPlayerId] !== offer.roomId ||
+      room.board.positions[offer.toPlayerId] !== offer.roomId
+    ) {
+      throw new RuleError(
+        "FREE_ACTION_ROOM_MISMATCH",
+        "参与者离开交换发生时所在房间后，请求已经失效。",
+      );
+    }
+    if (accepting) {
+      const from = this.#requirePlayer(room, offer.fromPlayerId);
+      const to = this.#requirePlayer(room, offer.toPlayerId);
+      if (!from.connected || !to.connected) {
+        throw new RuleError(
+          "FREE_ACTION_PARTICIPANT_DISCONNECTED",
+          "参与者断线时不能完成所有权转移；重连后可按服务器保存的请求继续。",
+        );
+      }
+    }
   }
 
   #performVisitorActionProtocol(
@@ -3364,6 +4097,7 @@ export class RoomManager {
   #snapshotFor(room: RoomRecord, viewerId: string): RoomSnapshot {
     const viewer = this.#requirePlayer(room, viewerId);
     this.#syncP08NoiseRequirement(room);
+    this.#reconcileFreeActionOffers(room);
     const isSetup = room.status === "setup";
     const setupPhase =
       isSetup && room.story && room.powers
@@ -3415,6 +4149,10 @@ export class RoomManager {
     let p08Binding: P08BindingView | null = null;
     let lastP08Interrupt: P08InterruptResultView | null = null;
     let interruptChain: RoomSnapshot["interruptChain"] = [];
+    let knownTiles: RoomSnapshot["knownTiles"] = [];
+    let tileOffers: RoomSnapshot["tileOffers"] = [];
+    let lastFreeAction: RoomSnapshot["lastFreeAction"] = null;
+    let freeAction: FreeActionAvailabilityView | null = null;
     let hakoState: HakoTurnView | null = null;
     let hakobitoState: HakobitoTurnView | null = null;
     let powerTable = !isSetup && room.powers
@@ -3692,6 +4430,13 @@ export class RoomManager {
       );
       lastP08Interrupt = room.story.lastP08Interrupt?.result ?? null;
       interruptChain = powerInterruptChainView(room.story);
+      knownTiles = knownTileViews(room.story, viewerId);
+      tileOffers = this.#freeActionOffersForViewer(
+        room,
+        viewerId,
+      );
+      lastFreeAction = room.story.lastFreeAction;
+      freeAction = this.#freeActionAvailability(room, viewerId);
       lastPeek = lastPeekView(room.story, viewerId);
       yourTiles = carriedTiles(room.story, viewerId);
       yourItems = carriedItems(room.story, viewerId);
@@ -3811,6 +4556,10 @@ export class RoomManager {
       lastP08Interrupt,
       p10State,
       interruptChain,
+      knownTiles,
+      tileOffers,
+      lastFreeAction,
+      freeAction,
       hakoOnnaState: hakoState,
       hakobitoState,
       powerTable,
@@ -4018,6 +4767,32 @@ function currentVisitorId(game: NoiseGameState): string {
   return visitorId;
 }
 
+function freeActionOfferMessage(
+  offer: FreeActionOfferState,
+  viewerId: string,
+): string {
+  if (offer.status === "invalid") {
+    return "请求已失效：参与者已移动、死亡、失去板块，或受 P08 Mary 锁定；所有权没有改变。";
+  }
+  if (offer.status === "accepted") {
+    return "服务器已原子完成所有权转移。";
+  }
+  if (offer.status === "declined") {
+    return "接收者拒绝了请求，所有权没有改变。";
+  }
+  if (offer.status === "cancelled") {
+    return "发起者取消了请求，所有权没有改变。";
+  }
+  if (offer.kind === "offer") {
+    return offer.toPlayerId === viewerId
+      ? "同房间访客想给予你这张 Story tile；接受后才会转移所有权。"
+      : "正在等待同房间接收者接受或拒绝。";
+  }
+  return offer.fromPlayerId === viewerId
+    ? "同房间访客请求取得这张 Story tile；接受后才会转移所有权。"
+    : "正在等待同房间板块持有者接受或拒绝。";
+}
+
 function actionSignature(
   action: GameActionPayload,
   playerId: string,
@@ -4080,6 +4855,20 @@ function actionSignature(
     case "power.p08.interrupt":
     case "power.p10.interrupt":
     case "visitor.action.resolve":
+      return `${action.type}:${playerId}`;
+    case "visitor.freeAction.showTile":
+    case "visitor.freeAction.offerTile":
+      return `${action.type}:${playerId}:${action.tileId}:${action.recipientPlayerId}`;
+    case "visitor.freeAction.requestTile":
+      return `${action.type}:${playerId}:${action.tileId}:${action.ownerPlayerId}`;
+    case "visitor.freeAction.respondToTileOffer":
+    case "visitor.freeAction.respondToTileRequest":
+      return `${action.type}:${playerId}:${action.offerId}:${String(action.accept)}`;
+    case "visitor.freeAction.cancelTileOffer":
+      return `${action.type}:${playerId}:${action.offerId}`;
+    case "visitor.freeAction.discardTile":
+      return `${action.type}:${playerId}:${action.tileId}:${action.shadowId}`;
+    case "visitor.freeAction.shareInformation":
       return `${action.type}:${playerId}`;
     case "hako.move":
       return `${action.type}:${playerId}:${action.roomId}:${action.shadowId}:${[...action.flipFaceDown].sort().join(",")}`;

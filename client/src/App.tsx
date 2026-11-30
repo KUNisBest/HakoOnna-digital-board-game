@@ -59,6 +59,7 @@ import {
   MARKER_ASSET_REFERENCES,
   visitorPawnAssetFor,
 } from "./tableAssets.ts";
+import { FreeActionsPanel } from "./FreeActionsPanel.tsx";
 
 const SESSION_KEY = "hako-onna-session-v1";
 
@@ -709,6 +710,16 @@ export function App() {
                 state={snapshot.p10State}
                 players={snapshot.players}
                 chain={snapshot.interruptChain}
+              />
+            ) : null}
+
+            {snapshot.you.role === "visitor" &&
+            game.phase !== "HAKO_TURN" &&
+            game.phase !== "GAME_OVER" ? (
+              <FreeActionsPanel
+                snapshot={snapshot}
+                busy={busy}
+                onAction={(action) => void handleAction(action)}
               />
             ) : null}
 

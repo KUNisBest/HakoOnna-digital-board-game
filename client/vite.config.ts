@@ -1,6 +1,8 @@
 import { defineConfig, searchForWorkspaceRoot } from "vite";
 import react from "@vitejs/plugin-react";
 
+const serverTarget = process.env.HAKO_SERVER_URL ?? "http://127.0.0.1:3000";
+
 export default defineConfig({
   plugins: [react()],
   server: {
@@ -10,11 +12,11 @@ export default defineConfig({
     },
     proxy: {
       "/socket.io": {
-        target: "http://127.0.0.1:3000",
+        target: serverTarget,
         ws: true,
       },
       "/api": {
-        target: "http://127.0.0.1:3000",
+        target: serverTarget,
       },
     },
   },

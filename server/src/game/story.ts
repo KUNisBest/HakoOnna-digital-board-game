@@ -3,12 +3,16 @@ import type {
   DangerousItemTargetView,
   DangerousItemUseResultView,
   FireExtinguisherResultView,
+  FreeActionEventView,
+  FreeActionOfferKind,
+  FreeActionOfferStatus,
   HakoMovePreview,
   HakoStartPreview,
   HakoStolenItemView,
   HakoTurnView,
   HakobitoMovePreview,
   HakobitoTurnView,
+  KnownTileView,
   MapShadowSnapshot,
   P06ForcedPeekView,
   P07InterruptResultView,
@@ -135,6 +139,28 @@ export interface P08InterruptState {
   result: P08InterruptResultView;
 }
 
+export interface FreeActionKnowledgeState {
+  tileId: string;
+  knownByPlayerId: string;
+  ownerPlayerId: string;
+  shownByPlayerId: string;
+  roomId: string;
+  turnId: string;
+}
+
+export interface FreeActionOfferState {
+  offerId: string;
+  kind: FreeActionOfferKind;
+  fromPlayerId: string;
+  toPlayerId: string;
+  initiatedByPlayerId: string;
+  tileId: string;
+  roomId: string;
+  status: FreeActionOfferStatus;
+  createdAtTurnId: string;
+  createdAt: number;
+}
+
 export type P07StealSelection =
   | {
       mode: "visitor-item";
@@ -202,6 +228,9 @@ export interface StoryState {
   /** P08 的持久权威绑定；P08 实体卡交给持有 Mary 的访客。 */
   p08Binding: P08BindingState | null;
   lastP08Interrupt: P08InterruptState | null;
+  freeActionKnowledge: FreeActionKnowledgeState[];
+  freeActionOffers: FreeActionOfferState[];
+  lastFreeAction: FreeActionEventView | null;
 }
 
 export interface StorySetupOptions {
@@ -529,6 +558,9 @@ export function createPendingStorySetupState(
     lastP07Interrupt: null,
     p08Binding: null,
     lastP08Interrupt: null,
+    freeActionKnowledge: [],
+    freeActionOffers: [],
+    lastFreeAction: null,
   };
 }
 
@@ -1479,7 +1511,7 @@ export function reconcileP08Binding(
   }
 }
 
-/** 当前免费行动尚未实现；保留中央规则保护供后续交换/弃置路径复用。 */
+/** 展示不改变所有权；给予、取得与丢弃统一经过此 P08 Mary 中央保护。 */
 export function canVisitorRelinquishTile(
   story: StoryState,
   playerId: string,
@@ -1490,6 +1522,254 @@ export function canVisitorRelinquishTile(
     story.p08Binding?.status === "active" &&
     story.p08Binding.recipientPlayerId === playerId
   );
+}
+
+export function isFreeActionStoryTile(tileId: string): boolean {
+  try {
+    return requireTile(tileId).portable;
+  } catch {
+    return false;
+  }
+}
+
+export function addKnownTile(
+  story: StoryState,
+  args: {
+    tileId: string;
+    knownByPlayerId: string;
+    ownerPlayerId: string;
+    shownByPlayerId: string;
+    roomId: string;
+    turnId: string;
+  },
+): void {
+  if (!isFreeActionStoryTile(args.tileId)) {
+    throw new RuleError(
+      "FREE_ACTION_TILE_NOT_ALLOWED",
+      "该对象不是访客可主动展示或转交的 Story tile。",
+    );
+  }
+  story.freeActionKnowledge = story.freeActionKnowledge.filter(
+    (entry) =>
+      !(
+        entry.knownByPlayerId === args.knownByPlayerId &&
+        entry.tileId === args.tileId
+      ),
+  );
+  story.freeActionKnowledge.push({ ...args });
+}
+
+export function knownTileViews(
+  story: StoryState,
+  viewerId: string,
+): KnownTileView[] {
+  return story.freeActionKnowledge
+    .filter((entry) => entry.knownByPlayerId === viewerId)
+    .flatMap((entry) => {
+      try {
+        return [
+          {
+            tile: storyTileSnapshot(entry.tileId),
+            ownerPlayerId: findCarriedOwner(story, entry.tileId),
+            shownByPlayerId: entry.shownByPlayerId,
+            roomId: entry.roomId,
+            roomName: roomName(entry.roomId),
+            turnId: entry.turnId,
+          },
+        ];
+      } catch {
+        return [];
+      }
+    });
+}
+
+export function createFreeActionOffer(
+  story: StoryState,
+  args: {
+    offerId: string;
+    kind: FreeActionOfferKind;
+    fromPlayerId: string;
+    toPlayerId: string;
+    initiatedByPlayerId: string;
+    tileId: string;
+    roomId: string;
+    currentTurnId: string;
+    createdAt: number;
+  },
+): FreeActionOfferState {
+  if (
+    story.freeActionOffers.some(
+      (offer) =>
+        offer.status === "pending" && offer.tileId === args.tileId,
+    )
+  ) {
+    throw new RuleError(
+      "FREE_ACTION_OFFER_ALREADY_PENDING",
+      "该板块已经有一个待确认的给予或取得请求。",
+    );
+  }
+  const offer: FreeActionOfferState = {
+    offerId: args.offerId,
+    kind: args.kind,
+    fromPlayerId: args.fromPlayerId,
+    toPlayerId: args.toPlayerId,
+    initiatedByPlayerId: args.initiatedByPlayerId,
+    tileId: args.tileId,
+    roomId: args.roomId,
+    createdAtTurnId: args.currentTurnId,
+    createdAt: args.createdAt,
+    status: "pending",
+  };
+  story.freeActionOffers.push(offer);
+  return offer;
+}
+
+export function requireFreeActionOffer(
+  story: StoryState,
+  offerId: string,
+): FreeActionOfferState {
+  const offer = story.freeActionOffers.find(
+    (candidate) => candidate.offerId === offerId,
+  );
+  if (!offer) {
+    throw new RuleError(
+      "FREE_ACTION_OFFER_NOT_FOUND",
+      "该板块交换请求不存在。",
+    );
+  }
+  if (offer.status !== "pending") {
+    throw new RuleError(
+      "FREE_ACTION_OFFER_NOT_PENDING",
+      "该板块交换请求已经结束或失效。",
+    );
+  }
+  return offer;
+}
+
+export function respondToFreeActionOffer(
+  story: StoryState,
+  offerId: string,
+  respondingPlayerId: string,
+  accept: boolean,
+): FreeActionOfferState {
+  const offer = requireFreeActionOffer(story, offerId);
+  const responderId =
+    offer.kind === "offer" ? offer.toPlayerId : offer.fromPlayerId;
+  if (respondingPlayerId !== responderId) {
+    throw new RuleError(
+      "NOT_FREE_ACTION_RESPONDER",
+      "只有该请求指定的回应者可以接受或拒绝。",
+    );
+  }
+  if (!accept) {
+    offer.status = "declined";
+    return offer;
+  }
+  transferCarriedTile(
+    story,
+    offer.fromPlayerId,
+    offer.toPlayerId,
+    offer.tileId,
+  );
+  offer.status = "accepted";
+  addKnownTile(story, {
+    tileId: offer.tileId,
+    knownByPlayerId: offer.toPlayerId,
+    ownerPlayerId: offer.toPlayerId,
+    shownByPlayerId: offer.initiatedByPlayerId,
+    roomId: offer.roomId,
+    turnId: offer.createdAtTurnId,
+  });
+  assertUniqueStoryObjectState(story);
+  return offer;
+}
+
+export function cancelFreeActionOffer(
+  story: StoryState,
+  offerId: string,
+  playerId: string,
+): FreeActionOfferState {
+  const offer = requireFreeActionOffer(story, offerId);
+  if (offer.initiatedByPlayerId !== playerId) {
+    throw new RuleError(
+      "NOT_FREE_ACTION_INITIATOR",
+      "只有发起该请求的访客可以取消。",
+    );
+  }
+  offer.status = "cancelled";
+  return offer;
+}
+
+/**
+ * 移动、死亡、P07 抢取或 P08 Mary 锁定时，服务器快照会调用此函数。
+ * 断线本身不永久作废请求，但断线者不能完成回应。
+ */
+export function reconcileFreeActionOffers(
+  story: StoryState,
+  args: {
+    aliveVisitorIds: readonly string[];
+    positions: Record<string, string>;
+    canRemainPending?: boolean;
+  },
+): void {
+  for (const offer of story.freeActionOffers) {
+    if (offer.status !== "pending") {
+      continue;
+    }
+    const invalid =
+      args.canRemainPending === false ||
+      !args.aliveVisitorIds.includes(offer.fromPlayerId) ||
+      !args.aliveVisitorIds.includes(offer.toPlayerId) ||
+      args.positions[offer.fromPlayerId] !== offer.roomId ||
+      args.positions[offer.toPlayerId] !== offer.roomId ||
+      !(story.carried[offer.fromPlayerId] ?? []).includes(offer.tileId) ||
+      !canVisitorRelinquishTile(
+        story,
+        offer.fromPlayerId,
+        offer.tileId,
+      );
+    if (invalid) {
+      offer.status = "invalid";
+      story.lastFreeAction = {
+        kind: "invalid",
+        actorPlayerId: offer.fromPlayerId,
+        counterpartyPlayerId: offer.toPlayerId,
+        roomId: offer.roomId,
+        roomName: roomName(offer.roomId),
+        shadowId: null,
+        message: "板块交换请求因参与者状态、房间、所有权或 P08 锁定变化而失效。",
+      };
+    }
+  }
+}
+
+export function discardFreeActionTile(
+  story: StoryState,
+  playerId: string,
+  tileId: string,
+  shadowId: string,
+): void {
+  const carried = [...(story.carried[playerId] ?? [])];
+  const tileIndex = carried.indexOf(tileId);
+  if (tileIndex < 0) {
+    throw new RuleError(
+      "FREE_ACTION_TILE_NOT_OWNED",
+      "只能丢弃自己当前携带的 Story tile。",
+    );
+  }
+  if (!isFreeActionStoryTile(tileId)) {
+    throw new RuleError(
+      "FREE_ACTION_TILE_NOT_ALLOWED",
+      "该对象不能通过免费行动丢弃。",
+    );
+  }
+  assertVisitorCanRelinquishTile(story, playerId, tileId);
+  carried.splice(tileIndex, 1);
+  story.carried[playerId] = carried;
+  story.slots[shadowId] = [tileId];
+  story.faceUp[shadowId] = false;
+  story.tileFaceUp[tileId] = false;
+  assertUniqueStoryObjectState(story);
 }
 
 export function assertVisitorCanRelinquishTile(
@@ -2982,6 +3262,52 @@ function hasCarried(
   tileId: string,
 ): boolean {
   return (story.carried[playerId] ?? []).includes(tileId);
+}
+
+function transferCarriedTile(
+  story: StoryState,
+  fromPlayerId: string,
+  toPlayerId: string,
+  tileId: string,
+): void {
+  if (fromPlayerId === toPlayerId) {
+    throw new RuleError(
+      "FREE_ACTION_SELF_TRANSFER",
+      "不能把板块转交给自己。",
+    );
+  }
+  if (!isFreeActionStoryTile(tileId)) {
+    throw new RuleError(
+      "FREE_ACTION_TILE_NOT_ALLOWED",
+      "Hako Onna、Hakobito、Safe、Secret Exit、Bones、Empty、Diary 等对象不能通过免费行动转交。",
+    );
+  }
+  const source = [...(story.carried[fromPlayerId] ?? [])];
+  const tileIndex = source.indexOf(tileId);
+  if (tileIndex < 0) {
+    throw new RuleError(
+      "FREE_ACTION_TILE_NOT_OWNED",
+      "发起者已不再持有该 Story tile，交换请求失效。",
+    );
+  }
+  assertVisitorCanRelinquishTile(story, fromPlayerId, tileId);
+  source.splice(tileIndex, 1);
+  story.carried[fromPlayerId] = source;
+  story.carried[toPlayerId] = [
+    ...(story.carried[toPlayerId] ?? []),
+    tileId,
+  ];
+}
+
+function findCarriedOwner(
+  story: StoryState,
+  tileId: string,
+): string | null {
+  return (
+    Object.entries(story.carried).find(([, tileIds]) =>
+      tileIds.includes(tileId),
+    )?.[0] ?? null
+  );
 }
 
 function normalizeCombination(numbers: number[]): number[] {

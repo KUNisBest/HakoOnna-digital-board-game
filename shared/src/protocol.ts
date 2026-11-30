@@ -360,6 +360,67 @@ export const gameActionPayloadSchema = z.discriminatedUnion("type", [
     .strict(),
   z
     .object({
+      type: z.literal("visitor.freeAction.showTile"),
+      tileId: storyTileIdSchema,
+      recipientPlayerId: z.string().uuid("目标访客无效。"),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("visitor.freeAction.offerTile"),
+      tileId: storyTileIdSchema,
+      recipientPlayerId: z.string().uuid("目标访客无效。"),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("visitor.freeAction.respondToTileOffer"),
+      offerId: z.string().uuid("交换请求无效。"),
+      accept: z.boolean(),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("visitor.freeAction.cancelTileOffer"),
+      offerId: z.string().uuid("交换请求无效。"),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("visitor.freeAction.requestTile"),
+      tileId: storyTileIdSchema,
+      ownerPlayerId: z.string().uuid("板块持有者无效。"),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("visitor.freeAction.respondToTileRequest"),
+      offerId: z.string().uuid("交换请求无效。"),
+      accept: z.boolean(),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("visitor.freeAction.discardTile"),
+      tileId: storyTileIdSchema,
+      shadowId: shadowIdSchema,
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("visitor.freeAction.shareInformation"),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
       type: z.literal("hako.advanceSubPhase"),
       actionId: actionIdSchema,
     })
