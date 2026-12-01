@@ -174,6 +174,7 @@ import {
   resolvePendingPeek,
   resolveP07Steal,
   resolveSmartphoneVisitorItemUse,
+  resolveSuitcaseVisitorItemUse,
   resolveVentriloquistDollInspection,
   recordFireExtinguisherResult,
   recordSameRoomDangerousUse,
@@ -185,6 +186,7 @@ import {
   shadowSlotsForRoom,
   storyTileSnapshot,
   submitVisitorItemAnswer,
+  suitcaseStateView,
   cancelWalkieCheckIn,
   respondToWalkieCheckIn,
   useFireExtinguisher,
@@ -3013,6 +3015,24 @@ export class RoomManager {
       };
     }
 
+    if (
+      action.action.cardId === "V11" &&
+      nextStory.emptyTileIds.length === 0
+    ) {
+      throw new RuleError(
+        "SUITCASE_EMPTY_UNAVAILABLE",
+        "当前没有可用的 Empty tile；Suitcase、Empty 和主动作均未改变。",
+      );
+    }
+    if (
+      action.action.cardId === "V11" &&
+      nextStory.suitcaseShadows.length > 0
+    ) {
+      throw new RuleError(
+        "SUITCASE_DUPLICATE_STATE",
+        "唯一 V11 已经创建过 Suitcase Shadow，不能再次创建。",
+      );
+    }
     nextGame.phase = "P06_INTERRUPT_WINDOW";
     this.#appendVisitorItemDeclarationLog(
       room,
@@ -3129,7 +3149,25 @@ export class RoomManager {
     }
 
     const pendingUseId = randomUUID();
-    if (intent.action.cardId === "V10") {
+    if (intent.action.cardId === "V11") {
+      const result = resolveSuitcaseVisitorItemUse({
+        board: nextBoard,
+        story: nextStory,
+        playerId,
+        pendingUseId,
+      });
+      markVisitorActionResolved(nextStory);
+      nextBoard.mainActionUsed = true;
+      nextGame.phase = "VISITOR_MAIN_ACTION";
+      this.#appendLog(
+        room,
+        `${player.displayName} 使用了 Suitcase。`,
+      );
+      this.#appendLog(
+        room,
+        `${result.suitcaseResult?.roomName ?? roomName(target.currentRoomId)} 增加了一个额外 Shadow。`,
+      );
+    } else if (intent.action.cardId === "V10") {
       const result = resolveVentriloquistDollInspection({
         board: nextBoard,
         story: nextStory,
@@ -3978,7 +4016,9 @@ export class RoomManager {
             ? "Ouija Board"
             : action.cardId === "V07"
               ? "Letter from the Black Dream"
-              : "Ventriloquist Doll";
+              : action.cardId === "V10"
+                ? "Ventriloquist Doll"
+                : "Suitcase";
     if (action.request.kind === "ouija-board") {
       this.#appendLog(
         room,
@@ -4075,6 +4115,9 @@ export class RoomManager {
       viewerId,
       room.game.visitorOrder,
     );
+    const canCreateSuitcase =
+      room.story.emptyTileIds.length > 0 &&
+      room.story.suitcaseShadows.length === 0;
     const v10RoomIds = publicBoardRooms().map((entry) => entry.roomId);
     return {
       cards: [
@@ -4123,6 +4166,15 @@ export class RoomManager {
             ? "你没有 Ventriloquist Doll。"
             : "选择一个公开房间；箱女私密检查该房间全部板块，只公开 Mary 公告和 Diary 结果。",
         },
+        {
+          cardId: "V11",
+          canUse: owns("V11") && canCreateSuitcase,
+          reason: !owns("V11")
+            ? "你没有 Suitcase。"
+            : canCreateSuitcase
+              ? "在当前房间创建一个含真实面朝下 Empty 的额外 Shadow；V11 使用后永久留在房间下方。"
+              : "当前没有可用 Empty，或唯一 Suitcase 已经创建。",
+        },
       ],
       setPowerSlots: {
         left: room.powers.setPowers.left !== null,
@@ -4134,7 +4186,7 @@ export class RoomManager {
         : [],
       ventriloquistRoomIds: owns("V10") ? v10RoomIds : [],
       message:
-        "V01–V03、V07 与 V10 使用会先公开声明；箱女可在中断链结束后重新校验。",
+        "V01–V03、V07、V10 与 V11 使用会先公开声明；箱女可在中断链结束后重新校验。",
     };
   }
 
@@ -5278,6 +5330,7 @@ export class RoomManager {
     let lastVisitorItemUse: VisitorItemUseResultView | null = null;
     let v10Inspection: V10InspectionView | null = null;
     let lastV10Result: V10PublicResultView | null = null;
+    let suitcaseState: RoomSnapshot["suitcaseState"] = null;
     let walkieCheckIn: RoomSnapshot["walkieCheckIn"] = null;
     let forcedPeek: P06ForcedPeekView | null = null;
     let yourVisitorItemCards: RoomSnapshot["yourVisitorItemCards"] = [];
@@ -5428,8 +5481,18 @@ export class RoomManager {
             game.allowedActions = ["turn.endVisitor"];
           }
         } else {
+          const canDeclareItemAction =
+            (this.#visitorItemActionAvailability(room, viewerId)?.cards.some(
+              (card) => card.canUse,
+            ) ??
+              false) ||
+            dangerousItemTargets(
+              room.board,
+              room.story,
+              viewerId,
+            ).length > 0;
           game.allowedActions =
-            moves.length > 0
+            moves.length > 0 || canDeclareItemAction
               ? ["visitor.action.declare"]
               : ["turn.endVisitor"];
         }
@@ -5563,6 +5626,15 @@ export class RoomManager {
         room.game.hakoOnnaId,
       );
       lastV10Result = lastV10PublicResult(room.story);
+      suitcaseState = suitcaseStateView(
+        room.story,
+        Object.fromEntries(
+          room.players.map((player) => [
+            player.id,
+            player.displayName,
+          ]),
+        ),
+      );
       walkieCheckIn = walkieCheckInViewForPlayer(
         room.story,
         viewerId,
@@ -5740,6 +5812,7 @@ export class RoomManager {
       lastVisitorItemUse,
       v10Inspection,
       lastV10Result,
+      suitcaseState,
       walkieCheckIn,
       forcedPeek,
       yourVisitorItemCards,
@@ -5904,6 +5977,7 @@ function publicSetupBoard(board: BoardState): PublicBoardView {
     occupants: [],
     shadows: board.shadowSlots.map((slot) => ({
       shadowId: slot.shadowId,
+      kind: slot.kind,
       roomId: slot.roomId,
       mapTileId: slot.tileId,
       label: slot.label,
@@ -5975,7 +6049,9 @@ function visitorDeclarationSignature(
             ? "dowsing-rod"
             : action.request.kind === "letter-from-black-dream"
               ? "letter-from-black-dream"
-              : `ventriloquist:${action.request.roomId}`;
+              : action.request.kind === "ventriloquist-doll"
+                ? `ventriloquist:${action.request.roomId}`
+                : "suitcase";
   return `use-visitor-item:${action.cardId}:${request}`;
 }
 

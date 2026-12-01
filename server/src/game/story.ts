@@ -26,6 +26,8 @@ import type {
   SafeAttemptView,
   StoryTileCategory,
   StoryTileSnapshot,
+  SuitcaseStateView,
+  SuitcaseUseResultView,
   VisitorActionDeclarationView,
   VisitorDeclaredAction,
   VisitorItemActionCardId,
@@ -48,6 +50,7 @@ import {
   type BoardState,
   type ShadowSlot,
   connectedRoomIds,
+  createSuitcaseShadowSlot,
   publicBoardRooms,
   roomFloor,
   roomName,
@@ -254,6 +257,16 @@ export interface HakobitoState {
   previewRoomId: string | null;
 }
 
+export interface SuitcaseShadowState {
+  suitcaseId: string;
+  roomId: string;
+  sourcePlayerId: string;
+  cardId: "V11";
+  shadowId: string;
+  emptyTileId: string;
+  status: "active";
+}
+
 export interface StoryState {
   slots: Record<string, string[]>;
   /** 这里只记录服务端真实朝向；对外结果通过个人 Peek 视图下发。 */
@@ -291,6 +304,8 @@ export interface StoryState {
   interruptOriginalActionCancelled: boolean;
   /** Visitor Item card 的服务器权威所有权；故事板块仍保存在 carried。 */
   visitorItemCards: Record<string, string[]>;
+  /** V11 使用后卡牌位于房间下方，不再属于任何玩家。 */
+  suitcaseShadows: SuitcaseShadowState[];
   /** Hako Onna board 的 STOLEN ITEMS，最多一个对象。 */
   hakoStolenItem: HakoStolenItemState | null;
   lastP07Interrupt: P07InterruptState | null;
@@ -626,6 +641,7 @@ export function createPendingStorySetupState(
       interruptChain: [],
       interruptOriginalActionCancelled: false,
     visitorItemCards: {},
+    suitcaseShadows: [],
     hakoStolenItem: null,
     lastP07Interrupt: null,
     p08Binding: null,
@@ -1032,6 +1048,7 @@ export function publicShadows(
     const revealedTileId = faceUpTileIds[0];
     return {
       shadowId: slot.shadowId,
+      kind: slot.kind,
       roomId: slot.roomId,
       mapTileId: slot.tileId,
       label: slot.label,
@@ -1063,10 +1080,11 @@ export function visitorActionView(
   const roomId =
     action.type === "move"
       ? action.roomId
-      : action.type === "useVisitorItem" &&
-          (action.request.kind === "ouija-board" ||
-            action.request.kind === "ventriloquist-doll")
-        ? action.request.roomId
+      : action.type === "useVisitorItem"
+        ? action.request.kind === "ouija-board" ||
+          action.request.kind === "ventriloquist-doll"
+          ? action.request.roomId
+          : intent.roomId
         : intent.roomId;
   const shadowId =
     action.type === "move" || action.type === "useVisitorItem"
@@ -1182,6 +1200,16 @@ export function validateVisitorItemUseRequest(args: {
     return { roomId: currentRoomId, currentRoomId };
   }
 
+  if (cardId === "V11") {
+    if (request.kind !== "suitcase") {
+      throw new RuleError(
+        "VISITOR_ITEM_REQUEST_MISMATCH",
+        "Suitcase 不接受客户端提供的房间、Shadow 或 Empty tile 目标。",
+      );
+    }
+    return { roomId: currentRoomId, currentRoomId };
+  }
+
   if (cardId === "V10") {
     if (request.kind !== "ventriloquist-doll") {
       throw new RuleError(
@@ -1245,7 +1273,8 @@ export function createPendingVisitorItemUse(
   if (
     intent.action.cardId === "V01" ||
     intent.action.cardId === "V07" ||
-    intent.action.cardId === "V10"
+    intent.action.cardId === "V10" ||
+    intent.action.cardId === "V11"
   ) {
     throw new RuleError(
       "SMARTPHONE_ANSWER_NOT_REQUIRED",
@@ -1297,6 +1326,7 @@ export function resolveSmartphoneVisitorItemUse(args: {
     answer: null,
     timeOfDespairOutcome: null,
     ventriloquistResult: null,
+    suitcaseResult: null,
     message:
       "Smartphone 已结算。仅你收到本次查看的一张 Power；卡牌仍由你持有。",
   };
@@ -1340,6 +1370,7 @@ export function resolveLetterFromBlackDreamVisitorItemUse(args: {
     answer: null,
     timeOfDespairOutcome: args.outcome,
     ventriloquistResult: null,
+    suitcaseResult: null,
     message:
       args.outcome === "moved"
         ? "Time of Despair 已从 Hako Power 牌堆移到最底部；其他 Power 的相对顺序保持不变。仅你收到本次详细结果。"
@@ -1352,6 +1383,105 @@ export function resolveLetterFromBlackDreamVisitorItemUse(args: {
     declarationActionId: intent.actionId,
     status: "resolved",
     request: structuredClone(intent.action.request),
+    trueAnswer: null,
+    submittedAnswer: null,
+    wasLie: null,
+    answeredByActionId: null,
+    result,
+  };
+  return result;
+}
+
+/**
+ * V11 只从服务器 Empty 补给取一张真实板块，并在使用者当前具体房间
+ * 创建唯一的动态 Shadow。卡牌移出持有区并永久记录在房间下方。
+ */
+export function resolveSuitcaseVisitorItemUse(args: {
+  board: BoardState;
+  story: StoryState;
+  playerId: string;
+  pendingUseId: string;
+}): VisitorItemUseResultView {
+  const intent = requireVisitorActionIntent(args.story);
+  if (
+    intent.playerId !== args.playerId ||
+    intent.action.type !== "useVisitorItem" ||
+    intent.action.cardId !== "V11" ||
+    intent.action.request.kind !== "suitcase"
+  ) {
+    throw new RuleError(
+      "VISITOR_ITEM_ACTION_NOT_DECLARED",
+      "当前没有可结算的 Suitcase 声明。",
+    );
+  }
+  const emptyTileId = args.story.emptyTileIds[0];
+  if (!emptyTileId || !EMPTY_TILES.some((tile) => tile.id === emptyTileId)) {
+    throw new RuleError(
+      "SUITCASE_EMPTY_UNAVAILABLE",
+      "当前没有可用的 Empty tile；Suitcase、Empty 和主动作均未改变。",
+    );
+  }
+  if (args.story.suitcaseShadows.length > 0) {
+    throw new RuleError(
+      "SUITCASE_DUPLICATE_STATE",
+      "本局已经存在由唯一 V11 卡创建的 Suitcase Shadow。",
+    );
+  }
+  const roomId = args.board.positions[args.playerId];
+  if (!roomId) {
+    throw new RuleError(
+      "VISITOR_POSITION_MISSING",
+      "Suitcase 使用者没有当前房间。",
+    );
+  }
+  const slot = createSuitcaseShadowSlot(args.board, roomId);
+  args.story.emptyTileIds.shift();
+  args.board.shadowSlots.push(slot);
+  args.story.slots[slot.shadowId] = [emptyTileId];
+  args.story.faceUp[slot.shadowId] = false;
+  args.story.tileFaceUp[emptyTileId] = false;
+  const suitcase: SuitcaseShadowState = {
+    suitcaseId: slot.shadowId,
+    roomId,
+    sourcePlayerId: args.playerId,
+    cardId: "V11",
+    shadowId: slot.shadowId,
+    emptyTileId,
+    status: "active",
+  };
+  args.story.suitcaseShadows.push(suitcase);
+  args.story.visitorItemCards[args.playerId] = (
+    args.story.visitorItemCards[args.playerId] ?? []
+  ).filter((cardId) => cardId !== "V11");
+  const suitcaseResult: SuitcaseUseResultView = {
+    suitcaseId: suitcase.suitcaseId,
+    roomId,
+    roomName: roomName(roomId),
+    shadowId: slot.shadowId,
+    emptyTileId,
+    message:
+      "Suitcase 已放在你的当前房间下方；一张真实 Empty 已面朝下放入新增 Shadow。仅你知道这张 Empty 的内部 ID。",
+  };
+  const result: VisitorItemUseResultView = {
+    pendingUseId: args.pendingUseId,
+    cardId: "V11",
+    cardName: "Suitcase",
+    status: "resolved",
+    viewedPower: null,
+    answer: null,
+    timeOfDespairOutcome: null,
+    ventriloquistResult: null,
+    suitcaseResult,
+    message:
+      "Suitcase 已成功创建额外 Shadow；V11 已从你的持有区移出并留在房间下方。",
+  };
+  args.story.pendingVisitorItemUse = {
+    pendingUseId: args.pendingUseId,
+    playerId: args.playerId,
+    cardId: "V11",
+    declarationActionId: intent.actionId,
+    status: "resolved",
+    request: { kind: "suitcase" },
     trueAnswer: null,
     submittedAnswer: null,
     wasLie: null,
@@ -1475,6 +1605,7 @@ export function resolveVentriloquistDollInspection(args: {
     answer: null,
     timeOfDespairOutcome: null,
     ventriloquistResult: publicResult,
+    suitcaseResult: null,
     message: publicResult.message,
   };
   args.story.pendingVisitorItemUse = {
@@ -1589,6 +1720,7 @@ export function submitVisitorItemAnswer(args: {
     answer: structuredClone(args.answer),
     timeOfDespairOutcome: null,
     ventriloquistResult: null,
+    suitcaseResult: null,
     message:
       pending.cardId === "V02"
         ? "Dowsing Rod 问答已结算。楼层回答只发送给使用者。"
@@ -1846,6 +1978,29 @@ export function visitorItemCards(
   return (story.visitorItemCards[playerId] ?? []).map(
     visitorItemCardSnapshot,
   );
+}
+
+export function suitcaseStateView(
+  story: StoryState,
+  playerNames: Readonly<Record<string, string>>,
+): SuitcaseStateView | null {
+  const suitcase = story.suitcaseShadows[0];
+  if (!suitcase) {
+    return null;
+  }
+  return {
+    suitcaseId: suitcase.suitcaseId,
+    roomId: suitcase.roomId,
+    roomName: roomName(suitcase.roomId),
+    sourcePlayerId: suitcase.sourcePlayerId,
+    sourcePlayerName:
+      playerNames[suitcase.sourcePlayerId] ?? "一名访客",
+    cardId: "V11",
+    shadowId: suitcase.shadowId,
+    status: "active",
+    message:
+      "Suitcase 留在该房间下方；房间内新增了一个额外 Shadow。",
+  };
 }
 
 export function visitorItemCardSnapshot(
@@ -4247,6 +4402,7 @@ function stolenItemView(
 export function assertUniqueStoryObjectState(story: StoryState): void {
   const storyTileIds = [
     ...Object.values(story.slots).flat(),
+    ...story.emptyTileIds,
     ...story.locationTiles.map((entry) => entry.tileId),
     ...Object.values(story.carried).flat(),
     ...Object.values(story.hakobitoByPlayer).flatMap((record) =>
@@ -4268,6 +4424,7 @@ export function assertUniqueStoryObjectState(story: StoryState): void {
 
   const visitorItemCardIds = [
     ...Object.values(story.visitorItemCards).flat(),
+    ...story.suitcaseShadows.map((suitcase) => suitcase.cardId),
     ...(story.hakoStolenItem?.kind === "visitor-item"
       ? [story.hakoStolenItem.cardId]
       : []),
@@ -4299,6 +4456,32 @@ export function assertUniqueStoryObjectState(story: StoryState): void {
       "DUPLICATE_VISITOR_ITEM_CARD_STATE",
       "除两张 Walkie Talkie 外，同一 Visitor Item card 不能同时属于多名玩家或同时位于 STOLEN ITEMS。",
     );
+  }
+  if (
+    story.suitcaseShadows.length > 1 ||
+    new Set(
+      story.suitcaseShadows.map((suitcase) => suitcase.suitcaseId),
+    ).size !== story.suitcaseShadows.length ||
+    new Set(
+      story.suitcaseShadows.map((suitcase) => suitcase.shadowId),
+    ).size !== story.suitcaseShadows.length
+  ) {
+    throw new RuleError(
+      "DUPLICATE_SUITCASE_STATE",
+      "唯一 V11 只能创建一个 Suitcase、Shadow 与 Empty 绑定。",
+    );
+  }
+  for (const suitcase of story.suitcaseShadows) {
+    const empty = ALL_TILES.get(suitcase.emptyTileId);
+    if (
+      suitcase.cardId !== "V11" ||
+      empty?.category !== "empty"
+    ) {
+      throw new RuleError(
+        "SUITCASE_STATE_INVALID",
+        "Suitcase 必须记录一张真实 Empty；该 Empty 被移动或替换后 Suitcase 仍保留。",
+      );
+    }
   }
 }
 

@@ -1364,6 +1364,30 @@ input:focus {
   background: #0d0b0a;
 }
 
+.map-shadow-marker.suitcase {
+  width: clamp(1.35rem, 11%, 1.85rem);
+  border: 1px solid rgba(191, 147, 91, 0.9);
+  border-radius: 16%;
+  background: rgba(47, 33, 22, 0.92);
+  box-shadow:
+    0 0 0 2px rgba(77, 54, 33, 0.38),
+    0 0.2rem 0.55rem rgba(0, 0, 0, 0.62);
+}
+
+.map-shadow-marker.suitcase .map-shadow-name {
+  bottom: auto;
+  left: auto;
+  right: calc(100% + 0.2rem);
+  max-width: 3.5rem;
+  padding: 0.12rem 0.22rem;
+  color: #f0dfc2;
+  font-size: 0.38rem;
+  letter-spacing: 0.03em;
+  opacity: 1;
+  transform: translateY(-50%);
+  top: 50%;
+}
+
 .map-shadow-back {
   display: block;
   width: 100%;
@@ -2203,6 +2227,31 @@ input:focus {
   border-color: rgba(135, 154, 113, 0.35);
   padding: 0.7rem;
   background: rgba(54, 70, 45, 0.12);
+}
+
+.suitcase-public-state {
+  grid-template-columns: minmax(5.5rem, 8rem) minmax(0, 1fr);
+  align-items: center;
+}
+
+.suitcase-public-state > img {
+  display: block;
+  width: 100%;
+  border: 1px solid rgba(216, 201, 174, 0.25);
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  box-shadow: 0 0.4rem 1rem rgba(0, 0, 0, 0.42);
+}
+
+.suitcase-public-state > div {
+  min-width: 0;
+}
+
+.suitcase-public-state strong {
+  display: block;
+  overflow-wrap: anywhere;
+  color: var(--paper);
+  font-size: 0.64rem;
 }
 
 .visitor-item-answer {
@@ -5206,6 +5255,14 @@ input:focus {
     justify-content: flex-start;
   }
 
+  .suitcase-public-state {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .suitcase-public-state > img {
+    width: min(9rem, 55vw);
+  }
+
   .hako-start-panel-head,
   .setup-confirm {
     align-items: stretch;
@@ -5302,6 +5359,10 @@ input:focus {
 
   .map-shadow-marker {
     width: clamp(0.95rem, 14%, 1.35rem);
+  }
+
+  .map-shadow-marker.suitcase {
+    width: clamp(1.35rem, 18%, 1.8rem);
   }
 
   .peek-result {

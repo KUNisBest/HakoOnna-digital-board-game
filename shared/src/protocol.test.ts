@@ -198,6 +198,15 @@ test("all supported game actions require a usable actionId", () => {
       actionId: "action-v10-declare",
     },
     {
+      type: "visitor.action.declare",
+      action: {
+        type: "useVisitorItem",
+        cardId: "V11",
+        request: { kind: "suitcase" },
+      },
+      actionId: "action-v11-declare",
+    },
+    {
       type: "power.p06.decline",
       actionId: "action-p06-decline",
     },
@@ -503,6 +512,20 @@ test("all supported game actions require a usable actionId", () => {
         request: { kind: "ventriloquist-doll", shadowId: "secret" },
       },
       actionId: "action-v10-forged-shadow",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "visitor.action.declare",
+      action: {
+        type: "useVisitorItem",
+        cardId: "V11",
+        request: {
+          kind: "suitcase",
+          roomId: "living-room",
+        },
+      },
+      actionId: "action-v11-forged-room",
     }),
   );
   assert.throws(() =>

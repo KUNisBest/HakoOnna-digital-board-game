@@ -120,7 +120,8 @@ export type VisitorItemActionCardId =
   | "V02"
   | "V03"
   | "V07"
-  | "V10";
+  | "V10"
+  | "V11";
 export type VisitorItemFloor = "basement" | "first" | "second";
 
 export type VisitorItemUseRequest =
@@ -145,6 +146,9 @@ export type VisitorItemUseRequest =
   | {
       kind: "ventriloquist-doll";
       roomId: string;
+    }
+  | {
+      kind: "suitcase";
     };
 
 export type VisitorItemAnswer =
@@ -238,6 +242,30 @@ export interface VisitorItemUseResultView {
     | "already-at-bottom"
     | null;
   ventriloquistResult: V10PublicResultView | null;
+  suitcaseResult: SuitcaseUseResultView | null;
+  message: string;
+}
+
+/** Suitcase 的公开状态；Empty tile 的内部 ID 永远不在这里。 */
+export interface SuitcaseStateView {
+  suitcaseId: string;
+  roomId: string;
+  roomName: string;
+  sourcePlayerId: string;
+  sourcePlayerName: string;
+  cardId: "V11";
+  shadowId: string;
+  status: "active";
+  message: string;
+}
+
+/** 只进入使用者自己的 lastVisitorItemUse。 */
+export interface SuitcaseUseResultView {
+  suitcaseId: string;
+  roomId: string;
+  roomName: string;
+  shadowId: string;
+  emptyTileId: string;
   message: string;
 }
 
@@ -837,6 +865,8 @@ export interface RoomSnapshot {
   v10Inspection: V10InspectionView | null;
   /** V10 成功检查后的公开结果；秘密板块与 Mary Shadow 不在其中。 */
   lastV10Result: V10PublicResultView | null;
+  /** V11 使用后的公开房间与动态 Shadow 绑定；不含 Empty tile ID。 */
+  suitcaseState: SuitcaseStateView | null;
   /** Walkie Talkie Check In 只发送给两名参与者。 */
   walkieCheckIn: WalkieCheckInView | null;
   /** P06 强制 Peek 的公开等待状态；调查结果仍只走 lastPeek/pendingPeek。 */

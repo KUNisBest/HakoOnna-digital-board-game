@@ -3,6 +3,8 @@ import dowsingRodUrl from "../../assets/cards/exports/card-V02-1440x2160.png";
 import ouijaBoardUrl from "../../assets/cards/exports/card-V03-1440x2160.png";
 import letterFromBlackDreamUrl from "../../assets/cards/exports/card-V07-1440x2160.png";
 import walkieTalkieUrl from "../../assets/cards/exports/card-V08-1440x2160.png";
+import ventriloquistDollUrl from "../../assets/cards/exports/card-V10-1440x2160.png";
+import suitcaseUrl from "../../assets/cards/exports/card-V11-1440x2160.png";
 import p01Url from "../../assets/cards/exports/card-P01-1440x2160.png";
 import p02Url from "../../assets/cards/exports/card-P02-1440x2160.png";
 import p03Url from "../../assets/cards/exports/card-P03-1440x2160.png";
@@ -21,6 +23,8 @@ const VISITOR_ITEM_URLS: Readonly<Record<string, string>> = Object.freeze({
   V03: ouijaBoardUrl,
   V07: letterFromBlackDreamUrl,
   V08: walkieTalkieUrl,
+  V10: ventriloquistDollUrl,
+  V11: suitcaseUrl,
 });
 
 const POWER_URLS: Readonly<Record<string, string>> = Object.freeze({

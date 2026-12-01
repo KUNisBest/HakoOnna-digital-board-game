@@ -27,6 +27,7 @@ export function VisitorItemsPanel({
   const availability = snapshot.visitorItemAction;
   const question = snapshot.visitorItemQuestion;
   const result = snapshot.lastVisitorItemUse;
+  const suitcaseState = snapshot.suitcaseState;
   const [selectedCardId, setSelectedCardId] =
     useState<VisitorItemActionCardId | null>(null);
   const [smartphoneSource, setSmartphoneSource] = useState<
@@ -53,7 +54,8 @@ export function VisitorItemsPanel({
           card.id === "V02" ||
           card.id === "V03" ||
           card.id === "V07" ||
-          card.id === "V10",
+          card.id === "V10" ||
+          card.id === "V11",
       ),
     [snapshot.yourVisitorItemCards],
   );
@@ -79,7 +81,8 @@ export function VisitorItemsPanel({
     !question &&
     !result &&
     !inspection &&
-    !publicV10Result
+    !publicV10Result &&
+    !suitcaseState
   ) {
     return null;
   }
@@ -136,7 +139,10 @@ export function VisitorItemsPanel({
                     alt={`${card.officialName ?? card.id} 正面`}
                   />
                   <span className="visitor-item-card-copy">
-                    <small>{card.id} · VISITOR ITEM</small>
+                    <small>
+                      {card.id} · VISITOR ITEM
+                      {card.id === "V11" ? " · ONCE ONLY" : ""}
+                    </small>
                     <strong>{card.officialName ?? card.id}</strong>
                     <em>{option?.reason ?? "当前不可使用。"}</em>
                   </span>
@@ -266,6 +272,20 @@ export function VisitorItemsPanel({
             </div>
           ) : null}
 
+          {selectedCardId === "V11" ? (
+            <p className="visitor-item-question-preview">
+              官方正文：
+              <strong>
+                Use once only. Place under the room you are in, and place an
+                “Empty” tile facedown anywhere in the room. This “Empty” tile
+                is now “inside the suitcase” and becomes an extra Shadow in
+                that room.
+              </strong>
+              目标固定为你当前的服务器真实房间；客户端不提交房间、Shadow
+              或 Empty。成功后 V11 不再属于玩家。
+            </p>
+          ) : null}
+
           {selectedOption ? (
             <div className="visitor-item-confirm">
               <p>
@@ -350,6 +370,8 @@ export function VisitorItemsPanel({
       ) : null}
 
       {publicV10Result ? <V10PublicResult result={publicV10Result} /> : null}
+
+      {suitcaseState ? <SuitcasePublicState state={suitcaseState} /> : null}
 
       {inspection ? <V10InspectionPanel inspection={inspection} /> : null}
 
@@ -473,7 +495,37 @@ function buildRequest(args: {
   if (args.selectedCardId === "V10" && args.v10RoomId) {
     return { kind: "ventriloquist-doll", roomId: args.v10RoomId };
   }
+  if (args.selectedCardId === "V11") {
+    return { kind: "suitcase" };
+  }
   return null;
+}
+
+function SuitcasePublicState({
+  state,
+}: {
+  state: NonNullable<RoomSnapshot["suitcaseState"]>;
+}) {
+  return (
+    <section
+      className="visitor-item-result suitcase-public-state"
+      aria-live="polite"
+    >
+      <img
+        src={visitorItemCardAsset("V11")}
+        alt="Suitcase 正面"
+      />
+      <div>
+        <p className="eyebrow">SUITCASE · PUBLIC ROOM STATE</p>
+        <h3>{state.roomName}</h3>
+        <p>
+          {state.sourcePlayerName} 在该房间使用了 Suitcase。卡片留在房间下方，
+          房间内新增一个面朝下 Empty 的额外 Shadow。
+        </p>
+        <strong>额外 Shadow · {state.shadowId}</strong>
+      </div>
+    </section>
+  );
 }
 
 function V10PublicResult({

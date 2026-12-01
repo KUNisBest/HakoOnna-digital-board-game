@@ -5,6 +5,7 @@ export type DoorSide = "north" | "east" | "south" | "west";
 export type RoomArea = "north" | "south" | "single";
 export type MapLinkKind = "door" | "internal" | "stairs";
 export type VerificationStatus = "confirmed" | "pending";
+export type ShadowSlotKind = "fixed" | "suitcase";
 export type RoomMarkerKind =
   | "grudge"
   | "stairway"
@@ -61,6 +62,7 @@ export interface MapOccupantSnapshot {
 
 export interface MapShadowSnapshot {
   shadowId: string;
+  kind: ShadowSlotKind;
   roomId: string;
   /** 所属地图板块；不是故事板块 ID。 */
   mapTileId: string;

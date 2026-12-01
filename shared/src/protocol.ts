@@ -73,6 +73,7 @@ const visitorItemActionCardIdSchema = z.enum([
   "V03",
   "V07",
   "V10",
+  "V11",
 ]);
 const floorSchema = z.enum(["basement", "first", "second"]);
 const powerCardIdSchema = z
@@ -131,6 +132,7 @@ const visitorItemUseRequestSchema = z.discriminatedUnion("kind", [
       roomId: roomIdSchema,
     })
     .strict(),
+  z.object({ kind: z.literal("suitcase") }).strict(),
 ]);
 
 export const visitorItemAnswerSchema = z.discriminatedUnion("kind", [
@@ -175,7 +177,9 @@ export const visitorDeclaredActionSchema = z.discriminatedUnion("type", [
               ? "ouija-board"
               : action.cardId === "V07"
                 ? "letter-from-black-dream"
-                : "ventriloquist-doll";
+                : action.cardId === "V10"
+                  ? "ventriloquist-doll"
+                  : "suitcase";
       if (!action.request.kind.startsWith(expectedKind)) {
         context.addIssue({
           code: "custom",
@@ -200,6 +204,16 @@ export const visitorDeclaredActionSchema = z.discriminatedUnion("type", [
         context.addIssue({
           code: "custom",
           message: "Ventriloquist Doll 必须选择一个公开房间。",
+          path: ["request", "kind"],
+        });
+      }
+      if (
+        action.cardId === "V11" &&
+        action.request.kind !== "suitcase"
+      ) {
+        context.addIssue({
+          code: "custom",
+          message: "Suitcase 不需要客户端目标字段。",
           path: ["request", "kind"],
         });
       }

@@ -3,6 +3,7 @@ import type {
   MapFloor,
   MapLinkKind,
   MapRoomSnapshot,
+  ShadowSlotKind,
   MapTileSnapshot,
   RoomArea,
   RoomMarkerSnapshot,
@@ -62,6 +63,7 @@ export interface BoardState {
 
 export interface ShadowSlot {
   shadowId: string;
+  kind: ShadowSlotKind;
   roomId: string;
   tileId: string;
   x: number;
@@ -390,6 +392,28 @@ const SHADOW_LABELS: Record<
 };
 
 /**
+ * Suitcase 不修改地图图源，而是在所属具体房间的空白位置叠加热点。
+ * 每个坐标已避开该房间的固定 Shadow，洗牌只移动整张地图板块。
+ */
+const SUITCASE_SHADOW_ANCHORS: Readonly<
+  Record<string, { x: number; y: number }>
+> = Object.freeze({
+  "1f-hall": { x: 50, y: 50 },
+  study: { x: 50, y: 25 },
+  "red-bedroom": { x: 50, y: 54 },
+  "blue-bedroom": { x: 50, y: 25 },
+  "2f-hall": { x: 50, y: 74 },
+  toilet: { x: 50, y: 25 },
+  bathroom: { x: 50, y: 75 },
+  "storage-room": { x: 50, y: 34 },
+  kitchen: { x: 50, y: 72 },
+  "living-room": { x: 50, y: 50 },
+  "kids-bedroom": { x: 50, y: 50 },
+  basement: { x: 50, y: 50 },
+  "dining-room": { x: 50, y: 55 },
+});
+
+/**
  * 前 24 个槽位用于初始故事板块与特殊板块，最终保留一个空 Shadow。
  * 坐标取各自 SVG 卡槽中心，再换算为板块内百分比。
  */
@@ -481,6 +505,7 @@ function slot(
   // 大厅画布高度为 1800，其余方形板块为 1200；纵坐标不能统一尺寸。
   return {
     shadowId: `${roomId}-shadow-${index}`,
+    kind: "fixed",
     roomId,
     tileId,
     x: Math.round((centerX / 1200) * 10_000) / 100,
@@ -488,6 +513,39 @@ function slot(
     label: SHADOW_LABELS[`${roomId}-shadow-${index}`]?.label ?? null,
     labelVerification:
       SHADOW_LABELS[`${roomId}-shadow-${index}`]?.verification ?? "pending",
+  };
+}
+
+export function createSuitcaseShadowSlot(
+  board: BoardState,
+  roomId: string,
+): ShadowSlot {
+  const roomSlots = board.shadowSlots.filter(
+    (slot) => slot.roomId === roomId,
+  );
+  const fixedSlot = roomSlots.find((slot) => slot.kind === "fixed");
+  if (!fixedSlot) {
+    throw new RuleError(
+      "SUITCASE_ROOM_INVALID",
+      "Suitcase 必须绑定到当前地图上的具体房间。",
+    );
+  }
+  if (roomSlots.some((slot) => slot.kind === "suitcase")) {
+    throw new RuleError(
+      "SUITCASE_DUPLICATE_STATE",
+      "该房间已经有服务器权威的 Suitcase Shadow。",
+    );
+  }
+  const anchor = SUITCASE_SHADOW_ANCHORS[roomId] ?? { x: 50, y: 50 };
+  return {
+    shadowId: `${roomId}-suitcase-1`,
+    kind: "suitcase",
+    roomId,
+    tileId: fixedSlot.tileId,
+    x: anchor.x,
+    y: anchor.y,
+    label: "INSIDE THE SUITCASE",
+    labelVerification: "confirmed",
   };
 }
 

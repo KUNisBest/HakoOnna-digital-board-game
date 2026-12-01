@@ -2468,7 +2468,9 @@ function P04RearrangePanel({
   const roomLabel = (roomId: string) =>
     board.rooms.find((room) => room.roomId === roomId)?.name ?? roomId;
   const shadowNumber = (shadowId: string) =>
-    shadowId.split("-shadow-")[1] ?? shadowId;
+    shadowId.includes("-suitcase-")
+      ? "Suitcase"
+      : (shadowId.split("-shadow-")[1] ?? shadowId);
   const movedTileIds = new Set(moves.map((move) => move.tileId));
   const selectedTargets = selectedTile
     ? preview?.shadows.filter(
@@ -3407,7 +3409,9 @@ function visitorActionViewLabel(
   declaration: NonNullable<RoomSnapshot["visitorAction"]>,
 ): string {
   const target = declaration.shadowLabel
-    ? `Shadow ${declaration.shadowId?.split("-shadow-")[1] ?? ""} · ${declaration.shadowLabel}`
+    ? declaration.shadowId?.includes("-suitcase-")
+      ? `Suitcase · ${declaration.shadowLabel}`
+      : `Shadow ${declaration.shadowId?.split("-shadow-")[1] ?? ""} · ${declaration.shadowLabel}`
     : declaration.shadowId
       ? shadowNumberLabel(declaration.shadowId)
       : null;
@@ -3644,7 +3648,9 @@ function SecretMovePanel({
   const roomLabel = (roomId: string) =>
     board.rooms.find((room) => room.roomId === roomId)?.name ?? roomId;
   const shadowNumber = (shadowId: string) =>
-    shadowId.split("-shadow-")[1] ?? shadowId;
+    shadowId.includes("-suitcase-")
+      ? "Suitcase"
+      : (shadowId.split("-shadow-")[1] ?? shadowId);
   const shadowLabel = (shadowId: string) =>
     board.shadows.find((shadow) => shadow.shadowId === shadowId)?.label ??
     null;
@@ -3885,7 +3891,9 @@ function MapBoard({
           <div>
             {currentRoomShadows.map((shadow) => {
               const index =
-                shadow.shadowId.split("-shadow-")[1] ?? "";
+                shadow.kind === "suitcase"
+                  ? "Suitcase"
+                  : (shadow.shadowId.split("-shadow-")[1] ?? "");
               return (
                 <span key={shadow.shadowId}>
                   <em>{shadow.label ?? `Shadow ${index}`}</em>
@@ -4051,19 +4059,21 @@ function MapShadowMarker({
   onPeek: (shadowId: string) => void;
 }) {
   const index = shadow.shadowId.split("-shadow-")[1] ?? "";
+  const isSuitcase = shadow.kind === "suitcase";
   const revealedTile = shadow.revealedTile;
   const shadowName = shadow.label ? `，${shadow.label}` : "";
   const markerLabel = revealedTile
-    ? `${roomName} ${index} 号暗格${shadowName}，已公开的 ${revealedTile.displayName}`
+    ? `${roomName} ${isSuitcase ? "Suitcase 额外暗格" : `${index} 号暗格`}${shadowName}，已公开的 ${revealedTile.displayName}`
     : shadow.occupied
-      ? `${roomName} ${index} 号暗格${shadowName}，面朝下有一张故事板块${shadow.selectable ? "，可以调查" : ""}`
-      : `${roomName} ${index} 号暗格${shadowName}，空`;
+      ? `${roomName} ${isSuitcase ? "Suitcase 额外暗格" : `${index} 号暗格`}${shadowName}，面朝下有一张故事板块${shadow.selectable ? "，可以调查" : ""}`
+      : `${roomName} ${isSuitcase ? "Suitcase 额外暗格" : `${index} 号暗格`}${shadowName}，空`;
   // 空 Shadow 也显示，方便辨认槽位；规则禁止对空位执行 Peek。
   return (
     <button
       type="button"
       className={[
         "map-shadow-marker",
+        shadow.kind === "suitcase" ? "suitcase" : "",
         shadow.occupied ? "occupied" : "empty",
         shadow.selectable ? "selectable" : "",
       ]
@@ -4103,12 +4113,17 @@ function MapShadowMarker({
             className="map-shadow-back-image"
           />
           {shadow.label ? (
-            <span className="map-shadow-name">{shadow.label}</span>
+            <span className="map-shadow-name">
+              {isSuitcase ? "SUITCASE" : shadow.label}
+            </span>
           ) : null}
         </span>
       ) : (
         <span aria-hidden="true">○</span>
       )}
+      {isSuitcase && !shadow.occupied ? (
+        <span className="map-shadow-name">SUITCASE</span>
+      ) : null}
     </button>
   );
 }
@@ -4984,7 +4999,9 @@ function setupStepShortLabel(phase: SetupSubPhase): string {
 }
 
 function shadowNumberLabel(shadowId: string): string {
-  return `Shadow ${shadowId.split("-shadow-")[1] ?? shadowId}`;
+  return shadowId.includes("-suitcase-")
+    ? "Suitcase 额外 Shadow"
+    : `Shadow ${shadowId.split("-shadow-")[1] ?? shadowId}`;
 }
 
 function screamOutcomeLabel(
