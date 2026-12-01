@@ -3421,6 +3421,11 @@ function visitorActionViewLabel(
   if (declaration.kind === "peek") {
     return `声明查看 ${declaration.roomName} 的 ${target ?? "一个 Shadow"}`;
   }
+  if (declaration.storyItemId) {
+    return `声明使用 ${declaration.itemName ?? "Strange Charm"}，选择${
+      declaration.setPowerSlot === "left" ? "左侧" : "右侧"
+    } Set Power 槽`;
+  }
   if (declaration.visitorItemCardId) {
     return declaration.visitorItemCardId === "V03"
       ? `声明使用 Ouija Board 询问 ${declaration.roomName}`
@@ -3471,6 +3476,11 @@ function visitorActionDraftLabel(
       snapshot.board?.rooms.find((room) => room.roomId === roomId)?.name ??
       "所选房间"
     }`;
+  }
+  if (action.type === "useStoryItem") {
+    return `使用 Strange Charm 选择${
+      action.target.slot === "left" ? "左侧" : "右侧"
+    } Set Power 槽`;
   }
   const shadow = snapshot.board?.shadows.find(
     (candidate) => candidate.shadowId === action.shadowId,

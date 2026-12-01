@@ -42,6 +42,15 @@ export interface PowerSetSlots {
   right: string | null;
 }
 
+export interface PowerOutOfPlayRecord {
+  cardId: string;
+  originalSlot: PowerSlot;
+  sourcePlayerId: string;
+  actionId: string;
+  turnId: string;
+  gameRound: number;
+}
+
 export interface HakoPowerTurnState {
   currentSubPhase: HakoTurnSubPhase;
   turnNumber: number;
@@ -64,6 +73,8 @@ export interface PowerState {
   doorBarrier: DoorBarrierView | null;
   pendingP04: PendingP04Effect | null;
   p10State: P10State;
+  /** 被 Strange Charm 永久移出的 Set Power；不会返回手牌或牌堆。 */
+  outOfPlay: PowerOutOfPlayRecord[];
 }
 
 export interface P10State {
@@ -327,6 +338,7 @@ export function createPowerState(
     lastP03ActivationTurn: null,
     doorBarrier: null,
     pendingP04: null,
+    outOfPlay: [],
     p10State: {
       cardId: "P10",
       usedThisGame: false,
@@ -541,6 +553,7 @@ export function setPowerCard(
   slot: PowerSlot,
 ): PowerState {
   const turn = requirePowerTurn(state, "POWER_SET");
+  requireAvailablePowerCard(state, cardId);
   if (cardId === "P10" && state.p10State.usedThisGame) {
     throw new RuleError(
       "P10_ALREADY_USED",
@@ -614,6 +627,7 @@ export function activatePowerCard(
       "必须先完成 Moving Things 的私有重排，才能继续激活或进入移动。",
     );
   }
+  requireAvailablePowerCard(state, cardId);
   const slot = (["left", "right"] as const).find(
     (candidate) => state.setPowers[candidate] === cardId,
   );
@@ -953,6 +967,7 @@ function consumeInterruptPower(
   cardId: "P06" | "P07" | "P08" | "P10",
   returnsToHand: boolean,
 ): PowerState {
+  requireAvailablePowerCard(state, cardId);
   const slot = (["left", "right"] as const).find(
     (candidate) => state.setPowers[candidate] === cardId,
   );
@@ -974,6 +989,125 @@ function consumeInterruptPower(
     hand: returnsToHand ? [...state.hand, cardId] : state.hand,
     setPowers: { ...state.setPowers, [slot]: null },
   };
+}
+
+/**
+ * Strange Charm 放置在一张真实 Set Power 上时，双方永久离开游戏。
+ * 该函数只移除 Set Power 并记录它的原槽；不调用任何“返回手牌”逻辑。
+ */
+export function removeSetPowerForStrangeCharm(
+  state: PowerState,
+  slot: PowerSlot,
+  context: {
+    sourcePlayerId: string;
+    actionId: string;
+    turnId: string;
+    gameRound: number;
+  },
+): {
+  state: PowerState;
+  removedPowerId: string;
+} {
+  const cardId = state.setPowers[slot];
+  if (!cardId) {
+    throw new RuleError(
+      "STRANGE_CHARM_SET_POWER_SLOT_EMPTY",
+      "所选 Set Power 槽当前没有能力牌。",
+    );
+  }
+  if (!BASIC_POWER_IDS.includes(cardId as never)) {
+    throw new RuleError(
+      "STRANGE_CHARM_INVALID_SET_POWER",
+      "Strange Charm 只能移除当前牌组中的基础 Power P01–P10。",
+    );
+  }
+  if (state.outOfPlay.some((record) => record.cardId === cardId)) {
+    throw new RuleError(
+      "POWER_ALREADY_OUT_OF_PLAY",
+      "该 Power 已经永久移出游戏。",
+    );
+  }
+  const record: PowerOutOfPlayRecord = {
+    cardId,
+    originalSlot: slot,
+    sourcePlayerId: context.sourcePlayerId,
+    actionId: context.actionId,
+    turnId: context.turnId,
+    gameRound: context.gameRound,
+  };
+  const next: PowerState = {
+    ...state,
+    setPowers: { ...state.setPowers, [slot]: null },
+    outOfPlay: [...state.outOfPlay, record],
+  };
+  assertUniquePowerState(next);
+  return {
+    state: next,
+    removedPowerId: cardId,
+  };
+}
+
+/** 基础 Power 与 Time of Despair 在游戏中的每个物理副本都必须唯一。 */
+export function assertUniquePowerState(state: PowerState): void {
+  const locations = [
+    ...state.drawPile,
+    ...state.hand,
+    ...(state.pendingInitialPower ?? []),
+    ...Object.values(state.setPowers).filter(
+      (cardId): cardId is string => cardId !== null,
+    ),
+    ...state.outOfPlay.map((record) => record.cardId),
+  ];
+  for (const cardId of locations) {
+    if (cardId !== TIME_OF_DESPAIR_ID) {
+      requirePowerCard(cardId);
+    }
+  }
+  if (new Set(locations).size !== locations.length) {
+    throw new RuleError(
+      "DUPLICATE_POWER_STATE",
+      "同一 Power 不能同时位于牌堆、手牌、Set Power 或 out-of-play。",
+    );
+  }
+  if (
+    state.pendingInitialPower !== null &&
+    state.pendingInitialPower.length > 0
+  ) {
+    if (
+      state.hand.length > 0 ||
+      state.setPowers.left ||
+      state.setPowers.right
+    ) {
+      throw new RuleError(
+        "INVALID_INITIAL_POWER_STATE",
+        "初始 Power 候选等待选择时，不能同时拥有手牌或 Set Power。",
+      );
+    }
+  }
+  if (
+    state.drawPile.filter((cardId) => cardId === TIME_OF_DESPAIR_ID).length >
+      1 ||
+    state.outOfPlay.filter(
+      (record) => record.cardId === TIME_OF_DESPAIR_ID,
+    ).length > 0
+  ) {
+    throw new RuleError(
+      "INVALID_TIME_OF_DESPAIR_STATE",
+      "Time of Despair 不能被复制或移出正常牌堆状态。",
+    );
+  }
+}
+
+function requireAvailablePowerCard(
+  state: PowerState,
+  cardId: string,
+): void {
+  if (state.outOfPlay.some((record) => record.cardId === cardId)) {
+    throw new RuleError(
+      "POWER_OUT_OF_PLAY",
+      "该 Power 已经随 Strange Charm 永久移出游戏，不能再次设置或激活。",
+    );
+  }
 }
 
 export function hakoMoveRules(state: PowerState): HakoMoveRules {

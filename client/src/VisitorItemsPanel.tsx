@@ -27,6 +27,8 @@ export function VisitorItemsPanel({
   const availability = snapshot.visitorItemAction;
   const question = snapshot.visitorItemQuestion;
   const result = snapshot.lastVisitorItemUse;
+  const storyItemAction = snapshot.storyItemAction;
+  const lastStoryItemUse = snapshot.lastStoryItemUse;
   const suitcaseState = snapshot.suitcaseState;
   const [selectedCardId, setSelectedCardId] =
     useState<VisitorItemActionCardId | null>(null);
@@ -35,6 +37,9 @@ export function VisitorItemsPanel({
   >(null);
   const [ouijaRoomId, setOuijaRoomId] = useState<string | null>(null);
   const [v10RoomId, setV10RoomId] = useState<string | null>(null);
+  const [strangeCharmSlot, setStrangeCharmSlot] = useState<
+    "left" | "right" | null
+  >(null);
   const [zoomedPower, setZoomedPower] = useState<PowerCardSnapshot | null>(
     null,
   );
@@ -44,6 +49,7 @@ export function VisitorItemsPanel({
     setSmartphoneSource(null);
     setOuijaRoomId(null);
     setV10RoomId(null);
+    setStrangeCharmSlot(null);
   }, [snapshot.revision]);
 
   const ownCards = useMemo(
@@ -80,6 +86,8 @@ export function VisitorItemsPanel({
     (!availability || ownCards.length === 0) &&
     !question &&
     !result &&
+    !storyItemAction &&
+    !lastStoryItemUse &&
     !inspection &&
     !publicV10Result &&
     !suitcaseState
@@ -335,6 +343,121 @@ export function VisitorItemsPanel({
             })
           }
         />
+      ) : null}
+
+      {storyItemAction ? (
+        <section className="story-item-action" aria-label="Strange Charm">
+          <div className="story-item-action-heading">
+            <img
+              src={storyTileFrontAsset("ST-ITEM-07") ?? undefined}
+              alt="Strange Charm 正面"
+            />
+            <div>
+              <p className="eyebrow">STORY ITEM · MAIN ACTION</p>
+              <h3>Strange Charm 神奇护符</h3>
+              <p>
+                May be picked up. May be used by placing it on one of Hako
+                Onna&apos;s set powers. This item and that power are put out
+                of play. Any effect of that power remains.
+              </p>
+              <small>{storyItemAction.message}</small>
+            </div>
+          </div>
+          <div className="story-item-slot-grid">
+            <button
+              type="button"
+              className={strangeCharmSlot === "left" ? "selected" : ""}
+              aria-pressed={strangeCharmSlot === "left"}
+              disabled={
+                busy ||
+                !storyItemAction.canUse ||
+                !storyItemAction.setPowerSlots.left
+              }
+              onClick={() => setStrangeCharmSlot("left")}
+            >
+              <strong>左侧 Set Power</strong>
+              <span>
+                {storyItemAction.setPowerSlots.left
+                  ? "已设置 · 内容保密"
+                  : "空槽 · 不可选择"}
+              </span>
+            </button>
+            <button
+              type="button"
+              className={strangeCharmSlot === "right" ? "selected" : ""}
+              aria-pressed={strangeCharmSlot === "right"}
+              disabled={
+                busy ||
+                !storyItemAction.canUse ||
+                !storyItemAction.setPowerSlots.right
+              }
+              onClick={() => setStrangeCharmSlot("right")}
+            >
+              <strong>右侧 Set Power</strong>
+              <span>
+                {storyItemAction.setPowerSlots.right
+                  ? "已设置 · 内容保密"
+                  : "空槽 · 不可选择"}
+              </span>
+            </button>
+          </div>
+          <div className="story-item-confirm">
+            <p>
+              {strangeCharmSlot
+                ? `确认后，Strange Charm 与${strangeCharmSlot === "left" ? "左侧" : "右侧"} Set Power 槽中的能力牌将永久移出游戏。该 Power 已经产生的效果保持。`
+                : "选择一个非空 Set Power 槽。使用本身不可被箱女中断。"}
+            </p>
+            <button
+              type="button"
+              className="danger-button compact"
+              disabled={busy || !storyItemAction.canUse || !strangeCharmSlot}
+              onClick={() => {
+                if (storyItemAction.canUse && strangeCharmSlot) {
+                  onAction({
+                    type: "visitor.action.declare",
+                    action: {
+                      type: "useStoryItem",
+                      itemId: "ST-ITEM-07",
+                      target: {
+                        kind: "set-power-slot",
+                        slot: strangeCharmSlot,
+                      },
+                    },
+                    actionId: newActionId(),
+                  });
+                }
+              }}
+            >
+              {busy ? "提交中…" : "确认移出游戏"}
+            </button>
+          </div>
+        </section>
+      ) : null}
+
+      {lastStoryItemUse ? (
+        <section
+          className={`story-item-result outcome-${lastStoryItemUse.outcome}`}
+          aria-live="polite"
+        >
+          <div>
+            <p className="eyebrow">STRANGE CHARM · PUBLIC RESULT</p>
+            <h3>{lastStoryItemUse.itemName}</h3>
+            <p>{lastStoryItemUse.message}</p>
+            <strong>
+              已选择{lastStoryItemUse.slot === "left" ? "左侧" : "右侧"} Set
+              Power 槽
+            </strong>
+          </div>
+          {lastStoryItemUse.removedPower ? (
+            <div className="story-item-removed-power">
+              <small>HAKO ONNA ONLY · 被移出的 Power</small>
+              <strong>{lastStoryItemUse.removedPower.officialName}</strong>
+              <span>
+                {lastStoryItemUse.removedPower.id} · 已永久移出游戏
+              </span>
+            </div>
+          ) : null}
+        </section>
       ) : null}
 
       {result && result.cardId !== "V10" ? (

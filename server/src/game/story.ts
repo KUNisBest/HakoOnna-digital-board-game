@@ -267,6 +267,26 @@ export interface SuitcaseShadowState {
   status: "active";
 }
 
+export interface StoryItemOutOfPlayRecord {
+  tileId: "ST-ITEM-07";
+  originalHolderPlayerId: string;
+  actionId: string;
+  turnId: string;
+  gameRound: number;
+}
+
+export interface LastStoryItemUseState {
+  itemId: "ST-ITEM-07";
+  itemName: "Strange Charm";
+  playerId: string;
+  slot: "left" | "right";
+  outcome: "resolved" | "same-room-death";
+  actionId: string;
+  turnId: string;
+  removedPowerId: string | null;
+  message: string;
+}
+
 export interface StoryState {
   slots: Record<string, string[]>;
   /** 这里只记录服务端真实朝向；对外结果通过个人 Peek 视图下发。 */
@@ -304,6 +324,10 @@ export interface StoryState {
   interruptOriginalActionCancelled: boolean;
   /** Visitor Item card 的服务器权威所有权；故事板块仍保存在 carried。 */
   visitorItemCards: Record<string, string[]>;
+  /** Story Item tile 永久移出游戏；目前只登记已实现的 Strange Charm。 */
+  outOfPlay: StoryItemOutOfPlayRecord[];
+  /** 最近一次 Strange Charm 使用事实；Power 身份另按查看者裁剪。 */
+  lastStoryItemUse: LastStoryItemUseState | null;
   /** V11 使用后卡牌位于房间下方，不再属于任何玩家。 */
   suitcaseShadows: SuitcaseShadowState[];
   /** Hako Onna board 的 STOLEN ITEMS，最多一个对象。 */
@@ -385,6 +409,7 @@ const SECRET_EXIT_TILE_ID = "ST-ITEM-02";
 const BONES_TILE_ID = "ST-ITEM-01";
 const DOLL_MARY_TILE_ID = "ST-ITEM-05";
 const FIRE_EXTINGUISHER_TILE_ID = "ST-ITEM-06";
+export const STRANGE_CHARM_TILE_ID = "ST-ITEM-07";
 const HAKOBITO_TILE_IDS = [
   "ST-HAKOBITO-01",
   "ST-HAKOBITO-02",
@@ -537,7 +562,12 @@ const DISTRIBUTED_ITEMS: StoryTileDefinition[] = [
   item(SECRET_EXIT_TILE_ID, "Secret Exit", false),
   item(DOLL_MARY_TILE_ID, "Doll Mary"),
   item("ST-ITEM-06", "Fire Extinguisher"),
-  item("ST-ITEM-07", "Strange Charm"),
+  item(
+    STRANGE_CHARM_TILE_ID,
+    "Strange Charm",
+    true,
+    "May be picked up. May be used by placing it on one of Hako Onna's set powers. This item and that power are put out of play. Any effect of that power remains.",
+  ),
   item("ST-ITEM-08", "Wooden Stake"),
   item("ST-ITEM-09", "Rusty Chain"),
   item("ST-ITEM-10", "Gasoline"),
@@ -638,9 +668,11 @@ export function createPendingStorySetupState(
     pendingVisitorItemUse: null,
     v10Inspection: null,
     p06ForcedPeek: null,
-      interruptChain: [],
-      interruptOriginalActionCancelled: false,
+    interruptChain: [],
+    interruptOriginalActionCancelled: false,
     visitorItemCards: {},
+    outOfPlay: [],
+    lastStoryItemUse: null,
     suitcaseShadows: [],
     hakoStolenItem: null,
     lastP07Interrupt: null,
@@ -1087,7 +1119,9 @@ export function visitorActionView(
           : intent.roomId
         : intent.roomId;
   const shadowId =
-    action.type === "move" || action.type === "useVisitorItem"
+    action.type === "move" ||
+    action.type === "useVisitorItem" ||
+    action.type === "useStoryItem"
       ? null
       : action.shadowId;
   const shadowLabel =
@@ -1098,10 +1132,14 @@ export function visitorActionView(
   const itemId = action.type === "useItem" ? action.itemId : null;
   const visitorItemCardId =
     action.type === "useVisitorItem" ? action.cardId : null;
+  const storyItemId =
+    action.type === "useStoryItem" ? action.itemId : null;
   return {
     playerId: intent.playerId,
     kind:
-      action.type === "useItem" || action.type === "useVisitorItem"
+      action.type === "useItem" ||
+      action.type === "useVisitorItem" ||
+      action.type === "useStoryItem"
         ? "use-item"
         : action.type,
     roomId,
@@ -1110,10 +1148,15 @@ export function visitorActionView(
     shadowLabel,
     itemId,
     visitorItemCardId,
+    storyItemId,
+    setPowerSlot:
+      action.type === "useStoryItem" ? action.target.slot : null,
     itemName: itemId
       ? requireTile(itemId).displayName
       : visitorItemCardId
         ? visitorItemCardSnapshot(visitorItemCardId).officialName
+        : storyItemId
+          ? requireTile(storyItemId).displayName
         : null,
     status: intent.status,
     message: visitorActionMessage(intent),
@@ -4250,6 +4293,70 @@ export function discardCarriedTiles(
   return discarded;
 }
 
+/**
+ * Strange Charm 成功使用时从持有区永久移出。死亡分支先由统一死亡流程
+ * 清空 carried，因此可通过 removeFromCarried=false 仅补记 out-of-play。
+ */
+export function recordStrangeCharmOutOfPlay(
+  story: StoryState,
+  context: {
+    playerId: string;
+    actionId: string;
+    turnId: string;
+    gameRound: number;
+    removeFromCarried: boolean;
+  },
+): StoryItemOutOfPlayRecord {
+  if (
+    story.outOfPlay.some(
+      (record) => record.tileId === STRANGE_CHARM_TILE_ID,
+    )
+  ) {
+    throw new RuleError(
+      "STRANGE_CHARM_ALREADY_OUT_OF_PLAY",
+      "Strange Charm 已经永久移出游戏。",
+    );
+  }
+  if (context.removeFromCarried) {
+    const carried = [...(story.carried[context.playerId] ?? [])];
+    const itemIndex = carried.indexOf(STRANGE_CHARM_TILE_ID);
+    if (itemIndex < 0) {
+      throw new RuleError(
+        "STRANGE_CHARM_NOT_OWNED",
+        "只能使用自己当前持有的 Strange Charm。",
+      );
+    }
+    carried.splice(itemIndex, 1);
+    story.carried[context.playerId] = carried;
+  } else if (
+    Object.values(story.carried).some((tileIds) =>
+      tileIds.includes(STRANGE_CHARM_TILE_ID),
+    )
+  ) {
+    throw new RuleError(
+      "STRANGE_CHARM_STILL_CARRIED",
+      "Strange Charm 仍被玩家持有，不能登记为移出游戏。",
+    );
+  }
+  const record: StoryItemOutOfPlayRecord = {
+    tileId: STRANGE_CHARM_TILE_ID,
+    originalHolderPlayerId: context.playerId,
+    actionId: context.actionId,
+    turnId: context.turnId,
+    gameRound: context.gameRound,
+  };
+  story.outOfPlay.push(record);
+  assertUniqueStoryObjectState(story);
+  return record;
+}
+
+export function recordLastStoryItemUse(
+  story: StoryState,
+  result: LastStoryItemUseState,
+): void {
+  story.lastStoryItemUse = structuredClone(result);
+}
+
 export function discardVisitorItemCards(
   story: StoryState,
   playerId: string,
@@ -4405,6 +4512,7 @@ export function assertUniqueStoryObjectState(story: StoryState): void {
     ...story.emptyTileIds,
     ...story.locationTiles.map((entry) => entry.tileId),
     ...Object.values(story.carried).flat(),
+    ...story.outOfPlay.map((record) => record.tileId),
     ...Object.values(story.hakobitoByPlayer).flatMap((record) =>
       record.locationTiles.map((entry) => entry.tileId),
     ),
@@ -4419,6 +4527,15 @@ export function assertUniqueStoryObjectState(story: StoryState): void {
     throw new RuleError(
       "DUPLICATE_STORY_TILE_STATE",
       "同一故事板块不能同时出现在 Shadow、LOCATION、持有区或 STOLEN ITEMS。",
+    );
+  }
+  if (
+    new Set(story.outOfPlay.map((record) => record.tileId)).size !==
+    story.outOfPlay.length
+  ) {
+    throw new RuleError(
+      "DUPLICATE_STORY_ITEM_OUT_OF_PLAY_STATE",
+      "同一 Story Item tile 不能重复登记为 out-of-play。",
     );
   }
 
@@ -4585,12 +4702,13 @@ function item(
   id: string,
   displayName: string,
   portable = true,
+  effectText: string | null = null,
 ): StoryTileDefinition {
   return {
     id,
     category: "item",
     displayName,
-    effectText: null,
+    effectText,
     portable,
   };
 }

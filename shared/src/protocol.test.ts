@@ -207,6 +207,18 @@ test("all supported game actions require a usable actionId", () => {
       actionId: "action-v11-declare",
     },
     {
+      type: "visitor.action.declare",
+      action: {
+        type: "useStoryItem",
+        itemId: "ST-ITEM-07",
+        target: {
+          kind: "set-power-slot",
+          slot: "left",
+        },
+      },
+      actionId: "action-strange-charm",
+    },
+    {
       type: "power.p06.decline",
       actionId: "action-p06-decline",
     },
@@ -526,6 +538,35 @@ test("all supported game actions require a usable actionId", () => {
         },
       },
       actionId: "action-v11-forged-room",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "visitor.action.declare",
+      action: {
+        type: "useStoryItem",
+        itemId: "ST-ITEM-06",
+        target: {
+          kind: "set-power-slot",
+          slot: "left",
+        },
+      },
+      actionId: "action-strange-charm-invalid-item",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "visitor.action.declare",
+      action: {
+        type: "useStoryItem",
+        itemId: "ST-ITEM-07",
+        target: {
+          kind: "set-power-slot",
+          slot: "left",
+          cardId: "P07",
+        },
+      },
+      actionId: "action-strange-charm-forged-power",
     }),
   );
   assert.throws(() =>

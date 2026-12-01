@@ -34,6 +34,7 @@ export type DangerousItemId =
   | "ST-ITEM-08"
   | "ST-ITEM-09"
   | "ST-ITEM-10";
+export type StoryItemActionId = "ST-ITEM-07";
 
 export interface ClientSession {
   roomCode: string;
@@ -179,6 +180,14 @@ export type VisitorDeclaredAction =
       type: "useVisitorItem";
       cardId: VisitorItemActionCardId;
       request: VisitorItemUseRequest;
+    }
+  | {
+      type: "useStoryItem";
+      itemId: StoryItemActionId;
+      target: {
+        kind: "set-power-slot";
+        slot: "left" | "right";
+      };
     };
 
 export interface VisitorActionDeclarationView {
@@ -191,6 +200,8 @@ export interface VisitorActionDeclarationView {
   shadowLabel: string | null;
   itemId: DangerousItemId | null;
   visitorItemCardId: VisitorItemActionCardId | null;
+  storyItemId: StoryItemActionId | null;
+  setPowerSlot: "left" | "right" | null;
   itemName: string | null;
   status: "interrupt-window" | "declared" | "resolved" | "interrupted";
   message: string;
@@ -212,6 +223,17 @@ export interface VisitorItemActionAvailabilityView {
   handCardCount: number;
   ouijaBoardRoomIds: string[];
   ventriloquistRoomIds: string[];
+  message: string;
+}
+
+/** 只向持有 Strange Charm 的访客发送槽位可用性。 */
+export interface StoryItemActionAvailabilityView {
+  item: StoryTileSnapshot;
+  setPowerSlots: {
+    left: boolean;
+    right: boolean;
+  };
+  canUse: boolean;
   message: string;
 }
 
@@ -243,6 +265,23 @@ export interface VisitorItemUseResultView {
     | null;
   ventriloquistResult: V10PublicResultView | null;
   suitcaseResult: SuitcaseUseResultView | null;
+  message: string;
+}
+
+/**
+ * Strange Charm 的公开结果只包含物品、使用者和槽位。
+ * 被移除 Power 的卡面只进入箱女自己的快照。
+ */
+export interface StoryItemUseResultView {
+  kind: "STORY_ITEM_USE";
+  itemId: "ST-ITEM-07";
+  itemName: "Strange Charm";
+  playerId: string;
+  slot: "left" | "right";
+  outcome: "resolved" | "same-room-death";
+  actionId: string;
+  turnId: string;
+  removedPower: PowerCardSnapshot | null;
   message: string;
 }
 
@@ -861,6 +900,10 @@ export interface RoomSnapshot {
   visitorItemQuestion: VisitorItemQuestionView | null;
   /** 仅使用者本人保留的最近一次物品结果。 */
   lastVisitorItemUse: VisitorItemUseResultView | null;
+  /** 仅当前持有者可声明使用 Strange Charm 的槽位信息。 */
+  storyItemAction: StoryItemActionAvailabilityView | null;
+  /** Strange Charm 的公开使用结果；Power 卡面只对箱女非空。 */
+  lastStoryItemUse: StoryItemUseResultView | null;
   /** 仅箱女可见的 V10 目标房间完整真实检查。 */
   v10Inspection: V10InspectionView | null;
   /** V10 成功检查后的公开结果；秘密板块与 Mary Shadow 不在其中。 */

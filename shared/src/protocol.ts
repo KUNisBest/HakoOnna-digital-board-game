@@ -58,6 +58,7 @@ const dangerousItemIdSchema = z.enum([
   "ST-ITEM-09",
   "ST-ITEM-10",
 ]);
+const storyItemActionIdSchema = z.literal("ST-ITEM-07");
 const weaknessTileIdSchema = z.enum([
   "ST-WEAKNESS-01",
   "ST-WEAKNESS-02",
@@ -218,6 +219,18 @@ export const visitorDeclaredActionSchema = z.discriminatedUnion("type", [
         });
       }
     }),
+  z
+    .object({
+      type: z.literal("useStoryItem"),
+      itemId: storyItemActionIdSchema,
+      target: z
+        .object({
+          kind: z.literal("set-power-slot"),
+          slot: powerSlotSchema,
+        })
+        .strict(),
+    })
+    .strict(),
 ]);
 
 export const gameActionPayloadSchema = z.discriminatedUnion("type", [

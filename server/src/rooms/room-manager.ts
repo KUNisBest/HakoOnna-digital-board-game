@@ -39,6 +39,8 @@ import type {
   SessionResponse,
   SetupSubPhase,
   SetupView,
+  StoryItemActionAvailabilityView,
+  StoryItemUseResultView,
   StoryTileSnapshot,
   VisitorActionDeclarationView,
   VisitorDeclaredAction,
@@ -93,6 +95,7 @@ import {
   setP04PreviewRoom,
   screamPower,
   setPowerCard,
+  removeSetPowerForStrangeCharm,
   syncHakoMoveCompletion,
   takeBackPowerCard,
   unlockedPowerIdsFromDiary,
@@ -168,6 +171,8 @@ import {
   reconcileP08Binding,
   reconcileWalkieCheckIns,
   recordPowerInterrupt,
+  recordLastStoryItemUse,
+  recordStrangeCharmOutOfPlay,
   resolveP08MyDearMary,
   resolveLetterFromBlackDreamVisitorItemUse,
   respondToFreeActionOffer,
@@ -185,6 +190,7 @@ import {
   finishHakobitoTurn,
   shadowSlotsForRoom,
   storyTileSnapshot,
+  STRANGE_CHARM_TILE_ID,
   submitVisitorItemAnswer,
   suitcaseStateView,
   cancelWalkieCheckIn,
@@ -276,6 +282,7 @@ export interface RoomManagerOptions {
     story: StoryState;
     hakoOnnaId: string;
     visitorIds: string[];
+    game: NoiseGameState;
   }) => void;
   /** 测试可注入确定性 P07 随机故事板块选择；返回值必须来自候选列表。 */
   selectRandomStoryTile?: (tileIds: readonly string[]) => string;
@@ -470,6 +477,7 @@ export class RoomManager {
       story: room.story,
       hakoOnnaId,
       visitorIds: [...visitorOrder],
+      game: room.game,
     });
     room.status = determineSetupPhase(room.story, room.powers)
       ? "setup"
@@ -2558,6 +2566,14 @@ export class RoomManager {
             signature,
           );
         }
+        if (action.action.type === "useStoryItem") {
+          return this.#performStoryItemDeclaration(
+            room,
+            playerId,
+            action,
+            signature,
+          );
+        }
 
         const nextBoard = structuredClone(room.board);
         const nextStory = structuredClone(room.story);
@@ -2858,6 +2874,12 @@ export class RoomManager {
         ),
       });
     }
+    if (action.type === "useStoryItem") {
+      throw new RuleError(
+        "STORY_ITEM_DECLARATION_MISROUTED",
+        "Strange Charm 必须在不可中断的专用声明分支中结算。",
+      );
+    }
     if (action.type === "move") {
       const legalMoves = availableMoves(board, playerId, blockedLinkIds);
       if (!legalMoves.includes(action.roomId)) {
@@ -3047,6 +3069,200 @@ export class RoomManager {
     this.#appendLog(
       room,
       "Visitor Item card 已公开声明，等待箱女决定是否中断。",
+    );
+    this.#touch(room);
+    return {
+      snapshot: this.#snapshotFor(room, playerId),
+      duplicate: false,
+    };
+  }
+
+  #performStoryItemDeclaration(
+    room: RoomRecord,
+    playerId: string,
+    action: Extract<
+      GameActionPayload,
+      { type: "visitor.action.declare" }
+    >,
+    signature: string,
+  ): ActionResult {
+    if (!room.game || !room.board || !room.story || !room.powers) {
+      throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
+    }
+    if (action.action.type !== "useStoryItem") {
+      throw new RuleError(
+        "STORY_ITEM_ACTION_NOT_DECLARED",
+        "当前声明不是 Story Item 使用。",
+      );
+    }
+    const nextBoard = structuredClone(room.board);
+    const nextStory = structuredClone(room.story);
+    const nextGame = structuredClone(room.game);
+    let nextPowers = structuredClone(room.powers);
+    const player = this.#requirePlayer(room, playerId);
+    const currentRoomId = nextBoard.positions[playerId];
+    if (!currentRoomId) {
+      throw new RuleError(
+        "VISITOR_POSITION_MISSING",
+        "当前访客没有可执行行动的房间位置。",
+      );
+    }
+    if (!(nextStory.carried[playerId] ?? []).includes(STRANGE_CHARM_TILE_ID)) {
+      throw new RuleError(
+        "STRANGE_CHARM_NOT_OWNED",
+        "只能使用自己当前持有的 Strange Charm。",
+      );
+    }
+    if (nextPowers.p10State.status === "active") {
+      throw new RuleError(
+        "P10_MOVE_ONLY",
+        "The Phone Rings 生效期间，访客只能声明 Move。",
+      );
+    }
+    const turnId = nextGame.visitorTurnId;
+    declareVisitorAction(
+      nextStory,
+      playerId,
+      action.actionId,
+      action.action,
+      currentRoomId,
+    );
+
+    if (nextBoard.hakoRoomId === currentRoomId) {
+      const hakoShadowId = nextStory.hakoShadowId;
+      if (!hakoShadowId) {
+        throw new RuleError(
+          "HAKO_POSITION_MISSING",
+          "箱女与使用者同房，但服务器缺少其真实 Shadow。",
+        );
+      }
+      const death = this.#turnVisitorIntoHakobitoState(
+        nextGame,
+        nextBoard,
+        nextStory,
+        playerId,
+        hakoShadowId,
+      );
+      if (
+        !death.discarded.some(
+          (tile) => tile.id === STRANGE_CHARM_TILE_ID,
+        )
+      ) {
+        throw new RuleError(
+          "STRANGE_CHARM_DEATH_DISCARD_INVALID",
+          "同房死亡流程没有按规则公开并移出 Strange Charm。",
+        );
+      }
+      recordStrangeCharmOutOfPlay(nextStory, {
+        playerId,
+        actionId: action.actionId,
+        turnId,
+        gameRound: nextGame.round,
+        removeFromCarried: false,
+      });
+      recordLastStoryItemUse(nextStory, {
+        itemId: STRANGE_CHARM_TILE_ID,
+        itemName: "Strange Charm",
+        playerId,
+        slot: action.action.target.slot,
+        outcome: "same-room-death",
+        actionId: action.actionId,
+        turnId,
+        removedPowerId: null,
+        message:
+          "箱女与使用者同房。Strange Charm 在效果结算前公开并随死亡移出游戏；Set Power 保持不变。",
+      });
+      clearVisitorActionState(nextStory);
+      player.role = "hakobito";
+      Object.assign(room.board, nextBoard);
+      Object.assign(room.story, nextStory);
+      room.game = death.game;
+      room.board.mainActionUsed = false;
+      room.revision += 1;
+      room.processedActions[action.actionId] = signature;
+      this.#appendVisitorDeclarationLog(
+        room,
+        playerId,
+        action.action,
+        currentRoomId,
+      );
+      this.#appendLogVisitorDeathDiscard(
+        room,
+        player.displayName,
+        death.discarded,
+        death.discardedVisitorItemCards,
+      );
+      this.#appendLog(
+        room,
+        `${player.displayName} 因与箱女同房在 Strange Charm 结算前死亡并成为 Hakobito；所选 Set Power 没有移出游戏。`,
+      );
+      if (room.game.phase === "GAME_OVER") {
+        this.#appendLog(room, "所有访客均已死亡，箱女获胜。");
+      }
+      this.#touch(room);
+      return {
+        snapshot: this.#snapshotFor(room, playerId),
+        duplicate: false,
+      };
+    }
+
+    const removal = removeSetPowerForStrangeCharm(
+      nextPowers,
+      action.action.target.slot,
+      {
+        sourcePlayerId: playerId,
+        actionId: action.actionId,
+        turnId,
+        gameRound: nextGame.round,
+      },
+    );
+    nextPowers = removal.state;
+    recordStrangeCharmOutOfPlay(nextStory, {
+      playerId,
+      actionId: action.actionId,
+      turnId,
+      gameRound: nextGame.round,
+      removeFromCarried: true,
+    });
+    markVisitorActionResolved(nextStory);
+    reconcileFreeActionOffers(nextStory, {
+      aliveVisitorIds: nextGame.visitorOrder,
+      positions: nextBoard.positions,
+    });
+    nextBoard.mainActionUsed = true;
+    recordLastStoryItemUse(nextStory, {
+      itemId: STRANGE_CHARM_TILE_ID,
+      itemName: "Strange Charm",
+      playerId,
+      slot: action.action.target.slot,
+      outcome: "resolved",
+      actionId: action.actionId,
+      turnId,
+      removedPowerId: removal.removedPowerId,
+      message:
+        "Strange Charm 与所选 Set Power 已永久移出游戏；该 Power 已经产生的效果继续保持，未来不能再次设置或激活。",
+    });
+    Object.assign(room.board, nextBoard);
+    Object.assign(room.story, nextStory);
+    room.game = nextGame;
+    Object.assign(room.powers, nextPowers);
+    room.revision += 1;
+    room.processedActions[action.actionId] = signature;
+    this.#appendVisitorDeclarationLog(
+      room,
+      playerId,
+      action.action,
+      currentRoomId,
+    );
+    this.#appendLog(
+      room,
+      `${player.displayName} 公开使用 Strange Charm，将${
+        action.action.target.slot === "left" ? "左侧" : "右侧"
+      } Set Power 槽的能力牌移出游戏；该 Power 已产生的效果保留。`,
+    );
+    this.#appendLog(
+      room,
+      "Strange Charm 和该 Set Power 均不返回手牌，不能再次使用或设置。",
     );
     this.#touch(room);
     return {
@@ -3444,6 +3660,13 @@ export class RoomManager {
       }
       this.#touch(room);
       return;
+    }
+
+    if (action.type === "useStoryItem") {
+      throw new RuleError(
+        "STORY_ITEM_ACTION_MISROUTED",
+        "Strange Charm 已在不可中断的声明分支中结算。",
+      );
     }
 
     const currentRoomId = nextBoard.positions[intent.playerId];
@@ -3984,6 +4207,15 @@ export class RoomManager {
         "Visitor Item card 必须通过专用声明记录处理。",
       );
     }
+    if (action.type === "useStoryItem") {
+      this.#appendLog(
+        room,
+        `${name} 公开声明使用 Strange Charm，并选择${
+          action.target.slot === "left" ? "左侧" : "右侧"
+        } Set Power 槽。`,
+      );
+      return;
+    }
     const number = action.shadowId.split("-shadow-")[1] ?? action.shadowId;
     if (action.type === "peek") {
       this.#appendLog(
@@ -4187,6 +4419,51 @@ export class RoomManager {
       ventriloquistRoomIds: owns("V10") ? v10RoomIds : [],
       message:
         "V01–V03、V07、V10 与 V11 使用会先公开声明；箱女可在中断链结束后重新校验。",
+    };
+  }
+
+  #storyItemActionAvailability(
+    room: RoomRecord,
+    viewerId: string,
+  ): StoryItemActionAvailabilityView | null {
+    if (!room.game || !room.board || !room.story || !room.powers) {
+      return null;
+    }
+    const viewer = this.#requirePlayer(room, viewerId);
+    if (
+      viewer.role !== "visitor" ||
+      !(room.story.carried[viewerId] ?? []).includes(
+        STRANGE_CHARM_TILE_ID,
+      )
+    ) {
+      return null;
+    }
+    const setPowerSlots = {
+      left: room.powers.setPowers.left !== null,
+      right: room.powers.setPowers.right !== null,
+    };
+    const anySetPower = setPowerSlots.left || setPowerSlots.right;
+    const legalTiming =
+      currentVisitorId(room.game) === viewerId &&
+      room.game.phase === "VISITOR_MAIN_ACTION" &&
+      !room.board.mainActionUsed &&
+      !room.story.visitorActionIntent &&
+      !room.story.pendingPeek &&
+      !room.story.pendingSafe &&
+      room.story.pendingVisitorItemUse?.status !==
+        "awaiting_hako_answer";
+    const p10Active = room.powers.p10State.status === "active";
+    return {
+      item: storyTileSnapshot(STRANGE_CHARM_TILE_ID),
+      setPowerSlots,
+      canUse: legalTiming && !p10Active && anySetPower,
+      message: !legalTiming
+        ? "只有当前访客在尚未使用主动作、且没有待处理结果时可以使用。"
+        : p10Active
+          ? "The Phone Rings 生效期间只能执行向 Living Room 的 Move。"
+          : !anySetPower
+            ? "箱女当前没有已设置 Power，不能声明使用 Strange Charm。"
+            : "选择一个非空 Set Power 槽。槽中真实 Power 不会向客户端披露。",
     };
   }
 
@@ -5328,6 +5605,8 @@ export class RoomManager {
     let visitorItemAction: VisitorItemActionAvailabilityView | null = null;
     let visitorItemQuestion: VisitorItemQuestionView | null = null;
     let lastVisitorItemUse: VisitorItemUseResultView | null = null;
+    let storyItemAction: StoryItemActionAvailabilityView | null = null;
+    let lastStoryItemUse: StoryItemUseResultView | null = null;
     let v10Inspection: V10InspectionView | null = null;
     let lastV10Result: V10PublicResultView | null = null;
     let suitcaseState: RoomSnapshot["suitcaseState"] = null;
@@ -5486,6 +5765,8 @@ export class RoomManager {
               (card) => card.canUse,
             ) ??
               false) ||
+            (this.#storyItemActionAvailability(room, viewerId)?.canUse ??
+              false) ||
             dangerousItemTargets(
               room.board,
               room.story,
@@ -5616,10 +5897,36 @@ export class RoomManager {
         room,
         viewerId,
       );
+      storyItemAction = this.#storyItemActionAvailability(
+        room,
+        viewerId,
+      );
       lastVisitorItemUse = lastVisitorItemUseView(
         room.story,
         viewerId,
       );
+      const storyItemUse = room.story.lastStoryItemUse;
+      if (storyItemUse) {
+        lastStoryItemUse = {
+          kind: "STORY_ITEM_USE",
+          itemId: storyItemUse.itemId,
+          itemName: storyItemUse.itemName,
+          playerId: storyItemUse.playerId,
+          slot: storyItemUse.slot,
+          outcome: storyItemUse.outcome,
+          actionId: storyItemUse.actionId,
+          turnId: storyItemUse.turnId,
+          removedPower:
+            viewer.role === "hako-onna" &&
+            storyItemUse.removedPowerId
+              ? powerCardSnapshot(
+                  storyItemUse.removedPowerId,
+                  room.story.diaryTiles,
+                )
+              : null,
+          message: storyItemUse.message,
+        };
+      }
       v10Inspection = v10InspectionView(
         room.story,
         viewerId,
@@ -5810,6 +6117,8 @@ export class RoomManager {
       visitorItemAction,
       visitorItemQuestion,
       lastVisitorItemUse,
+      storyItemAction,
+      lastStoryItemUse,
       v10Inspection,
       lastV10Result,
       suitcaseState,
@@ -6037,6 +6346,9 @@ function visitorDeclarationSignature(
   }
   if (action.type === "useItem") {
     return `use-item:${action.itemId}:${action.shadowId}`;
+  }
+  if (action.type === "useStoryItem") {
+    return `use-story-item:${action.itemId}:${action.target.slot}`;
   }
   const request =
     action.request.kind === "smartphone-set-power"

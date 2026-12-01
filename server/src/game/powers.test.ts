@@ -9,6 +9,7 @@ import {
   activateP10Interrupt,
   activatePowerCard,
   advancePowerSubPhase,
+  assertUniquePowerState,
   beginHakoPowerTurn,
   chooseInitialPower,
   clearP04PreviewRoom,
@@ -21,6 +22,7 @@ import {
   moveTimeOfDespairToBottom,
   powerCardSnapshot,
   p10StateView,
+  removeSetPowerForStrangeCharm,
   screamPower,
   setP04PreviewRoom,
   setPowerCard,
@@ -483,6 +485,74 @@ test("P10 returns to hand once, persists usedThisGame, and cannot be set again",
     ruleError("P10_ALREADY_USED"),
   );
   assert.equal(nextSetTurn.p10State.usedThisGame, true);
+});
+
+test("Strange Charm removes a real Set Power permanently and forbids re-setting or activation", () => {
+  const powerSetPhase = toPowerSet(started(["P01"]));
+  const set = setPowerCard(powerSetPhase, "P01", "left");
+  const removed = removeSetPowerForStrangeCharm(
+    set,
+    "left",
+    {
+      sourcePlayerId: "visitor-1",
+      actionId: "strange-power-remove",
+      turnId: "visitor-turn-1",
+      gameRound: 1,
+    },
+  );
+  assert.equal(removed.removedPowerId, "P01");
+  assert.equal(removed.state.setPowers.left, null);
+  assert.equal(removed.state.hand.includes("P01"), false);
+  assert.equal(removed.state.drawPile.includes("P01"), false);
+  assert.deepEqual(removed.state.outOfPlay, [
+    {
+      cardId: "P01",
+      originalSlot: "left",
+      sourcePlayerId: "visitor-1",
+      actionId: "strange-power-remove",
+      turnId: "visitor-turn-1",
+      gameRound: 1,
+    },
+  ]);
+
+  const retrySet: PowerState = {
+    ...removed.state,
+    hand: ["P01"],
+    currentTurn: removed.state.currentTurn
+      ? {
+          ...removed.state.currentTurn,
+          currentSubPhase: "POWER_SET",
+          powerSetActionUsed: false,
+        }
+      : null,
+  };
+  assert.throws(
+    () => setPowerCard(retrySet, "P01", "left"),
+    ruleError("POWER_OUT_OF_PLAY"),
+  );
+  const retryActivate: PowerState = {
+    ...removed.state,
+    hand: ["P03"],
+    setPowers: { left: "P01", right: null },
+    currentTurn: removed.state.currentTurn
+      ? {
+          ...removed.state.currentTurn,
+          currentSubPhase: "POWER_ACTIVATE",
+        }
+      : null,
+  };
+  assert.throws(
+    () => activatePowerCard(retryActivate, board(), "P01", undefined, 10),
+    ruleError("POWER_OUT_OF_PLAY"),
+  );
+  assert.throws(
+    () =>
+      assertUniquePowerState({
+        ...removed.state,
+        hand: ["P01"],
+      }),
+    ruleError("DUPLICATE_POWER_STATE"),
+  );
 });
 
 test("P10 completion is distinct from one-time activation", () => {
