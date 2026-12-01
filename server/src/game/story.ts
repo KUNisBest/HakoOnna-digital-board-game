@@ -36,6 +36,8 @@ import type {
   VisitorItemCardVerification,
   VisitorItemUseRequest,
   VisitorItemUseResultView,
+  V10InspectionView,
+  V10PublicResultView,
   WalkieCheckInStatus,
   WalkieCheckInView,
   WalkieMessageView,
@@ -46,6 +48,7 @@ import {
   type BoardState,
   type ShadowSlot,
   connectedRoomIds,
+  publicBoardRooms,
   roomFloor,
   roomName,
 } from "./board.ts";
@@ -95,6 +98,32 @@ export interface PendingVisitorItemUseState {
   wasLie: boolean | null;
   answeredByActionId: string | null;
   result: VisitorItemUseResultView | null;
+}
+
+interface V10InspectionShadowState {
+  shadowId: string;
+  roomId: string;
+  mapTileId: string;
+  label: string | null;
+  labelVerification: "confirmed" | "pending";
+  tiles: Array<{
+    tileId: string;
+    faceUp: boolean;
+  }>;
+}
+
+export interface PendingV10InspectionState {
+  pendingUseId: string;
+  playerId: string;
+  roomId: string;
+  declarationActionId: string;
+  resolvedByActionId: string | null;
+  status: "awaiting_inspection" | "resolved";
+  /** 以下检查内容只通过箱女裁剪视图发送。 */
+  shadows: V10InspectionShadowState[];
+  foundDollMary: boolean;
+  diaryTileIds: string[];
+  publicResult: V10PublicResultView;
 }
 
 export interface PowerInterruptEntryState {
@@ -256,6 +285,7 @@ export interface StoryState {
   powerInterrupt: PowerInterruptState | null;
   visitorActionIntent: VisitorActionIntentState | null;
   pendingVisitorItemUse: PendingVisitorItemUseState | null;
+  v10Inspection: PendingV10InspectionState | null;
   p06ForcedPeek: P06ForcedPeekState | null;
   interruptChain: PowerInterruptEntryState[];
   interruptOriginalActionCancelled: boolean;
@@ -591,6 +621,7 @@ export function createPendingStorySetupState(
     powerInterrupt: null,
     visitorActionIntent: null,
     pendingVisitorItemUse: null,
+    v10Inspection: null,
     p06ForcedPeek: null,
       interruptChain: [],
       interruptOriginalActionCancelled: false,
@@ -1033,7 +1064,8 @@ export function visitorActionView(
     action.type === "move"
       ? action.roomId
       : action.type === "useVisitorItem" &&
-          action.request.kind === "ouija-board"
+          (action.request.kind === "ouija-board" ||
+            action.request.kind === "ventriloquist-doll")
         ? action.request.roomId
         : intent.roomId;
   const shadowId =
@@ -1150,6 +1182,24 @@ export function validateVisitorItemUseRequest(args: {
     return { roomId: currentRoomId, currentRoomId };
   }
 
+  if (cardId === "V10") {
+    if (request.kind !== "ventriloquist-doll") {
+      throw new RuleError(
+        "VISITOR_ITEM_REQUEST_MISMATCH",
+        "Ventriloquist Doll 必须选择一个当前公开地图中的房间。",
+      );
+    }
+    if (
+      !publicBoardRooms().some((room) => room.roomId === request.roomId)
+    ) {
+      throw new RuleError(
+        "V10_ROOM_INVALID",
+        "Ventriloquist Doll 的目标房间必须来自当前公开地图。",
+      );
+    }
+    return { roomId: request.roomId, currentRoomId };
+  }
+
   if (cardId === "V07") {
     if (request.kind !== "letter-from-black-dream") {
       throw new RuleError(
@@ -1192,7 +1242,11 @@ export function createPendingVisitorItemUse(
       "当前声明不是 Visitor Item card 主动作。",
     );
   }
-  if (intent.action.cardId === "V01" || intent.action.cardId === "V07") {
+  if (
+    intent.action.cardId === "V01" ||
+    intent.action.cardId === "V07" ||
+    intent.action.cardId === "V10"
+  ) {
     throw new RuleError(
       "SMARTPHONE_ANSWER_NOT_REQUIRED",
       "该 Visitor Item card 不进入箱女回答阶段。",
@@ -1242,6 +1296,7 @@ export function resolveSmartphoneVisitorItemUse(args: {
     viewedPower: args.viewedPower,
     answer: null,
     timeOfDespairOutcome: null,
+    ventriloquistResult: null,
     message:
       "Smartphone 已结算。仅你收到本次查看的一张 Power；卡牌仍由你持有。",
   };
@@ -1284,6 +1339,7 @@ export function resolveLetterFromBlackDreamVisitorItemUse(args: {
     viewedPower: null,
     answer: null,
     timeOfDespairOutcome: args.outcome,
+    ventriloquistResult: null,
     message:
       args.outcome === "moved"
         ? "Time of Despair 已从 Hako Power 牌堆移到最底部；其他 Power 的相对顺序保持不变。仅你收到本次详细结果。"
@@ -1305,6 +1361,192 @@ export function resolveLetterFromBlackDreamVisitorItemUse(args: {
   return result;
 }
 
+/**
+ * V10 在一次服务器动作中完成房间快照、Mary 判定和全部 Diary 揭示。
+ * 检查快照保留在服务器，公开结果只含强制 Mary 公告与 Diary 编号。
+ */
+export function resolveVentriloquistDollInspection(args: {
+  board: BoardState;
+  story: StoryState;
+  pendingUseId: string;
+  actionId: string;
+}): VisitorItemUseResultView {
+  const intent = requireVisitorActionIntent(args.story);
+  if (
+    intent.action.type !== "useVisitorItem" ||
+    intent.action.cardId !== "V10" ||
+    intent.action.request.kind !== "ventriloquist-doll"
+  ) {
+    throw new RuleError(
+      "VISITOR_ITEM_ACTION_NOT_DECLARED",
+      "当前没有可结算的 Ventriloquist Doll 声明。",
+    );
+  }
+  const { roomId } = intent.action.request;
+  const roomShadows = args.board.shadowSlots.filter(
+    (slot) => slot.roomId === roomId,
+  );
+  if (roomShadows.length === 0) {
+    throw new RuleError(
+      "V10_ROOM_INVALID",
+      "Ventriloquist Doll 的目标房间已经不在当前公开地图上。",
+    );
+  }
+  const allTileIds = roomShadows.flatMap(
+    (slot) => args.story.slots[slot.shadowId] ?? [],
+  );
+  const maryCount = allTileIds.filter(
+    (tileId) => tileId === DOLL_MARY_TILE_ID,
+  ).length;
+  if (maryCount > 1) {
+    throw new RuleError(
+      "DUPLICATE_DOLL_MARY_STATE",
+      "目标房间同时出现多张 Doll Mary，服务器拒绝猜测 V10 结果。",
+    );
+  }
+
+  const shadows: V10InspectionShadowState[] = roomShadows.map((slot) => ({
+    shadowId: slot.shadowId,
+    roomId: slot.roomId,
+    mapTileId: slot.tileId,
+    label: slot.label,
+    labelVerification: slot.labelVerification,
+    tiles: (args.story.slots[slot.shadowId] ?? []).map((tileId) => ({
+      tileId,
+      faceUp: isTileFaceUp(args.story, tileId),
+    })),
+  }));
+  const diaryTileIds = shadows.flatMap((shadow) =>
+    shadow.tiles
+      .map((tile) => tile.tileId)
+      .filter((tileId) => requireTile(tileId).category === "diary"),
+  );
+  const diaryNumbers = diaryTileIds
+    .map(diaryNumber)
+    .filter((number): number is number => number !== null);
+  const foundDollMary = maryCount === 1;
+
+  for (const shadow of roomShadows) {
+    const diaries = (args.story.slots[shadow.shadowId] ?? []).filter(
+      (tileId) => requireTile(tileId).category === "diary",
+    );
+    for (const diaryId of diaries) {
+      revealDiaryTile(args.story, shadow.shadowId, diaryId);
+    }
+  }
+  args.story.safeShadowId = findTileShadow(args.story, SAFE_TILE_ID);
+
+  const diaryDescription =
+    diaryNumbers.length > 0
+      ? `公开揭示 Diary Page ${diaryNumbers.join("、")}`
+      : "没有发现 Diary tile";
+  const maryAnnouncement = foundDollMary ? "I am Mary!" : null;
+  const publicResult: V10PublicResultView = {
+    pendingUseId: args.pendingUseId,
+    roomId,
+    roomName: roomName(roomId),
+    status: "resolved",
+    maryAnnouncement,
+    revealedDiaryTileIds: [...diaryTileIds],
+    revealedDiaryNumbers: diaryNumbers,
+    message: foundDollMary
+      ? `Ventriloquist Doll 检查完成：I am Mary!；${diaryDescription}。`
+      : `Ventriloquist Doll 检查完成：${diaryDescription}。`,
+  };
+  const inspection: PendingV10InspectionState = {
+    pendingUseId: args.pendingUseId,
+    playerId: intent.playerId,
+    roomId,
+    declarationActionId: intent.actionId,
+    resolvedByActionId: args.actionId,
+    status: "resolved",
+    shadows,
+    foundDollMary,
+    diaryTileIds,
+    publicResult,
+  };
+  args.story.v10Inspection = inspection;
+  const result: VisitorItemUseResultView = {
+    pendingUseId: args.pendingUseId,
+    cardId: "V10",
+    cardName: "Ventriloquist Doll",
+    status: "resolved",
+    viewedPower: null,
+    answer: null,
+    timeOfDespairOutcome: null,
+    ventriloquistResult: publicResult,
+    message: publicResult.message,
+  };
+  args.story.pendingVisitorItemUse = {
+    pendingUseId: args.pendingUseId,
+    playerId: intent.playerId,
+    cardId: "V10",
+    declarationActionId: intent.actionId,
+    status: "resolved",
+    request: structuredClone(intent.action.request),
+    trueAnswer: null,
+    submittedAnswer: null,
+    wasLie: null,
+    answeredByActionId: null,
+    result,
+  };
+  return result;
+}
+
+export function v10InspectionView(
+  story: StoryState,
+  viewerId: string,
+  hakoPlayerId: string,
+): V10InspectionView | null {
+  const inspection = story.v10Inspection;
+  if (!inspection || viewerId !== hakoPlayerId) {
+    return null;
+  }
+  return {
+    pendingUseId: inspection.pendingUseId,
+    actionId:
+      inspection.resolvedByActionId ?? inspection.declarationActionId,
+    playerId: inspection.playerId,
+    roomId: inspection.roomId,
+    roomName: roomName(inspection.roomId),
+    status: inspection.status,
+    shadows: inspection.shadows.map((shadow) => ({
+      ...shadow,
+      tiles: shadow.tiles.map((tile) => ({
+        ...publicTile(requireTile(tile.tileId)),
+        faceUp: tile.faceUp,
+      })),
+    })),
+    foundDollMary: inspection.foundDollMary,
+    diaryTiles: inspection.diaryTileIds.map((tileId) => {
+      const shadow = inspection.shadows.find((candidate) =>
+        candidate.tiles.some((tile) => tile.tileId === tileId),
+      );
+      const tile = shadow?.tiles.find(
+        (candidate) => candidate.tileId === tileId,
+      );
+      return {
+        ...publicTile(requireTile(tileId)),
+        faceUp: tile?.faceUp ?? false,
+      };
+    }),
+    maryAnnouncement: inspection.publicResult.maryAnnouncement,
+    revealedDiaryTileIds: [
+      ...inspection.publicResult.revealedDiaryTileIds,
+    ],
+    message:
+      inspection.status === "resolved"
+        ? "箱女已私密查看目标房间全部 Shadow 与真实叠放板块。"
+        : "箱女私密房间检查待处理。",
+  };
+}
+
+export function lastV10PublicResult(
+  story: StoryState,
+): V10PublicResultView | null {
+  return story.v10Inspection?.publicResult ?? null;
+}
+
 export function submitVisitorItemAnswer(args: {
   story: StoryState;
   answer: VisitorItemAnswer;
@@ -1321,6 +1563,8 @@ export function submitVisitorItemAnswer(args: {
   }
   if (
     pending.cardId === "V01" ||
+    pending.cardId === "V07" ||
+    pending.cardId === "V10" ||
     args.answer.kind !== expectedAnswerKind(pending.cardId)
   ) {
     throw new RuleError(
@@ -1344,6 +1588,7 @@ export function submitVisitorItemAnswer(args: {
     viewedPower: null,
     answer: structuredClone(args.answer),
     timeOfDespairOutcome: null,
+    ventriloquistResult: null,
     message:
       pending.cardId === "V02"
         ? "Dowsing Rod 问答已结算。楼层回答只发送给使用者。"
@@ -1371,6 +1616,8 @@ export function visitorItemQuestionView(args: {
     !pending ||
     pending.status !== "awaiting_hako_answer" ||
     pending.cardId === "V01" ||
+    pending.cardId === "V07" ||
+    pending.cardId === "V10" ||
     args.viewerId !== args.hakoPlayerId
   ) {
     return null;
@@ -3300,8 +3547,7 @@ export function peekShadow(
       : "发现 Hakobito：该访客死亡。";
   } else if (diary) {
     message = "发现日记页，已放入日记收藏。";
-    removeTilesAndReplace(story, shadowId, [diary.id]);
-    story.diaryTiles.push(diary.id);
+    revealDiaryTile(story, shadowId, diary.id);
   } else if (secretExit) {
     if (hasCarried(story, playerId, KEY_RING_TILE_ID)) {
       story.faceUp[shadowId] = true;
@@ -3920,6 +4166,44 @@ function removeTilesAndReplace(
   if (emptyTileId && story.slots[shadowId]?.[0] === emptyTileId) {
     story.tileFaceUp[emptyTileId] = false;
   }
+}
+
+/**
+ * V10 的 Diary 核心：只移除实际发现的 Diary，并在同一栈位置放入
+ * 面朝下 Empty。仍有其他叠放板块时保持其相对顺序与原朝向。
+ */
+function revealDiaryTile(
+  story: StoryState,
+  shadowId: string,
+  diaryTileId: string,
+): void {
+  const tileIds = [...(story.slots[shadowId] ?? [])];
+  const diaryIndex = tileIds.indexOf(diaryTileId);
+  if (diaryIndex < 0) {
+    throw new RuleError(
+      "V10_DIARY_TILE_MISSING",
+      "Diary tile 在检查提交前已离开原 Shadow。",
+    );
+  }
+  tileIds.splice(diaryIndex, 1);
+  const emptyTileId = story.emptyTileIds.shift();
+  if (emptyTileId) {
+    tileIds.splice(diaryIndex, 0, emptyTileId);
+    story.tileFaceUp[emptyTileId] = false;
+  }
+  delete story.tileFaceUp[diaryTileId];
+  story.slots[shadowId] = tileIds;
+  story.faceUp[shadowId] = tileIds.some((tileId) =>
+    isTileFaceUp(story, tileId),
+  );
+  if (!story.diaryTiles.includes(diaryTileId)) {
+    story.diaryTiles.push(diaryTileId);
+  }
+}
+
+function diaryNumber(tileId: string): number | null {
+  const match = /^ST-DIARY-(\d{2})$/.exec(tileId);
+  return match?.[1] ? Number(match[1]) : null;
 }
 
 function isTileFaceUp(

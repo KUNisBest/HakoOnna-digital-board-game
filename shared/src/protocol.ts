@@ -67,7 +67,13 @@ const visitorItemCardIdSchema = z
   .string()
   .trim()
   .regex(/^V(?:0[1-9]|1[0-3])$/, "目标 Visitor Item card 无效。");
-const visitorItemActionCardIdSchema = z.enum(["V01", "V02", "V03", "V07"]);
+const visitorItemActionCardIdSchema = z.enum([
+  "V01",
+  "V02",
+  "V03",
+  "V07",
+  "V10",
+]);
 const floorSchema = z.enum(["basement", "first", "second"]);
 const powerCardIdSchema = z
   .string()
@@ -119,6 +125,12 @@ const visitorItemUseRequestSchema = z.discriminatedUnion("kind", [
     })
     .strict(),
   z.object({ kind: z.literal("letter-from-black-dream") }).strict(),
+  z
+    .object({
+      kind: z.literal("ventriloquist-doll"),
+      roomId: roomIdSchema,
+    })
+    .strict(),
 ]);
 
 export const visitorItemAnswerSchema = z.discriminatedUnion("kind", [
@@ -161,7 +173,9 @@ export const visitorDeclaredActionSchema = z.discriminatedUnion("type", [
             ? "dowsing-rod"
             : action.cardId === "V03"
               ? "ouija-board"
-              : "letter-from-black-dream";
+              : action.cardId === "V07"
+                ? "letter-from-black-dream"
+                : "ventriloquist-doll";
       if (!action.request.kind.startsWith(expectedKind)) {
         context.addIssue({
           code: "custom",
@@ -176,6 +190,16 @@ export const visitorDeclaredActionSchema = z.discriminatedUnion("type", [
         context.addIssue({
           code: "custom",
           message: "Letter from the Black Dream 不需要额外目标。",
+          path: ["request", "kind"],
+        });
+      }
+      if (
+        action.cardId === "V10" &&
+        action.request.kind !== "ventriloquist-doll"
+      ) {
+        context.addIssue({
+          code: "custom",
+          message: "Ventriloquist Doll 必须选择一个公开房间。",
           path: ["request", "kind"],
         });
       }

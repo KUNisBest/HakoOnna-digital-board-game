@@ -13,6 +13,7 @@ import {
   visiblePowerCardAsset,
   visitorItemCardAsset,
 } from "./visitorItemAssets.ts";
+import { storyTileFrontAsset } from "./storyTileAssets.ts";
 
 export function VisitorItemsPanel({
   snapshot,
@@ -32,6 +33,7 @@ export function VisitorItemsPanel({
     "set-left" | "set-right" | `hand-${number}` | null
   >(null);
   const [ouijaRoomId, setOuijaRoomId] = useState<string | null>(null);
+  const [v10RoomId, setV10RoomId] = useState<string | null>(null);
   const [zoomedPower, setZoomedPower] = useState<PowerCardSnapshot | null>(
     null,
   );
@@ -40,6 +42,7 @@ export function VisitorItemsPanel({
     setSelectedCardId(null);
     setSmartphoneSource(null);
     setOuijaRoomId(null);
+    setV10RoomId(null);
   }, [snapshot.revision]);
 
   const ownCards = useMemo(
@@ -49,19 +52,35 @@ export function VisitorItemsPanel({
           card.id === "V01" ||
           card.id === "V02" ||
           card.id === "V03" ||
-          card.id === "V07",
+          card.id === "V07" ||
+          card.id === "V10",
       ),
     [snapshot.yourVisitorItemCards],
   );
-  const targetRooms = useMemo(
+  const ouijaRooms = useMemo(
     () =>
       snapshot.board?.rooms.filter((room) =>
         availability?.ouijaBoardRoomIds.includes(room.roomId),
       ) ?? [],
     [availability?.ouijaBoardRoomIds, snapshot.board?.rooms],
   );
+  const v10Rooms = useMemo(
+    () =>
+      snapshot.board?.rooms.filter((room) =>
+        availability?.ventriloquistRoomIds.includes(room.roomId),
+      ) ?? [],
+    [availability?.ventriloquistRoomIds, snapshot.board?.rooms],
+  );
+  const inspection = snapshot.v10Inspection;
+  const publicV10Result = snapshot.lastV10Result;
 
-  if ((!availability || ownCards.length === 0) && !question && !result) {
+  if (
+    (!availability || ownCards.length === 0) &&
+    !question &&
+    !result &&
+    !inspection &&
+    !publicV10Result
+  ) {
     return null;
   }
 
@@ -72,6 +91,7 @@ export function VisitorItemsPanel({
     selectedCardId,
     smartphoneSource,
     ouijaRoomId,
+    v10RoomId,
   });
 
   return (
@@ -108,6 +128,7 @@ export function VisitorItemsPanel({
                     );
                     setSmartphoneSource(null);
                     setOuijaRoomId(null);
+                    setV10RoomId(null);
                   }}
                 >
                   <img
@@ -189,7 +210,7 @@ export function VisitorItemsPanel({
             <div className="visitor-item-target">
               <p className="eyebrow">OUIJA BOARD · 选择一个公开房间</p>
               <div className="visitor-item-room-grid">
-                {targetRooms.map((room) => (
+                {ouijaRooms.map((room) => (
                   <button
                     key={room.roomId}
                     type="button"
@@ -219,6 +240,32 @@ export function VisitorItemsPanel({
             </p>
           ) : null}
 
+          {selectedCardId === "V10" ? (
+            <div className="visitor-item-target">
+              <p className="eyebrow">
+                VENTRILOQUIST DOLL · 选择一个公开房间
+              </p>
+              <p className="visitor-item-v10-boundary">
+                使用者不必位于目标房间。箱女会私密查看该房间全部真实板块；
+                只公开 <strong>I am Mary!</strong> 与已揭示的 Diary 编号。
+              </p>
+              <div className="visitor-item-room-grid">
+                {v10Rooms.map((room) => (
+                  <button
+                    key={room.roomId}
+                    type="button"
+                    className={v10RoomId === room.roomId ? "selected" : ""}
+                    aria-pressed={v10RoomId === room.roomId}
+                    onClick={() => setV10RoomId(room.roomId)}
+                  >
+                    <strong>{room.name}</strong>
+                    <span>{room.subtitle}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
           {selectedOption ? (
             <div className="visitor-item-confirm">
               <p>
@@ -226,7 +273,9 @@ export function VisitorItemsPanel({
                   ? "先选择 Set Power 位置或一张不公开的手牌位置。"
                   : selectedCardId === "V03" && !ouijaRoomId
                     ? "先选择一个公开房间。"
-                    : "确认后只进入公开声明；箱女结束中断链后，服务器重新校验并结算。"}
+                    : selectedCardId === "V10" && !v10RoomId
+                      ? "先选择一个公开房间。"
+                      : "确认后只进入公开声明；箱女结束中断链后，服务器重新校验并结算。"}
               </p>
               <button
                 type="button"
@@ -268,7 +317,7 @@ export function VisitorItemsPanel({
         />
       ) : null}
 
-      {result ? (
+      {result && result.cardId !== "V10" ? (
         <div className="visitor-item-result" aria-live="polite">
           <div>
             <p className="eyebrow">VISITOR ITEM RESULT · 仅你可见</p>
@@ -299,6 +348,10 @@ export function VisitorItemsPanel({
           ) : null}
         </div>
       ) : null}
+
+      {publicV10Result ? <V10PublicResult result={publicV10Result} /> : null}
+
+      {inspection ? <V10InspectionPanel inspection={inspection} /> : null}
 
       {zoomedPower ? (
         <div
@@ -391,6 +444,7 @@ function buildRequest(args: {
     | `hand-${number}`
     | null;
   ouijaRoomId: string | null;
+  v10RoomId: string | null;
 }): VisitorItemUseRequest | null {
   if (args.selectedCardId === "V01") {
     if (args.smartphoneSource === "set-left") {
@@ -416,7 +470,120 @@ function buildRequest(args: {
   if (args.selectedCardId === "V07") {
     return { kind: "letter-from-black-dream" };
   }
+  if (args.selectedCardId === "V10" && args.v10RoomId) {
+    return { kind: "ventriloquist-doll", roomId: args.v10RoomId };
+  }
   return null;
+}
+
+function V10PublicResult({
+  result,
+}: {
+  result: NonNullable<RoomSnapshot["lastV10Result"]>;
+}) {
+  return (
+    <section className="visitor-item-result v10-public-result" aria-live="polite">
+      <div>
+        <p className="eyebrow">VENTRILOQUIST DOLL · PUBLIC RESULT</p>
+        <h3>{result.roomName}</h3>
+        {result.maryAnnouncement ? (
+          <strong className="v10-mary-announcement">
+            {result.maryAnnouncement}
+          </strong>
+        ) : null}
+        {result.revealedDiaryNumbers.length > 0 ? (
+          <div className="v10-diary-result">
+            <span>已揭示 Diary</span>
+            <strong>
+              {result.revealedDiaryNumbers
+                .map((number) => `Page ${number}`)
+                .join(" · ")}
+            </strong>
+          </div>
+        ) : null}
+        <p>{result.message}</p>
+      </div>
+    </section>
+  );
+}
+
+function V10InspectionPanel({
+  inspection,
+}: {
+  inspection: NonNullable<RoomSnapshot["v10Inspection"]>;
+}) {
+  return (
+    <section className="v10-inspection">
+      <div className="v10-inspection-heading">
+        <div>
+          <p className="eyebrow">HAKO ONNA ONLY · V10 PRIVATE INSPECTION</p>
+          <h3>{inspection.roomName} 全部板块</h3>
+          <p>
+            以下内容只发送给箱女。普通访客不会收到 Shadow、板块或其他检查详情。
+          </p>
+        </div>
+        {inspection.maryAnnouncement ? (
+          <strong className="v10-mary-announcement">
+            {inspection.maryAnnouncement}
+          </strong>
+        ) : null}
+      </div>
+      <div className="v10-shadow-grid">
+        {inspection.shadows.map((shadow, shadowIndex) => (
+          <article key={shadow.shadowId} className="v10-shadow-card">
+            <header>
+              <span>Shadow {shadowIndex + 1}</span>
+              <strong>{shadow.label ?? "未确认位置名称"}</strong>
+            </header>
+            {shadow.tiles.length === 0 ? (
+              <p className="v10-empty-shadow">空 Shadow</p>
+            ) : (
+              <div className="v10-stack">
+                {shadow.tiles.map((tile, tileIndex) => {
+                  const image = storyTileFrontAsset(tile.id);
+                  const special =
+                    tile.id === "ST-ITEM-05" || tile.category === "diary";
+                  return (
+                    <div
+                      key={tile.id}
+                      className={`v10-inspected-tile${
+                        special ? " special" : ""
+                      }`}
+                    >
+                      {image ? (
+                        <img src={image} alt={`${tile.displayName} 正面`} />
+                      ) : null}
+                      <div>
+                        <small>
+                          STACK {tileIndex + 1} · {tile.category}
+                        </small>
+                        <strong>{tile.displayName}</strong>
+                        <span>{tile.id} · {tile.faceUp ? "正面" : "背面"}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </article>
+        ))}
+      </div>
+      <div
+        className={`v10-diary-result${
+          inspection.diaryTiles.length === 0 ? " empty" : ""
+        }`}
+      >
+        <span>本次公开揭示</span>
+        <strong>
+          {inspection.diaryTiles.length > 0
+            ? inspection.diaryTiles
+                .map((tile) => tile.displayName)
+                .join(" · ")
+            : "没有 Diary tile"}
+        </strong>
+      </div>
+    </section>
+  );
 }
 
 function answerLabel(answer: VisitorItemAnswer): string {

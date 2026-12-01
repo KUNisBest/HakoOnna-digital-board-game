@@ -47,6 +47,8 @@ import type {
   VisitorItemQuestionView,
   VisitorItemUseResultView,
   VisitorItemCardSnapshot,
+  V10InspectionView,
+  V10PublicResultView,
 } from "@hako/shared";
 
 import {
@@ -142,6 +144,7 @@ import {
   interruptVisitorActionWithP06,
   lastDangerousItemUse,
   lastVisitorItemUseView,
+  lastV10PublicResult,
   lastPeekView,
   moveHakoOnna,
   moveHakobito,
@@ -171,6 +174,7 @@ import {
   resolvePendingPeek,
   resolveP07Steal,
   resolveSmartphoneVisitorItemUse,
+  resolveVentriloquistDollInspection,
   recordFireExtinguisherResult,
   recordSameRoomDangerousUse,
   safeAttemptView,
@@ -188,6 +192,7 @@ import {
   visitorActionView,
   visitorItemCards,
   visitorItemQuestionView,
+  v10InspectionView,
   walkieCheckInViewForPlayer,
   weaknessTileOptions,
   type StoryState,
@@ -1351,6 +1356,12 @@ export class RoomManager {
     const previousPhase = room.game.phase;
     room.game = result.state;
     if (!result.duplicate) {
+      if (
+        action.type === "turn.endVisitor" ||
+        action.type === "turn.endHakoOnna"
+      ) {
+        room.story.v10Inspection = null;
+      }
       if (room.game.phase === "FIRE_EXTINGUISHER_RESPONSE") {
         room.story.powerInterrupt = null;
         this.#openFireExtinguisherResponse(room, action.actionId);
@@ -3045,6 +3056,17 @@ export class RoomManager {
         "当前没有可结算的 Visitor Item card 声明。",
       );
     }
+    const declaringPlayer = this.#requirePlayer(room, playerId);
+    if (
+      declaringPlayer.role !== "visitor" ||
+      currentVisitorId(room.game) !== playerId ||
+      room.board.mainActionUsed
+    ) {
+      throw new RuleError(
+        "VISITOR_ITEM_ACTION_INVALIDATED",
+        "使用者状态、当前访客或未使用主动作条件已经失效，本次物品不结算。",
+      );
+    }
     const nextBoard = structuredClone(room.board);
     const nextStory = structuredClone(room.story);
     let nextGame = structuredClone(room.game);
@@ -3065,7 +3087,7 @@ export class RoomManager {
     });
     const player = this.#requirePlayer(room, playerId);
 
-    if (nextBoard.hakoRoomId === target.roomId) {
+    if (nextBoard.hakoRoomId === target.currentRoomId) {
       const hakoShadowId = nextStory.hakoShadowId;
       if (!hakoShadowId) {
         throw new RuleError(
@@ -3107,7 +3129,40 @@ export class RoomManager {
     }
 
     const pendingUseId = randomUUID();
-    if (intent.action.cardId === "V07") {
+    if (intent.action.cardId === "V10") {
+      const result = resolveVentriloquistDollInspection({
+        board: nextBoard,
+        story: nextStory,
+        pendingUseId,
+        actionId,
+      });
+      markVisitorActionResolved(nextStory);
+      nextBoard.mainActionUsed = true;
+      nextGame.phase = "VISITOR_MAIN_ACTION";
+      this.#appendLog(
+        room,
+        `${player.displayName} 使用了 Ventriloquist Doll，检查 ${roomName(
+          result.ventriloquistResult?.roomId ?? target.roomId,
+        )}。`,
+      );
+      if (result.ventriloquistResult?.maryAnnouncement) {
+        this.#appendLog(
+          room,
+          result.ventriloquistResult.maryAnnouncement,
+        );
+      }
+      if (
+        result.ventriloquistResult &&
+        result.ventriloquistResult.revealedDiaryNumbers.length > 0
+      ) {
+        this.#appendLog(
+          room,
+          `公开揭示 Diary Page ${result.ventriloquistResult.revealedDiaryNumbers.join(
+            "、",
+          )}。`,
+        );
+      }
+    } else if (intent.action.cardId === "V07") {
       const resolution = moveTimeOfDespairToBottom(nextPowers);
       if (resolution.outcome === "absent-pending") {
         throw new RuleError(
@@ -3921,11 +3976,22 @@ export class RoomManager {
           ? "Dowsing Rod"
           : action.cardId === "V03"
             ? "Ouija Board"
-            : "Letter from the Black Dream";
+            : action.cardId === "V07"
+              ? "Letter from the Black Dream"
+              : "Ventriloquist Doll";
     if (action.request.kind === "ouija-board") {
       this.#appendLog(
         room,
         `${name} 声明使用 Ouija Board 并询问 ${roomName(action.request.roomId)}。`,
+      );
+      return;
+    }
+    if (action.request.kind === "ventriloquist-doll") {
+      this.#appendLog(
+        room,
+        `${name} 声明使用 Ventriloquist Doll 检查 ${roomName(
+          action.request.roomId,
+        )}。`,
       );
       return;
     }
@@ -4009,6 +4075,7 @@ export class RoomManager {
       viewerId,
       room.game.visitorOrder,
     );
+    const v10RoomIds = publicBoardRooms().map((entry) => entry.roomId);
     return {
       cards: [
         {
@@ -4049,6 +4116,13 @@ export class RoomManager {
             ? "你没有 Letter from the Black Dream。"
             : "把 Hako Power 牌堆中的 Time of Despair 移到牌堆底部；不需要选择目标。",
         },
+        {
+          cardId: "V10",
+          canUse: owns("V10") && v10RoomIds.length > 0,
+          reason: !owns("V10")
+            ? "你没有 Ventriloquist Doll。"
+            : "选择一个公开房间；箱女私密检查该房间全部板块，只公开 Mary 公告和 Diary 结果。",
+        },
       ],
       setPowerSlots: {
         left: room.powers.setPowers.left !== null,
@@ -4058,8 +4132,9 @@ export class RoomManager {
       ouijaBoardRoomIds: hasSameRoomVisitor
         ? publicBoardRooms().map((entry) => entry.roomId)
         : [],
+      ventriloquistRoomIds: owns("V10") ? v10RoomIds : [],
       message:
-        "V01–V03 与 V07 使用会先公开声明；箱女可在中断链结束后重新校验。",
+        "V01–V03、V07 与 V10 使用会先公开声明；箱女可在中断链结束后重新校验。",
     };
   }
 
@@ -5043,6 +5118,9 @@ export class RoomManager {
       playerId,
     );
     clearVisitorItemUseForPlayer(story, playerId);
+    if (story.v10Inspection?.playerId === playerId) {
+      story.v10Inspection = null;
+    }
     story.pendingSafe = null;
     createHakobitoFromDeath(board, story, playerId, deathShadowId);
     delete board.positions[playerId];
@@ -5198,6 +5276,8 @@ export class RoomManager {
     let visitorItemAction: VisitorItemActionAvailabilityView | null = null;
     let visitorItemQuestion: VisitorItemQuestionView | null = null;
     let lastVisitorItemUse: VisitorItemUseResultView | null = null;
+    let v10Inspection: V10InspectionView | null = null;
+    let lastV10Result: V10PublicResultView | null = null;
     let walkieCheckIn: RoomSnapshot["walkieCheckIn"] = null;
     let forcedPeek: P06ForcedPeekView | null = null;
     let yourVisitorItemCards: RoomSnapshot["yourVisitorItemCards"] = [];
@@ -5477,6 +5557,12 @@ export class RoomManager {
         room.story,
         viewerId,
       );
+      v10Inspection = v10InspectionView(
+        room.story,
+        viewerId,
+        room.game.hakoOnnaId,
+      );
+      lastV10Result = lastV10PublicResult(room.story);
       walkieCheckIn = walkieCheckInViewForPlayer(
         room.story,
         viewerId,
@@ -5652,6 +5738,8 @@ export class RoomManager {
       visitorItemAction,
       visitorItemQuestion,
       lastVisitorItemUse,
+      v10Inspection,
+      lastV10Result,
       walkieCheckIn,
       forcedPeek,
       yourVisitorItemCards,
@@ -5885,7 +5973,9 @@ function visitorDeclarationSignature(
           ? `ouija:${action.request.roomId}`
           : action.request.kind === "dowsing-rod"
             ? "dowsing-rod"
-            : "letter-from-black-dream";
+            : action.request.kind === "letter-from-black-dream"
+              ? "letter-from-black-dream"
+              : `ventriloquist:${action.request.roomId}`;
   return `use-visitor-item:${action.cardId}:${request}`;
 }
 

@@ -3420,7 +3420,9 @@ function visitorActionViewLabel(
   if (declaration.visitorItemCardId) {
     return declaration.visitorItemCardId === "V03"
       ? `声明使用 Ouija Board 询问 ${declaration.roomName}`
-      : `声明使用 ${declaration.itemName ?? declaration.visitorItemCardId}`;
+      : declaration.visitorItemCardId === "V10"
+        ? `声明使用 Ventriloquist Doll 检查 ${declaration.roomName}`
+        : `声明使用 ${declaration.itemName ?? declaration.visitorItemCardId}`;
   }
   return `声明使用 ${declaration.itemName ?? "物品"} 对 ${declaration.roomName} 的 ${target ?? "一个 Shadow"}`;
 }

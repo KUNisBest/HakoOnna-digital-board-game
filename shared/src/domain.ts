@@ -115,7 +115,12 @@ export interface PeekResultView {
 }
 
 export type VisitorDeclaredActionType = "move" | "peek" | "use-item";
-export type VisitorItemActionCardId = "V01" | "V02" | "V03" | "V07";
+export type VisitorItemActionCardId =
+  | "V01"
+  | "V02"
+  | "V03"
+  | "V07"
+  | "V10";
 export type VisitorItemFloor = "basement" | "first" | "second";
 
 export type VisitorItemUseRequest =
@@ -136,6 +141,10 @@ export type VisitorItemUseRequest =
     }
   | {
       kind: "letter-from-black-dream";
+    }
+  | {
+      kind: "ventriloquist-doll";
+      roomId: string;
     };
 
 export type VisitorItemAnswer =
@@ -198,6 +207,7 @@ export interface VisitorItemActionAvailabilityView {
   };
   handCardCount: number;
   ouijaBoardRoomIds: string[];
+  ventriloquistRoomIds: string[];
   message: string;
 }
 
@@ -227,6 +237,50 @@ export interface VisitorItemUseResultView {
     | "moved"
     | "already-at-bottom"
     | null;
+  ventriloquistResult: V10PublicResultView | null;
+  message: string;
+}
+
+export interface V10InspectedTileView extends StoryTileSnapshot {
+  faceUp: boolean;
+}
+
+export interface V10InspectedShadowView {
+  shadowId: string;
+  roomId: string;
+  mapTileId: string;
+  label: string | null;
+  labelVerification: "confirmed" | "pending";
+  tiles: V10InspectedTileView[];
+}
+
+/**
+ * V10 的完整检查结果只发送给箱女。公开结果另行裁剪，不能复用本结构。
+ */
+export interface V10InspectionView {
+  pendingUseId: string;
+  actionId: string;
+  playerId: string;
+  roomId: string;
+  roomName: string;
+  status: "awaiting_inspection" | "resolved";
+  shadows: V10InspectedShadowView[];
+  foundDollMary: boolean;
+  diaryTiles: V10InspectedTileView[];
+  maryAnnouncement: "I am Mary!" | null;
+  revealedDiaryTileIds: string[];
+  message: string;
+}
+
+/** 所有玩家可见的 V10 结果，不包含 Mary/其他板块的真实 Shadow。 */
+export interface V10PublicResultView {
+  pendingUseId: string;
+  roomId: string;
+  roomName: string;
+  status: "awaiting_inspection" | "resolved";
+  maryAnnouncement: "I am Mary!" | null;
+  revealedDiaryTileIds: string[];
+  revealedDiaryNumbers: number[];
   message: string;
 }
 
@@ -779,6 +833,10 @@ export interface RoomSnapshot {
   visitorItemQuestion: VisitorItemQuestionView | null;
   /** 仅使用者本人保留的最近一次物品结果。 */
   lastVisitorItemUse: VisitorItemUseResultView | null;
+  /** 仅箱女可见的 V10 目标房间完整真实检查。 */
+  v10Inspection: V10InspectionView | null;
+  /** V10 成功检查后的公开结果；秘密板块与 Mary Shadow 不在其中。 */
+  lastV10Result: V10PublicResultView | null;
   /** Walkie Talkie Check In 只发送给两名参与者。 */
   walkieCheckIn: WalkieCheckInView | null;
   /** P06 强制 Peek 的公开等待状态；调查结果仍只走 lastPeek/pendingPeek。 */
