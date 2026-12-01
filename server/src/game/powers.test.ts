@@ -18,6 +18,7 @@ import {
   doorBarrierCandidates,
   finishPowerTurn,
   hakoMoveRules,
+  moveTimeOfDespairToBottom,
   powerCardSnapshot,
   p10StateView,
   screamPower,
@@ -116,6 +117,58 @@ test("the normal Power deck contains P01-P10 and puts Time of Despair at the bot
   assert.equal(state.drawPile.at(-1), "T01");
   assert.deepEqual(state.hand, []);
   assert.deepEqual(state.setPowers, { left: null, right: null });
+});
+
+test("V07 moves a middle Time of Despair to the bottom without reordering others", () => {
+  const state = createPowerState({
+    shuffle: (values) => [...values],
+  });
+  const mixed = {
+    ...state,
+    drawPile: ["P03", "T01", "P01", "P02"],
+  };
+  const resolution = moveTimeOfDespairToBottom(mixed);
+  assert.equal(resolution.outcome, "moved");
+  assert.deepEqual(resolution.state.drawPile, ["P03", "P01", "P02", "T01"]);
+  assert.deepEqual(mixed.drawPile, ["P03", "T01", "P01", "P02"]);
+});
+
+test("V07 reports an already-bottom Time of Despair without changing the deck", () => {
+  const state = createPowerState({
+    shuffle: (values) => [...values],
+  });
+  const mixed = {
+    ...state,
+    drawPile: ["P03", "P01", "T01"],
+  };
+  const resolution = moveTimeOfDespairToBottom(mixed);
+  assert.equal(resolution.outcome, "already-at-bottom");
+  assert.deepEqual(resolution.state.drawPile, mixed.drawPile);
+});
+
+test("V07 reports absent and duplicate Time of Despair state without mutation", () => {
+  const state = createPowerState({
+    shuffle: (values) => [...values],
+  });
+  const absent = {
+    ...state,
+    drawPile: ["P01", "P02"],
+  };
+  assert.equal(moveTimeOfDespairToBottom(absent).outcome, "absent-pending");
+  assert.deepEqual(
+    moveTimeOfDespairToBottom(absent).state.drawPile,
+    ["P01", "P02"],
+  );
+
+  const duplicate = {
+    ...state,
+    drawPile: ["T01", "P01", "T01"],
+  };
+  assert.equal(moveTimeOfDespairToBottom(duplicate).outcome, "invalid");
+  assert.deepEqual(
+    moveTimeOfDespairToBottom(duplicate).state.drawPile,
+    ["T01", "P01", "T01"],
+  );
 });
 
 test("production initial Power setup waits for one of three private candidates", () => {

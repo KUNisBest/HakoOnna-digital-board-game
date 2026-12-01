@@ -12,6 +12,7 @@ import {
   createP04RoomPreview,
   createHakobitoFromDeath,
   createHakobitoMovePreview,
+  createWalkieCheckIn,
   createStoryState,
   discardCarriedTiles,
   lastPeekView,
@@ -21,6 +22,8 @@ import {
   placeHakoStart,
   publicShadows,
   resolvePendingPeek,
+  respondToWalkieCheckIn,
+  reconcileWalkieCheckIns,
   safeAttemptView,
   setHakoPreviewRoom,
   setHakobitoPreviewRoom,
@@ -1321,4 +1324,31 @@ test("death discards all carried tiles and returns what becomes public", () => {
     ["Doll Mary"],
   );
   assert.deepEqual(carriedTiles(story, "v1"), []);
+});
+
+test("Walkie Check In is invalidated when its available phase closes", () => {
+  const { story } = setup();
+  story.visitorItemCards.v1 = ["V08"];
+  story.visitorItemCards.v2 = ["V08"];
+  const checkIn = createWalkieCheckIn(story, {
+    checkInId: "00000000-0000-4000-8000-000000000001",
+    initiatorPlayerId: "v1",
+    targetPlayerId: "v2",
+    createdAtTurnId: "turn-1",
+    createdAt: 1,
+  });
+  respondToWalkieCheckIn(
+    story,
+    checkIn.checkInId,
+    "v2",
+    true,
+    2,
+  );
+  assert.equal(checkIn.status, "active");
+  reconcileWalkieCheckIns(story, {
+    aliveVisitorIds: ["v1", "v2", "v3"],
+    canRemainAvailable: false,
+  });
+  assert.equal(checkIn.status, "invalid");
+  assert.match(checkIn.invalidReason ?? "", /回合阶段/);
 });

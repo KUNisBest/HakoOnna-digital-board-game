@@ -5,9 +5,11 @@ import type {
   GameActionPayload,
   RoomSnapshot,
   StoryTileSnapshot,
+  VisitorItemCardSnapshot,
 } from "@hako/shared";
 
 import { storyTileFrontAsset } from "./storyTileAssets.ts";
+import { visitorItemCardAsset } from "./visitorItemAssets.ts";
 
 type FreeActionMode = "show" | "offer" | "request" | "discard" | null;
 
@@ -25,12 +27,16 @@ export function FreeActionsPanel({
   const [selectedTileId, setSelectedTileId] = useState<string | null>(null);
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const [selectedShadowId, setSelectedShadowId] = useState<string | null>(null);
+  const [walkieTargetId, setWalkieTargetId] = useState<string | null>(null);
+  const [walkieMessage, setWalkieMessage] = useState("");
 
   useEffect(() => {
     setMode(null);
     setSelectedTileId(null);
     setSelectedPlayerId(null);
     setSelectedShadowId(null);
+    setWalkieTargetId(null);
+    setWalkieMessage("");
   }, [snapshot.revision]);
 
   const ownTiles = useMemo(() => {
@@ -69,6 +75,10 @@ export function FreeActionsPanel({
     snapshot.p08Binding?.status === "active" &&
     snapshot.p08Binding.recipientPlayerId === snapshot.you.playerId &&
     snapshot.yourTiles.some((tile) => tile.id === "ST-ITEM-05");
+  const hasWalkieAction =
+    (availability.walkieCheckInTargets.length > 0 ||
+      snapshot.walkieCheckIn !== null) &&
+    snapshot.walkieCheckIn?.canSend !== false;
 
   function resetSelection(nextMode: FreeActionMode) {
     setMode(nextMode);
@@ -82,17 +92,21 @@ export function FreeActionsPanel({
       <div className="free-actions-heading">
         <div>
           <p className="eyebrow">FREE ACTIONS · 不消耗主动作</p>
-          <h3>同房板块行动</h3>
+          <h3>免费行动</h3>
           <p>{availability.message}</p>
         </div>
         <span
           className={`free-actions-state ${
-            availability.canExchange || availability.canDiscard
+            availability.canExchange ||
+            availability.canDiscard ||
+            hasWalkieAction
               ? "available"
               : ""
           }`}
         >
-          {availability.canExchange || availability.canDiscard
+          {availability.canExchange ||
+          availability.canDiscard ||
+          hasWalkieAction
             ? "可操作"
             : "仅语音信息"}
         </span>
@@ -104,6 +118,16 @@ export function FreeActionsPanel({
           ? "你是当前访客"
           : "当前为同房协助"}
       </p>
+
+      <WalkieTalkiePanel
+        snapshot={snapshot}
+        busy={busy}
+        targetId={walkieTargetId}
+        message={walkieMessage}
+        onTarget={setWalkieTargetId}
+        onMessage={setWalkieMessage}
+        onAction={onAction}
+      />
 
       {maryLocked ? (
         <p className="free-actions-lock">
@@ -376,6 +400,282 @@ export function FreeActionsPanel({
       ) : null}
     </section>
   );
+}
+
+function WalkieTalkiePanel({
+  snapshot,
+  busy,
+  targetId,
+  message,
+  onTarget,
+  onMessage,
+  onAction,
+}: {
+  snapshot: RoomSnapshot;
+  busy: boolean;
+  targetId: string | null;
+  message: string;
+  onTarget: (playerId: string) => void;
+  onMessage: (message: string) => void;
+  onAction: (action: GameActionPayload) => void;
+}) {
+  const targets = snapshot.freeAction?.walkieCheckInTargets ?? [];
+  const checkIn = snapshot.walkieCheckIn;
+  if (targets.length === 0 && !checkIn) {
+    return null;
+  }
+
+  return (
+    <section className="walkie-panel" aria-label="Walkie Talkie Check In">
+      <div className="walkie-heading">
+        <div>
+          <p className="eyebrow">WALKIE TALKIE · PRIVATE CHECK IN</p>
+          <h4>跨房间私密联络</h4>
+          <p>
+            {checkIn?.message ??
+              "卡面不要求同房。只有双方当前持有 Walkie Talkie 时才能邀请、确认与展示合法持有物。"}
+          </p>
+        </div>
+        {checkIn ? (
+          <span className={`walkie-status status-${checkIn.status}`}>
+            {walkieStatusLabel(checkIn.status)}
+          </span>
+        ) : null}
+      </div>
+
+      {!checkIn && targets.length > 0 ? (
+        <div className="walkie-invite">
+          <div className="walkie-targets">
+            {targets.map((target) => (
+              <button
+                key={target.playerId}
+                type="button"
+                className={targetId === target.playerId ? "selected" : ""}
+                disabled={busy || !target.connected}
+                aria-pressed={targetId === target.playerId}
+                onClick={() => onTarget(target.playerId)}
+              >
+                <strong>{target.displayName}</strong>
+                <span>{target.connected ? "持有 Walkie Talkie" : "已离线"}</span>
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="primary-button compact"
+            disabled={busy || !targetId}
+            onClick={() =>
+              targetId &&
+              onAction({
+                type: "visitor.freeAction.offerWalkieCheckIn",
+                targetPlayerId: targetId,
+                actionId: newActionId(),
+              })
+            }
+          >
+            发起 Check In
+          </button>
+        </div>
+      ) : null}
+
+      {checkIn ? (
+        <>
+          {checkIn.status === "pending" ? (
+            <div className="walkie-pending-actions">
+              {checkIn.canAccept ? (
+                <button
+                  type="button"
+                  className="primary-button compact"
+                  disabled={busy}
+                  onClick={() =>
+                    onAction({
+                      type: "visitor.freeAction.respondWalkieCheckIn",
+                      checkInId: checkIn.checkInId,
+                      accept: true,
+                      actionId: newActionId(),
+                    })
+                  }
+                >
+                  接受并打开私密会话
+                </button>
+              ) : null}
+              {checkIn.canDecline ? (
+                <button
+                  type="button"
+                  className="secondary-button compact"
+                  disabled={busy}
+                  onClick={() =>
+                    onAction({
+                      type: "visitor.freeAction.respondWalkieCheckIn",
+                      checkInId: checkIn.checkInId,
+                      accept: false,
+                      actionId: newActionId(),
+                    })
+                  }
+                >
+                  拒绝
+                </button>
+              ) : null}
+              {checkIn.canCancel ? (
+                <button
+                  type="button"
+                  className="text-button"
+                  disabled={busy}
+                  onClick={() =>
+                    onAction({
+                      type: "visitor.freeAction.cancelWalkieCheckIn",
+                      checkInId: checkIn.checkInId,
+                      actionId: newActionId(),
+                    })
+                  }
+                >
+                  取消邀请
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
+          {(checkIn.status === "active" || checkIn.status === "ended") ? (
+            <div className="walkie-shared-items">
+              {checkIn.participants.map((participant) => (
+                <article key={participant.playerId}>
+                  <strong>
+                    {participant.displayName}
+                    {participant.playerId === snapshot.you.playerId
+                      ? " · 你"
+                      : ""}
+                  </strong>
+                  {participant.visitorItemCards.length === 0 &&
+                  participant.storyItems.length === 0 ? (
+                    <span>当前没有可展示的持有物。</span>
+                  ) : null}
+                  <div className="walkie-item-list">
+                    {participant.visitorItemCards.map((card) => (
+                      <WalkieCards key={card.id} card={card} />
+                    ))}
+                    {participant.storyItems.map((tile) => (
+                      <div
+                        className="walkie-story-item"
+                        key={`${participant.playerId}-${tile.id}`}
+                      >
+                        <img
+                          src={storyTileFrontAsset(tile.id)}
+                          alt=""
+                          loading="lazy"
+                        />
+                        <span>{tile.displayName}</span>
+                      </div>
+                    ))}
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : null}
+
+          {checkIn.messages.length > 0 ? (
+            <ol className="walkie-messages" aria-label="私密 Check In 消息">
+              {checkIn.messages.map((entry) => (
+                <li
+                  key={entry.messageId}
+                  className={
+                    entry.senderPlayerId === snapshot.you.playerId
+                      ? "mine"
+                      : ""
+                  }
+                >
+                  <strong>
+                    {snapshot.players.find(
+                      (player) => player.playerId === entry.senderPlayerId,
+                    )?.displayName ?? "参与者"}
+                  </strong>
+                  <p>{entry.text}</p>
+                </li>
+              ))}
+            </ol>
+          ) : null}
+
+          {checkIn.canSend ? (
+            <div className="walkie-compose">
+              <label htmlFor="walkie-message">
+                仅双方可读的短消息
+                <span>{message.length}/500</span>
+              </label>
+              <textarea
+                id="walkie-message"
+                value={message}
+                maxLength={500}
+                rows={3}
+                onChange={(event) => onMessage(event.target.value)}
+                placeholder="例如：我在书房，持有 Key Ring。"
+              />
+              <button
+                type="button"
+                className="primary-button compact"
+                disabled={busy || !message.trim()}
+                onClick={() => {
+                  if (!message.trim()) {
+                    return;
+                  }
+                  onAction({
+                    type: "visitor.freeAction.sendWalkieMessage",
+                    checkInId: checkIn.checkInId,
+                    text: message.trim(),
+                    actionId: newActionId(),
+                  });
+                  onMessage("");
+                }}
+              >
+                发送私密消息
+              </button>
+            </div>
+          ) : null}
+
+          {checkIn.canEnd ? (
+            <button
+              type="button"
+              className="text-button"
+              disabled={busy}
+              onClick={() =>
+                onAction({
+                  type: "visitor.freeAction.endWalkieCheckIn",
+                  checkInId: checkIn.checkInId,
+                  actionId: newActionId(),
+                })
+              }
+            >
+              结束 Check In
+            </button>
+          ) : null}
+        </>
+      ) : null}
+    </section>
+  );
+}
+
+function WalkieCards({ card }: { card: VisitorItemCardSnapshot }) {
+  return (
+    <div className="walkie-visitor-card">
+      <img src={visitorItemCardAsset(card.id)} alt="" loading="lazy" />
+      <span>{card.officialName ?? `${card.id} · pending`}</span>
+    </div>
+  );
+}
+
+function walkieStatusLabel(status: string): string {
+  switch (status) {
+    case "pending":
+      return "等待确认";
+    case "active":
+      return "私密会话";
+    case "declined":
+      return "已拒绝";
+    case "cancelled":
+      return "已取消";
+    case "ended":
+      return "已结束";
+    default:
+      return "已失效";
+  }
 }
 
 function FreeActionStep({

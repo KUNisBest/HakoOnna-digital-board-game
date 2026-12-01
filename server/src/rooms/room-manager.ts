@@ -1,4 +1,9 @@
-import { randomBytes, randomInt, randomUUID } from "node:crypto";
+import {
+  createHash,
+  randomBytes,
+  randomInt,
+  randomUUID,
+} from "node:crypto";
 
 import type {
   ActionResult,
@@ -78,6 +83,7 @@ import {
   grantP08Interrupt,
   hakoMoveRules,
   hakoPowerTurnView,
+  moveTimeOfDespairToBottom,
   powerCardSnapshot,
   p10StateView,
   publicPowerTableView,
@@ -111,6 +117,7 @@ import {
   createHakobitoMovePreview,
   createHakoStartPreview,
   createPendingStorySetupState,
+  createWalkieCheckIn,
   createP04RoomPreview,
   createPendingVisitorItemUse,
   createHakoMovePreview,
@@ -124,6 +131,7 @@ import {
   discardCarriedTiles,
   discardFreeActionTile,
   discardVisitorItemCards,
+  endWalkieCheckIn,
   hakoTurnView,
   hakobitoTurnView,
   forcedPeekView,
@@ -155,8 +163,10 @@ import {
   resetPeekState,
   resetHakoMoveState,
   reconcileP08Binding,
+  reconcileWalkieCheckIns,
   recordPowerInterrupt,
   resolveP08MyDearMary,
+  resolveLetterFromBlackDreamVisitorItemUse,
   respondToFreeActionOffer,
   resolvePendingPeek,
   resolveP07Steal,
@@ -164,17 +174,21 @@ import {
   recordFireExtinguisherResult,
   recordSameRoomDangerousUse,
   safeAttemptView,
+  sendWalkieMessage,
   setHakoPreviewRoom,
   setHakobitoPreviewRoom,
   finishHakobitoTurn,
   shadowSlotsForRoom,
   storyTileSnapshot,
   submitVisitorItemAnswer,
+  cancelWalkieCheckIn,
+  respondToWalkieCheckIn,
   useFireExtinguisher,
   validateVisitorItemUseRequest,
   visitorActionView,
   visitorItemCards,
   visitorItemQuestionView,
+  walkieCheckInViewForPlayer,
   weaknessTileOptions,
   type StoryState,
   type FreeActionOfferState,
@@ -184,6 +198,7 @@ import {
   cancelHakoTurnWithFireExtinguisher,
   createNoiseGame,
   eliminateVisitor,
+  eliminateVisitors,
   endHakoOnnaTurn,
   endVisitorTurn,
   enterHakoTurnAfterFireExtinguisher,
@@ -524,6 +539,7 @@ export class RoomManager {
       throw new RuleError("GAME_OVER", "游戏已经结束，不能继续改变状态。");
     }
     this.#syncP08NoiseRequirement(room);
+    this.#reconcileWalkieCheckIns(room);
 
     if (
       room.story.pendingPeek &&
@@ -1438,6 +1454,21 @@ export class RoomManager {
       };
     }
 
+    if (
+      action.type === "visitor.freeAction.offerWalkieCheckIn" ||
+      action.type === "visitor.freeAction.respondWalkieCheckIn" ||
+      action.type === "visitor.freeAction.cancelWalkieCheckIn" ||
+      action.type === "visitor.freeAction.endWalkieCheckIn" ||
+      action.type === "visitor.freeAction.sendWalkieMessage"
+    ) {
+      return this.#performWalkieFreeAction(
+        room,
+        playerId,
+        action,
+        signature,
+      );
+    }
+
     if (!this.#freeActionWindow(room, playerId)) {
       throw new RuleError(
         "FREE_ACTION_WINDOW_CLOSED",
@@ -1759,6 +1790,343 @@ export class RoomManager {
     };
   }
 
+  #performWalkieFreeAction(
+    room: RoomRecord,
+    playerId: string,
+    action: Extract<
+      GameActionPayload,
+      {
+        type:
+          | "visitor.freeAction.offerWalkieCheckIn"
+          | "visitor.freeAction.respondWalkieCheckIn"
+          | "visitor.freeAction.cancelWalkieCheckIn"
+          | "visitor.freeAction.endWalkieCheckIn"
+          | "visitor.freeAction.sendWalkieMessage";
+      }
+    >,
+    signature: string,
+  ): ActionResult {
+    if (
+      !room.game ||
+      !room.board ||
+      !room.story ||
+      !room.powers
+    ) {
+      throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
+    }
+    if (!this.#walkieCheckInWindow(room, playerId)) {
+      throw new RuleError(
+        "WALKIE_CHECK_IN_WINDOW_CLOSED",
+        "Check In 只能在访客正常行动时点、且没有待处理主行动/P06/P08/Safe/Peek 决策时使用。",
+      );
+    }
+    const player = this.#requirePlayer(room, playerId);
+    if (!(room.story.visitorItemCards[playerId] ?? []).includes("V08")) {
+      throw new RuleError(
+        "WALKIE_CARD_NOT_OWNED",
+        "你必须当前持有 Walkie Talkie 才能执行 Check In。",
+      );
+    }
+
+    if (action.type === "visitor.freeAction.offerWalkieCheckIn") {
+      if (action.targetPlayerId === playerId) {
+        throw new RuleError(
+          "WALKIE_CHECK_IN_SELF",
+          "Check In 必须选择另一名仍持有 Walkie Talkie 的访客。",
+        );
+      }
+      const target = this.#requirePlayer(room, action.targetPlayerId);
+      if (
+        target.role !== "visitor" ||
+        !room.game.visitorOrder.includes(target.id)
+      ) {
+        throw new RuleError(
+          "WALKIE_TARGET_NOT_VISITOR",
+          "目标必须是仍存活的访客；Hako Onna 与 Hakobito 不能参与。",
+        );
+      }
+      if (!(room.story.visitorItemCards[target.id] ?? []).includes("V08")) {
+        throw new RuleError(
+          "WALKIE_TARGET_CARD_REQUIRED",
+          "目标访客当前没有 Walkie Talkie。",
+        );
+      }
+      if (!target.connected) {
+        throw new RuleError(
+          "WALKIE_TARGET_DISCONNECTED",
+          "目标访客当前离线，无法确认 Check In。",
+        );
+      }
+
+      // V08 卡面特别危险提示：发起使用后若箱女在发起者房间，发起者死亡。
+      if (
+        room.board.hakoRoomId !== null &&
+        room.board.positions[playerId] === room.board.hakoRoomId
+      ) {
+        this.#applyWalkieHakoDeaths(room, [playerId]);
+        room.revision += 1;
+        room.processedActions[action.actionId] = signature;
+        this.#appendLog(
+          room,
+          "一名访客尝试 Walkie Talkie Check In，但箱女在其房间内；该访客死亡，物品没有结算。",
+        );
+        this.#touch(room);
+        return {
+          snapshot: this.#snapshotFor(room, playerId),
+          duplicate: false,
+        };
+      }
+
+      const nextStory = structuredClone(room.story);
+      createWalkieCheckIn(nextStory, {
+        checkInId: randomUUID(),
+        initiatorPlayerId: playerId,
+        targetPlayerId: target.id,
+        createdAtTurnId: room.game.visitorTurnId,
+        createdAt: this.#now(),
+      });
+      Object.assign(room.story, nextStory);
+      room.revision += 1;
+      room.processedActions[action.actionId] = signature;
+      this.#appendLog(
+        room,
+        "两名访客发起了 Walkie Talkie Check In 邀请。",
+      );
+      this.#touch(room);
+      return {
+        snapshot: this.#snapshotFor(room, playerId),
+        duplicate: false,
+      };
+    }
+
+    const checkIn = room.story.walkieCheckIns.find(
+      (candidate) => candidate.checkInId === action.checkInId,
+    );
+    if (!checkIn) {
+      throw new RuleError(
+        "WALKIE_CHECK_IN_NOT_FOUND",
+        "该 Walkie Talkie Check In 不存在。",
+      );
+    }
+    if (
+      playerId !== checkIn.initiatorPlayerId &&
+      playerId !== checkIn.targetPlayerId
+    ) {
+      throw new RuleError(
+        "NOT_WALKIE_CHECK_IN_PARTICIPANT",
+        "只有 Check In 的两名参与者可以查看或改变会话。",
+      );
+    }
+
+    if (action.type === "visitor.freeAction.respondWalkieCheckIn") {
+      if (
+        checkIn.status !== "pending" ||
+        playerId !== checkIn.targetPlayerId
+      ) {
+        throw new RuleError(
+          "WALKIE_CHECK_IN_NOT_PENDING",
+          "只有被邀请的目标访客可以处理仍在等待的 Check In。",
+        );
+      }
+      if (
+        !(room.story.visitorItemCards[checkIn.initiatorPlayerId] ?? []).includes(
+          "V08",
+        ) ||
+        !(room.story.visitorItemCards[checkIn.targetPlayerId] ?? []).includes(
+          "V08",
+        )
+      ) {
+        throw new RuleError(
+          "WALKIE_CHECK_IN_CARD_REQUIRED",
+          "Check In 的双方当前都必须持有 Walkie Talkie。",
+        );
+      }
+      const nextStory = structuredClone(room.story);
+      respondToWalkieCheckIn(
+        nextStory,
+        action.checkInId,
+        playerId,
+        action.accept,
+        this.#now(),
+      );
+      Object.assign(room.story, nextStory);
+      if (action.accept) {
+        const victims = this.#walkieHakoVictims(room, [
+          checkIn.initiatorPlayerId,
+          checkIn.targetPlayerId,
+        ]);
+        if (victims.length > 0) {
+          this.#applyWalkieHakoDeaths(room, victims);
+        }
+      }
+      room.revision += 1;
+      room.processedActions[action.actionId] = signature;
+      this.#appendLog(
+        room,
+        action.accept
+          ? "两名访客完成了 Walkie Talkie Check In。"
+          : "目标访客拒绝了 Walkie Talkie Check In；所有权没有改变。",
+      );
+      this.#touch(room);
+      return {
+        snapshot: this.#snapshotFor(room, playerId),
+        duplicate: false,
+      };
+    }
+
+    if (action.type === "visitor.freeAction.cancelWalkieCheckIn") {
+      const nextStory = structuredClone(room.story);
+      cancelWalkieCheckIn(nextStory, action.checkInId, playerId);
+      Object.assign(room.story, nextStory);
+      room.revision += 1;
+      room.processedActions[action.actionId] = signature;
+      this.#appendLog(
+        room,
+        "一名访客取消了 Walkie Talkie Check In 邀请；所有权没有改变。",
+      );
+      this.#touch(room);
+      return {
+        snapshot: this.#snapshotFor(room, playerId),
+        duplicate: false,
+      };
+    }
+
+    if (action.type === "visitor.freeAction.endWalkieCheckIn") {
+      const nextStory = structuredClone(room.story);
+      endWalkieCheckIn(nextStory, action.checkInId, playerId);
+      Object.assign(room.story, nextStory);
+      room.revision += 1;
+      room.processedActions[action.actionId] = signature;
+      this.#appendLog(room, "两名访客结束了 Walkie Talkie Check In。");
+      this.#touch(room);
+      return {
+        snapshot: this.#snapshotFor(room, playerId),
+        duplicate: false,
+      };
+    }
+
+    const nextStory = structuredClone(room.story);
+    sendWalkieMessage(
+      nextStory,
+      action.checkInId,
+      playerId,
+      randomUUID(),
+      action.text,
+      this.#now(),
+    );
+    Object.assign(room.story, nextStory);
+    room.revision += 1;
+    room.processedActions[action.actionId] = signature;
+    this.#touch(room);
+    return {
+      snapshot: this.#snapshotFor(room, playerId),
+      duplicate: false,
+    };
+  }
+
+  #walkieCheckInWindow(room: RoomRecord, playerId: string): boolean {
+    return Boolean(
+      room.game &&
+        room.game.phase !== "HAKO_TURN" &&
+        room.game.phase !== "GAME_OVER" &&
+        this.#freeActionWindow(room, playerId),
+    );
+  }
+
+  #walkieHakoVictims(
+    room: RoomRecord,
+    participantIds: readonly string[],
+  ): string[] {
+    if (!room.board || room.board.hakoRoomId === null) {
+      return [];
+    }
+    return [...new Set(participantIds)].filter(
+      (playerId) =>
+        room.board?.positions[playerId] === room.board?.hakoRoomId,
+    );
+  }
+
+  #applyWalkieHakoDeaths(
+    room: RoomRecord,
+    victimIds: readonly string[],
+  ): void {
+    if (
+      !room.game ||
+      !room.board ||
+      !room.story ||
+      victimIds.length === 0
+    ) {
+      return;
+    }
+    if (!room.story.hakoShadowId) {
+      throw new RuleError(
+        "HAKO_POSITION_MISSING",
+        "箱女与 Check In 参与者同房，但服务器缺少其真实 Shadow。",
+      );
+    }
+    const nextGame = structuredClone(room.game);
+    const nextBoard = structuredClone(room.board);
+    const nextStory = structuredClone(room.story);
+    const deaths: Array<{
+      playerId: string;
+      playerName: string;
+      discarded: StoryTileSnapshot[];
+      discardedCards: VisitorItemCardSnapshot[];
+    }> = [];
+    const victims = [...new Set(victimIds)];
+    for (const victimId of victims) {
+      const victim = this.#requirePlayer(room, victimId);
+      const discarded = discardCarriedTiles(nextStory, victimId);
+      const discardedCards = discardVisitorItemCards(
+        nextStory,
+        victimId,
+      );
+      clearVisitorItemUseForPlayer(nextStory, victimId);
+      nextStory.pendingSafe = null;
+      createHakobitoFromDeath(
+        nextBoard,
+        nextStory,
+        victimId,
+        room.story.hakoShadowId,
+      );
+      delete nextBoard.positions[victimId];
+      victim.role = "hakobito";
+      deaths.push({
+        playerId: victimId,
+        playerName: victim.displayName,
+        discarded,
+        discardedCards,
+      });
+    }
+    nextBoard.mainActionUsed = false;
+    const game = eliminateVisitors(nextGame, victims);
+    reconcileP08Binding(nextStory, game.visitorOrder);
+    reconcileWalkieCheckIns(nextStory, {
+      aliveVisitorIds: game.visitorOrder,
+      canRemainAvailable:
+        game.phase !== "HAKO_TURN" && game.phase !== "GAME_OVER",
+    });
+    Object.assign(room.board, nextBoard);
+    Object.assign(room.story, nextStory);
+    room.game = game;
+    room.board.mainActionUsed = false;
+    for (const death of deaths) {
+      this.#appendLogVisitorDeathDiscard(
+        room,
+        death.playerName,
+        death.discarded,
+        death.discardedCards,
+      );
+      this.#appendLog(
+        room,
+        `${death.playerName} 因箱女在 Walkie Talkie Check In 的房间内而死亡并成为 Hakobito。`,
+      );
+    }
+    if (room.game.phase === "GAME_OVER") {
+      this.#appendLog(room, "所有访客均已死亡，箱女获胜。");
+    }
+  }
+
   #freeActionWindow(room: RoomRecord, playerId: string): boolean {
     if (
       !room.game ||
@@ -1886,6 +2254,29 @@ export class RoomManager {
                 : [];
             });
     const windowOpen = this.#freeActionWindow(room, viewerId);
+    const walkieCheckInTargets =
+      windowOpen &&
+      (room.story.visitorItemCards[viewerId] ?? []).includes("V08")
+        ? room.game.visitorOrder
+            .filter((playerId) => playerId !== viewerId)
+            .flatMap((playerId) => {
+              const candidate = room.players.find(
+                (entry) => entry.id === playerId,
+              );
+              return candidate?.role === "visitor" &&
+                (room.story?.visitorItemCards[playerId] ?? []).includes(
+                  "V08",
+                )
+                ? [
+                    {
+                      playerId: candidate.id,
+                      displayName: candidate.displayName,
+                      connected: candidate.connected,
+                    },
+                  ]
+                : [];
+            })
+        : [];
     const transferableTileIds = (
       room.story.carried[viewerId] ?? []
     ).filter(
@@ -1938,6 +2329,7 @@ export class RoomManager {
       canShareInformation,
       canRespondToOffer,
       eligibleVisitors,
+      walkieCheckInTargets,
       transferableTileIds,
       discardableTileIds: isCurrentVisitor ? transferableTileIds : [],
       emptyShadowIds,
@@ -2537,6 +2929,21 @@ export class RoomManager {
       blockedVisitorLinkIds(room.powers),
       p10MoveRoomIds,
     );
+    if (action.action.cardId === "V07") {
+      const timeOfDespair = moveTimeOfDespairToBottom(room.powers);
+      if (timeOfDespair.outcome === "absent-pending") {
+        throw new RuleError(
+          "TIME_OF_DESPAIR_LOCATION_PENDING",
+          "Time of Despair 已不在 Hako Power 牌堆中；官方资料未给出此情形的结算，本次不消耗主动作。",
+        );
+      }
+      if (timeOfDespair.outcome === "invalid") {
+        throw new RuleError(
+          "TIME_OF_DESPAIR_STATE_INVALID",
+          "服务器检测到重复的 Time of Despair 状态，声明未提交。",
+        );
+      }
+    }
     declareVisitorAction(
       nextStory,
       playerId,
@@ -2641,7 +3048,7 @@ export class RoomManager {
     const nextBoard = structuredClone(room.board);
     const nextStory = structuredClone(room.story);
     let nextGame = structuredClone(room.game);
-    const nextPowers = structuredClone(room.powers);
+    let nextPowers = structuredClone(room.powers);
     const target = validateVisitorItemUseRequest({
       board: nextBoard,
       story: nextStory,
@@ -2700,7 +3107,34 @@ export class RoomManager {
     }
 
     const pendingUseId = randomUUID();
-    if (intent.action.cardId === "V01") {
+    if (intent.action.cardId === "V07") {
+      const resolution = moveTimeOfDespairToBottom(nextPowers);
+      if (resolution.outcome === "absent-pending") {
+        throw new RuleError(
+          "TIME_OF_DESPAIR_LOCATION_PENDING",
+          "Time of Despair 已不在 Hako Power 牌堆中；本次不移动牌堆或移除 V07。",
+        );
+      }
+      if (resolution.outcome === "invalid") {
+        throw new RuleError(
+          "TIME_OF_DESPAIR_STATE_INVALID",
+          "服务器检测到重复的 Time of Despair 状态，操作未提交。",
+        );
+      }
+      nextPowers = resolution.state;
+      resolveLetterFromBlackDreamVisitorItemUse({
+        story: nextStory,
+        pendingUseId,
+        outcome: resolution.outcome,
+      });
+      markVisitorActionResolved(nextStory);
+      nextBoard.mainActionUsed = true;
+      nextGame.phase = "VISITOR_MAIN_ACTION";
+      this.#appendLog(
+        room,
+        `${player.displayName} 使用了 Letter from the Black Dream；Time of Despair 位于 Hako Power 牌堆底部。`,
+      );
+    } else if (intent.action.cardId === "V01") {
       const request = intent.action.request;
       let powerId: string | null;
       if (request.kind === "smartphone-set-power") {
@@ -2763,6 +3197,7 @@ export class RoomManager {
     Object.assign(room.board, nextBoard);
     Object.assign(room.story, nextStory);
     room.game = nextGame;
+    Object.assign(room.powers, nextPowers);
     room.revision += 1;
     room.processedActions[actionId] = signature;
     this.#touch(room);
@@ -3164,6 +3599,10 @@ export class RoomManager {
     markInterruptOriginalActionCancelled(nextStory);
     recordPowerInterrupt(nextStory, "P07", action.actionId);
     reconcileP08Binding(nextStory, nextGame.visitorOrder);
+    reconcileWalkieCheckIns(nextStory, {
+      aliveVisitorIds: nextGame.visitorOrder,
+      canRemainAvailable: true,
+    });
     Object.assign(nextPowers, activateP07Interrupt(nextPowers));
 
     Object.assign(room.story, nextStory);
@@ -3480,7 +3919,9 @@ export class RoomManager {
         ? "Smartphone"
         : action.cardId === "V02"
           ? "Dowsing Rod"
-          : "Ouija Board";
+          : action.cardId === "V03"
+            ? "Ouija Board"
+            : "Letter from the Black Dream";
     if (action.request.kind === "ouija-board") {
       this.#appendLog(
         room,
@@ -3601,6 +4042,13 @@ export class RoomManager {
                 ? "选择当前公开地图中的任意一个房间。"
                 : "必须至少有一名其他存活访客与你同房。",
         },
+        {
+          cardId: "V07",
+          canUse: owns("V07"),
+          reason: !owns("V07")
+            ? "你没有 Letter from the Black Dream。"
+            : "把 Hako Power 牌堆中的 Time of Despair 移到牌堆底部；不需要选择目标。",
+        },
       ],
       setPowerSlots: {
         left: room.powers.setPowers.left !== null,
@@ -3611,7 +4059,7 @@ export class RoomManager {
         ? publicBoardRooms().map((entry) => entry.roomId)
         : [],
       message:
-        "V01–V03 使用会先公开声明；箱女可在中断链结束后重新校验。",
+        "V01–V03 与 V07 使用会先公开声明；箱女可在中断链结束后重新校验。",
     };
   }
 
@@ -3888,6 +4336,18 @@ export class RoomManager {
       true,
     );
     reconcileP08Binding(room.story, room.game.visitorOrder);
+  }
+
+  #reconcileWalkieCheckIns(room: RoomRecord): void {
+    if (!room.game || !room.story) {
+      return;
+    }
+    reconcileWalkieCheckIns(room.story, {
+      aliveVisitorIds: room.game.visitorOrder,
+      canRemainAvailable:
+        room.game.phase !== "HAKO_TURN" &&
+        room.game.phase !== "GAME_OVER",
+    });
   }
 
   #performSetupAction(
@@ -4589,6 +5049,12 @@ export class RoomManager {
     board.mainActionUsed = false;
     const nextGame = eliminateVisitor(game, playerId);
     reconcileP08Binding(story, nextGame.visitorOrder);
+    reconcileWalkieCheckIns(story, {
+      aliveVisitorIds: nextGame.visitorOrder,
+      canRemainAvailable:
+        nextGame.phase !== "HAKO_TURN" &&
+        nextGame.phase !== "GAME_OVER",
+    });
     return {
       game: nextGame,
       discarded,
@@ -4684,6 +5150,7 @@ export class RoomManager {
   #snapshotFor(room: RoomRecord, viewerId: string): RoomSnapshot {
     const viewer = this.#requirePlayer(room, viewerId);
     this.#syncP08NoiseRequirement(room);
+    this.#reconcileWalkieCheckIns(room);
     this.#reconcileFreeActionOffers(room);
     const isSetup = room.status === "setup";
     const setupPhase =
@@ -4731,6 +5198,7 @@ export class RoomManager {
     let visitorItemAction: VisitorItemActionAvailabilityView | null = null;
     let visitorItemQuestion: VisitorItemQuestionView | null = null;
     let lastVisitorItemUse: VisitorItemUseResultView | null = null;
+    let walkieCheckIn: RoomSnapshot["walkieCheckIn"] = null;
     let forcedPeek: P06ForcedPeekView | null = null;
     let yourVisitorItemCards: RoomSnapshot["yourVisitorItemCards"] = [];
     let interruptVisitorItems: RoomSnapshot["interruptVisitorItems"] = [];
@@ -5009,6 +5477,17 @@ export class RoomManager {
         room.story,
         viewerId,
       );
+      walkieCheckIn = walkieCheckInViewForPlayer(
+        room.story,
+        viewerId,
+        Object.fromEntries(
+          room.players.map((player) => [
+            player.id,
+            player.displayName,
+          ]),
+        ),
+        this.#walkieCheckInWindow(room, viewerId),
+      );
       if (
         viewer.role === "hako-onna" &&
         room.story.pendingVisitorItemUse?.status ===
@@ -5173,6 +5652,7 @@ export class RoomManager {
       visitorItemAction,
       visitorItemQuestion,
       lastVisitorItemUse,
+      walkieCheckIn,
       forcedPeek,
       yourVisitorItemCards,
       interruptVisitorItems,
@@ -5403,7 +5883,9 @@ function visitorDeclarationSignature(
         ? `hand:${action.request.position}`
         : action.request.kind === "ouija-board"
           ? `ouija:${action.request.roomId}`
-          : "dowsing-rod";
+          : action.request.kind === "dowsing-rod"
+            ? "dowsing-rod"
+            : "letter-from-black-dream";
   return `use-visitor-item:${action.cardId}:${request}`;
 }
 
@@ -5528,6 +6010,19 @@ function actionSignature(
       return `${action.type}:${playerId}:${action.tileId}:${action.shadowId}`;
     case "visitor.freeAction.shareInformation":
       return `${action.type}:${playerId}`;
+    case "visitor.freeAction.offerWalkieCheckIn":
+      return `${action.type}:${playerId}:${action.targetPlayerId}`;
+    case "visitor.freeAction.respondWalkieCheckIn":
+      return `${action.type}:${playerId}:${action.checkInId}:${String(action.accept)}`;
+    case "visitor.freeAction.cancelWalkieCheckIn":
+    case "visitor.freeAction.endWalkieCheckIn":
+      return `${action.type}:${playerId}:${action.checkInId}`;
+    case "visitor.freeAction.sendWalkieMessage":
+      return `${action.type}:${playerId}:${action.checkInId}:${createHash(
+        "sha256",
+      )
+        .update(action.text)
+        .digest("hex")}`;
     case "hako.move":
       return `${action.type}:${playerId}:${action.roomId}:${action.shadowId}:${[...action.flipFaceDown].sort().join(",")}`;
     case "hakobito.move":

@@ -36,6 +36,9 @@ import type {
   VisitorItemCardVerification,
   VisitorItemUseRequest,
   VisitorItemUseResultView,
+  WalkieCheckInStatus,
+  WalkieCheckInView,
+  WalkieMessageView,
 } from "@hako/shared";
 
 import {
@@ -161,6 +164,19 @@ export interface P08InterruptState {
   result: P08InterruptResultView;
 }
 
+export interface WalkieCheckInState {
+  checkInId: string;
+  initiatorPlayerId: string;
+  targetPlayerId: string;
+  status: WalkieCheckInStatus;
+  createdAtTurnId: string;
+  createdAt: number;
+  acceptedAt: number | null;
+  endedByPlayerId: string | null;
+  messages: WalkieMessageView[];
+  invalidReason: string | null;
+}
+
 export interface FreeActionKnowledgeState {
   tileId: string;
   knownByPlayerId: string;
@@ -251,6 +267,7 @@ export interface StoryState {
   /** P08 的持久权威绑定；P08 实体卡交给持有 Mary 的访客。 */
   p08Binding: P08BindingState | null;
   lastP08Interrupt: P08InterruptState | null;
+  walkieCheckIns: WalkieCheckInState[];
   freeActionKnowledge: FreeActionKnowledgeState[];
   freeActionOffers: FreeActionOfferState[];
   lastFreeAction: FreeActionEventView | null;
@@ -582,6 +599,7 @@ export function createPendingStorySetupState(
     lastP07Interrupt: null,
     p08Binding: null,
     lastP08Interrupt: null,
+    walkieCheckIns: [],
     freeActionKnowledge: [],
     freeActionOffers: [],
     lastFreeAction: null,
@@ -1132,6 +1150,16 @@ export function validateVisitorItemUseRequest(args: {
     return { roomId: currentRoomId, currentRoomId };
   }
 
+  if (cardId === "V07") {
+    if (request.kind !== "letter-from-black-dream") {
+      throw new RuleError(
+        "VISITOR_ITEM_REQUEST_MISMATCH",
+        "Letter from the Black Dream 不需要额外目标字段。",
+      );
+    }
+    return { roomId: currentRoomId, currentRoomId };
+  }
+
   if (request.kind !== "ouija-board") {
     throw new RuleError(
       "VISITOR_ITEM_REQUEST_MISMATCH",
@@ -1164,10 +1192,10 @@ export function createPendingVisitorItemUse(
       "当前声明不是 Visitor Item card 主动作。",
     );
   }
-  if (intent.action.cardId === "V01") {
+  if (intent.action.cardId === "V01" || intent.action.cardId === "V07") {
     throw new RuleError(
       "SMARTPHONE_ANSWER_NOT_REQUIRED",
-      "Smartphone 不进入箱女回答阶段。",
+      "该 Visitor Item card 不进入箱女回答阶段。",
     );
   }
   const pending: PendingVisitorItemUseState = {
@@ -1213,6 +1241,7 @@ export function resolveSmartphoneVisitorItemUse(args: {
     status: "resolved",
     viewedPower: args.viewedPower,
     answer: null,
+    timeOfDespairOutcome: null,
     message:
       "Smartphone 已结算。仅你收到本次查看的一张 Power；卡牌仍由你持有。",
   };
@@ -1220,6 +1249,50 @@ export function resolveSmartphoneVisitorItemUse(args: {
     pendingUseId: args.pendingUseId,
     playerId: intent.playerId,
     cardId: "V01",
+    declarationActionId: intent.actionId,
+    status: "resolved",
+    request: structuredClone(intent.action.request),
+    trueAnswer: null,
+    submittedAnswer: null,
+    wasLie: null,
+    answeredByActionId: null,
+    result,
+  };
+  return result;
+}
+
+export function resolveLetterFromBlackDreamVisitorItemUse(args: {
+  story: StoryState;
+  pendingUseId: string;
+  outcome: "moved" | "already-at-bottom";
+}): VisitorItemUseResultView {
+  const intent = requireVisitorActionIntent(args.story);
+  if (
+    intent.action.type !== "useVisitorItem" ||
+    intent.action.cardId !== "V07"
+  ) {
+    throw new RuleError(
+      "VISITOR_ITEM_ACTION_NOT_DECLARED",
+      "当前没有可结算的 Letter from the Black Dream 声明。",
+    );
+  }
+  const result: VisitorItemUseResultView = {
+    pendingUseId: args.pendingUseId,
+    cardId: "V07",
+    cardName: "Letter from the Black Dream",
+    status: "resolved",
+    viewedPower: null,
+    answer: null,
+    timeOfDespairOutcome: args.outcome,
+    message:
+      args.outcome === "moved"
+        ? "Time of Despair 已从 Hako Power 牌堆移到最底部；其他 Power 的相对顺序保持不变。仅你收到本次详细结果。"
+        : "Time of Despair 已经在 Hako Power 牌堆最底部；牌堆顺序没有改变。仅你收到本次详细结果。",
+  };
+  args.story.pendingVisitorItemUse = {
+    pendingUseId: args.pendingUseId,
+    playerId: intent.playerId,
+    cardId: "V07",
     declarationActionId: intent.actionId,
     status: "resolved",
     request: structuredClone(intent.action.request),
@@ -1270,6 +1343,7 @@ export function submitVisitorItemAnswer(args: {
     status: "resolved",
     viewedPower: null,
     answer: structuredClone(args.answer),
+    timeOfDespairOutcome: null,
     message:
       pending.cardId === "V02"
         ? "Dowsing Rod 问答已结算。楼层回答只发送给使用者。"
@@ -1900,6 +1974,307 @@ export function isFreeActionStoryTile(tileId: string): boolean {
   } catch {
     return false;
   }
+}
+
+export function createWalkieCheckIn(
+  story: StoryState,
+  args: {
+    checkInId: string;
+    initiatorPlayerId: string;
+    targetPlayerId: string;
+    createdAtTurnId: string;
+    createdAt: number;
+  },
+): WalkieCheckInState {
+  if (args.initiatorPlayerId === args.targetPlayerId) {
+    throw new RuleError(
+      "WALKIE_CHECK_IN_SELF",
+      "Check In 必须选择另一名仍持有 Walkie Talkie 的访客。",
+    );
+  }
+  if (
+    !(story.visitorItemCards[args.initiatorPlayerId] ?? []).includes(
+      "V08",
+    ) ||
+    !(story.visitorItemCards[args.targetPlayerId] ?? []).includes("V08")
+  ) {
+    throw new RuleError(
+      "WALKIE_CHECK_IN_CARD_REQUIRED",
+      "Check In 的双方当前都必须持有 Walkie Talkie。",
+    );
+  }
+  if (
+    story.walkieCheckIns.some(
+      (checkIn) =>
+        (checkIn.status === "pending" || checkIn.status === "active") &&
+        [checkIn.initiatorPlayerId, checkIn.targetPlayerId].some(
+          (playerId) =>
+            playerId === args.initiatorPlayerId ||
+            playerId === args.targetPlayerId,
+        ),
+    )
+  ) {
+    throw new RuleError(
+      "WALKIE_CHECK_IN_ALREADY_PENDING",
+      "该玩家已有待确认或进行中的 Check In；每名玩家同时最多一个。",
+    );
+  }
+  const checkIn: WalkieCheckInState = {
+    checkInId: args.checkInId,
+    initiatorPlayerId: args.initiatorPlayerId,
+    targetPlayerId: args.targetPlayerId,
+    status: "pending",
+    createdAtTurnId: args.createdAtTurnId,
+    createdAt: args.createdAt,
+    acceptedAt: null,
+    endedByPlayerId: null,
+    messages: [],
+    invalidReason: null,
+  };
+  story.walkieCheckIns.push(checkIn);
+  return checkIn;
+}
+
+export function requireWalkieCheckIn(
+  story: StoryState,
+  checkInId: string,
+): WalkieCheckInState {
+  const checkIn = story.walkieCheckIns.find(
+    (candidate) => candidate.checkInId === checkInId,
+  );
+  if (!checkIn) {
+    throw new RuleError(
+      "WALKIE_CHECK_IN_NOT_FOUND",
+      "该 Walkie Talkie Check In 不存在。",
+    );
+  }
+  return checkIn;
+}
+
+export function respondToWalkieCheckIn(
+  story: StoryState,
+  checkInId: string,
+  playerId: string,
+  accept: boolean,
+  acceptedAt: number,
+): WalkieCheckInState {
+  const checkIn = requireWalkieCheckIn(story, checkInId);
+  if (checkIn.targetPlayerId !== playerId) {
+    throw new RuleError(
+      "NOT_WALKIE_CHECK_IN_TARGET",
+      "只有被邀请的访客可以接受或拒绝 Check In。",
+    );
+  }
+  if (checkIn.status !== "pending") {
+    throw new RuleError(
+      "WALKIE_CHECK_IN_NOT_PENDING",
+      "该 Check In 邀请已经结束或失效。",
+    );
+  }
+  checkIn.status = accept ? "active" : "declined";
+  checkIn.acceptedAt = accept ? acceptedAt : null;
+  return checkIn;
+}
+
+export function cancelWalkieCheckIn(
+  story: StoryState,
+  checkInId: string,
+  playerId: string,
+): WalkieCheckInState {
+  const checkIn = requireWalkieCheckIn(story, checkInId);
+  if (checkIn.initiatorPlayerId !== playerId) {
+    throw new RuleError(
+      "NOT_WALKIE_CHECK_IN_INITIATOR",
+      "只有邀请发起者可以取消待确认 Check In。",
+    );
+  }
+  if (checkIn.status !== "pending") {
+    throw new RuleError(
+      "WALKIE_CHECK_IN_NOT_PENDING",
+      "该 Check In 邀请已经结束或失效。",
+    );
+  }
+  checkIn.status = "cancelled";
+  checkIn.endedByPlayerId = playerId;
+  return checkIn;
+}
+
+export function endWalkieCheckIn(
+  story: StoryState,
+  checkInId: string,
+  playerId: string,
+): WalkieCheckInState {
+  const checkIn = requireWalkieCheckIn(story, checkInId);
+  if (
+    playerId !== checkIn.initiatorPlayerId &&
+    playerId !== checkIn.targetPlayerId
+  ) {
+    throw new RuleError(
+      "NOT_WALKIE_CHECK_IN_PARTICIPANT",
+      "只有 Check In 的两名参与者可以结束会话。",
+    );
+  }
+  if (checkIn.status !== "active") {
+    throw new RuleError(
+      "WALKIE_CHECK_IN_NOT_ACTIVE",
+      "该 Check In 会话当前没有开启。",
+    );
+  }
+  checkIn.status = "ended";
+  checkIn.endedByPlayerId = playerId;
+  return checkIn;
+}
+
+export function sendWalkieMessage(
+  story: StoryState,
+  checkInId: string,
+  playerId: string,
+  messageId: string,
+  text: string,
+  createdAt: number,
+): WalkieMessageView {
+  const checkIn = requireWalkieCheckIn(story, checkInId);
+  if (
+    playerId !== checkIn.initiatorPlayerId &&
+    playerId !== checkIn.targetPlayerId
+  ) {
+    throw new RuleError(
+      "NOT_WALKIE_CHECK_IN_PARTICIPANT",
+      "只有 Check In 的两名参与者可以发送私密消息。",
+    );
+  }
+  if (checkIn.status !== "active") {
+    throw new RuleError(
+      "WALKIE_CHECK_IN_NOT_ACTIVE",
+      "该 Check In 会话当前没有开启。",
+    );
+  }
+  const message: WalkieMessageView = {
+    messageId,
+    senderPlayerId: playerId,
+    text,
+    createdAt,
+  };
+  checkIn.messages.push(message);
+  return message;
+}
+
+/**
+ * 参与者的存活、V08 所有权、房间状态和阶段均以快照时服务器状态为准。
+ * 断线本身不销毁邀请或会话；死亡、转 Hakobito、P07 抢卡、Hako 回合和终局会失效。
+ */
+export function reconcileWalkieCheckIns(
+  story: StoryState,
+  args: {
+    aliveVisitorIds: readonly string[];
+    canRemainAvailable: boolean;
+  },
+): void {
+  for (const checkIn of story.walkieCheckIns) {
+    if (
+      checkIn.status !== "pending" &&
+      checkIn.status !== "active"
+    ) {
+      continue;
+    }
+    const invalidReason =
+      !args.canRemainAvailable
+        ? "当前回合阶段不允许 Walkie Talkie Check In。"
+        : !args.aliveVisitorIds.includes(checkIn.initiatorPlayerId) ||
+            !args.aliveVisitorIds.includes(checkIn.targetPlayerId)
+          ? "任一参与者死亡或转为 Hakobito。"
+          : !(story.visitorItemCards[checkIn.initiatorPlayerId] ?? []).includes(
+                "V08",
+              ) ||
+              !(story.visitorItemCards[checkIn.targetPlayerId] ?? []).includes(
+                "V08",
+              )
+            ? "任一参与者已不再持有 Walkie Talkie。"
+            : null;
+    if (!invalidReason) {
+      continue;
+    }
+    checkIn.status = "invalid";
+    checkIn.invalidReason = invalidReason;
+  }
+}
+
+export function walkieCheckInViewForPlayer(
+  story: StoryState,
+  viewerId: string,
+  playerNames: Readonly<Record<string, string>>,
+  canUseFreeActionWindow: boolean,
+): WalkieCheckInView | null {
+  const checkIn = [...story.walkieCheckIns]
+    .reverse()
+    .find(
+      (candidate) =>
+        candidate.initiatorPlayerId === viewerId ||
+        candidate.targetPlayerId === viewerId,
+    );
+  if (!checkIn) {
+    return null;
+  }
+  const participantIds = [
+    checkIn.initiatorPlayerId,
+    checkIn.targetPlayerId,
+  ];
+  const participants = participantIds.map((playerId) => ({
+    playerId,
+    displayName: playerNames[playerId] ?? "一名访客",
+    visitorItemCards: visitorItemCards(story, playerId),
+    storyItems: carriedTiles(story, playerId).filter(
+      (tile) => tile.portable,
+    ),
+  }));
+  const available =
+    checkIn.status === "pending" || checkIn.status === "active";
+  return {
+    checkInId: checkIn.checkInId,
+    status: checkIn.status,
+    initiatorPlayerId: checkIn.initiatorPlayerId,
+    targetPlayerId: checkIn.targetPlayerId,
+    participants,
+    messages: checkIn.messages.map((message) => ({ ...message })),
+    canAccept:
+      available &&
+      canUseFreeActionWindow &&
+      checkIn.status === "pending" &&
+      viewerId === checkIn.targetPlayerId,
+    canDecline:
+      available &&
+      canUseFreeActionWindow &&
+      checkIn.status === "pending" &&
+      viewerId === checkIn.targetPlayerId,
+    canCancel:
+      available &&
+      canUseFreeActionWindow &&
+      checkIn.status === "pending" &&
+      viewerId === checkIn.initiatorPlayerId,
+    canEnd:
+      available &&
+      canUseFreeActionWindow &&
+      checkIn.status === "active",
+    canSend:
+      available &&
+      canUseFreeActionWindow &&
+      checkIn.status === "active",
+    message:
+      checkIn.status === "pending"
+        ? viewerId === checkIn.targetPlayerId
+          ? "另一名 Walkie Talkie 持有者邀请你进行私密 Check In。接受后只会向双方展示合法持有物。"
+          : "等待目标访客接受或拒绝 Check In。"
+        : checkIn.status === "active"
+          ? "私密 Check In 已开启。双方的合法持有物与短文本消息只在本会话中可见。"
+          : checkIn.status === "declined"
+            ? "目标访客拒绝了 Check In；所有权没有改变。"
+            : checkIn.status === "cancelled"
+              ? "发起者取消了 Check In；所有权没有改变。"
+              : checkIn.status === "ended"
+                ? "Check In 已结束；历史消息仅保留给两名参与者。"
+                : checkIn.invalidReason ??
+                  "Check In 已失效；所有权没有改变。",
+  };
 }
 
 export function addKnownTile(
@@ -3613,15 +3988,32 @@ export function assertUniqueStoryObjectState(story: StoryState): void {
       ? [story.hakoStolenItem.cardId]
       : []),
   ];
+  for (const cardIds of Object.values(story.visitorItemCards)) {
+    if (new Set(cardIds).size !== cardIds.length) {
+      throw new RuleError(
+        "DUPLICATE_VISITOR_ITEM_CARD_STATE",
+        "同一玩家不能重复持有同一 Visitor Item card。",
+      );
+    }
+  }
   for (const cardId of visitorItemCardIds) {
     visitorItemCardSnapshot(cardId);
   }
+  const cardCounts = visitorItemCardIds.reduce<Record<string, number>>(
+    (counts, cardId) => ({
+      ...counts,
+      [cardId]: (counts[cardId] ?? 0) + 1,
+    }),
+    {},
+  );
   if (
-    new Set(visitorItemCardIds).size !== visitorItemCardIds.length
+    Object.entries(cardCounts).some(
+      ([cardId, count]) => count > (cardId === "V08" ? 2 : 1),
+    )
   ) {
     throw new RuleError(
       "DUPLICATE_VISITOR_ITEM_CARD_STATE",
-      "同一 Visitor Item card 不能同时属于多名玩家或同时位于 STOLEN ITEMS。",
+      "除两张 Walkie Talkie 外，同一 Visitor Item card 不能同时属于多名玩家或同时位于 STOLEN ITEMS。",
     );
   }
 }

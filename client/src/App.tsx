@@ -3454,6 +3454,9 @@ function visitorActionDraftLabel(
     if (action.cardId === "V02") {
       return "使用 Dowsing Rod 询问箱女所在楼层";
     }
+    if (action.cardId === "V07") {
+      return "使用 Letter from the Black Dream 将 Time of Despair 移到牌堆底部";
+    }
     const roomId =
       action.request.kind === "ouija-board"
         ? action.request.roomId

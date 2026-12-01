@@ -46,7 +46,10 @@ export function VisitorItemsPanel({
     () =>
       snapshot.yourVisitorItemCards.filter(
         (card) =>
-          card.id === "V01" || card.id === "V02" || card.id === "V03",
+          card.id === "V01" ||
+          card.id === "V02" ||
+          card.id === "V03" ||
+          card.id === "V07",
       ),
     [snapshot.yourVisitorItemCards],
   );
@@ -78,7 +81,7 @@ export function VisitorItemsPanel({
           <div className="visitor-items-heading">
             <div>
               <p className="eyebrow">VISITOR ITEMS · 使用物品主动作</p>
-              <h3>选择你持有的基础物品</h3>
+              <h3>选择你持有的可用物品</h3>
               <p>{availability.message}</p>
             </div>
             <span>每回合最多一个主动作</span>
@@ -202,6 +205,18 @@ export function VisitorItemsPanel({
                 ))}
               </div>
             </div>
+          ) : null}
+
+          {selectedCardId === "V07" ? (
+            <p className="visitor-item-question-preview">
+              官方效果：
+              <strong>
+                Take out the “Time of Despair” from the Hako Onna’s deck,
+                and put it on the bottom of the deck.
+              </strong>
+              不需要选择房间、Shadow 或其他目标；不会公开完整 Power
+              牌堆顺序。
+            </p>
           ) : null}
 
           {selectedOption ? (
@@ -397,6 +412,9 @@ function buildRequest(args: {
   }
   if (args.selectedCardId === "V03" && args.ouijaRoomId) {
     return { kind: "ouija-board", roomId: args.ouijaRoomId };
+  }
+  if (args.selectedCardId === "V07") {
+    return { kind: "letter-from-black-dream" };
   }
   return null;
 }

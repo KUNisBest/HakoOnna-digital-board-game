@@ -106,6 +106,17 @@ export interface HakoMoveRules {
 }
 
 const TIME_OF_DESPAIR_ID = "T01";
+
+export type TimeOfDespairMoveOutcome =
+  | "moved"
+  | "already-at-bottom"
+  | "absent-pending"
+  | "invalid";
+
+export interface TimeOfDespairMoveResolution {
+  state: PowerState;
+  outcome: TimeOfDespairMoveOutcome;
+}
 const BASIC_POWER_IDS = [
   "P01",
   "P02",
@@ -325,6 +336,35 @@ export function createPowerState(
       targetRoomId: "living-room",
       completedByPlayerId: null,
     },
+  };
+}
+
+/**
+ * V07 只操作 Hako Onna 的 Power draw pile。函数不改变其他 Power 的相对顺序；
+ * T01 缺失时由调用方按 pending 拒绝，重复 T01 视为服务器状态 invalid。
+ */
+export function moveTimeOfDespairToBottom(
+  state: PowerState,
+): TimeOfDespairMoveResolution {
+  const indexes = state.drawPile.flatMap((cardId, index) =>
+    cardId === TIME_OF_DESPAIR_ID ? [index] : [],
+  );
+  if (indexes.length === 0) {
+    return { state, outcome: "absent-pending" };
+  }
+  if (indexes.length !== 1) {
+    return { state, outcome: "invalid" };
+  }
+  const index = indexes[0]!;
+  if (index === state.drawPile.length - 1) {
+    return { state, outcome: "already-at-bottom" };
+  }
+  const drawPile = [...state.drawPile];
+  drawPile.splice(index, 1);
+  drawPile.push(TIME_OF_DESPAIR_ID);
+  return {
+    state: { ...state, drawPile },
+    outcome: "moved",
   };
 }
 

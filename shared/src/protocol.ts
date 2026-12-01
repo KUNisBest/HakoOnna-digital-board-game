@@ -67,7 +67,7 @@ const visitorItemCardIdSchema = z
   .string()
   .trim()
   .regex(/^V(?:0[1-9]|1[0-3])$/, "目标 Visitor Item card 无效。");
-const visitorItemActionCardIdSchema = z.enum(["V01", "V02", "V03"]);
+const visitorItemActionCardIdSchema = z.enum(["V01", "V02", "V03", "V07"]);
 const floorSchema = z.enum(["basement", "first", "second"]);
 const powerCardIdSchema = z
   .string()
@@ -118,6 +118,7 @@ const visitorItemUseRequestSchema = z.discriminatedUnion("kind", [
       roomId: roomIdSchema,
     })
     .strict(),
+  z.object({ kind: z.literal("letter-from-black-dream") }).strict(),
 ]);
 
 export const visitorItemAnswerSchema = z.discriminatedUnion("kind", [
@@ -158,11 +159,23 @@ export const visitorDeclaredActionSchema = z.discriminatedUnion("type", [
           ? "smartphone"
           : action.cardId === "V02"
             ? "dowsing-rod"
-            : "ouija-board";
+            : action.cardId === "V03"
+              ? "ouija-board"
+              : "letter-from-black-dream";
       if (!action.request.kind.startsWith(expectedKind)) {
         context.addIssue({
           code: "custom",
           message: "物品目标类型与 Visitor Item card 不匹配。",
+          path: ["request", "kind"],
+        });
+      }
+      if (
+        action.cardId === "V07" &&
+        action.request.kind !== "letter-from-black-dream"
+      ) {
+        context.addIssue({
+          code: "custom",
+          message: "Letter from the Black Dream 不需要额外目标。",
           path: ["request", "kind"],
         });
       }
@@ -475,6 +488,47 @@ export const gameActionPayloadSchema = z.discriminatedUnion("type", [
   z
     .object({
       type: z.literal("visitor.freeAction.shareInformation"),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("visitor.freeAction.offerWalkieCheckIn"),
+      targetPlayerId: z.string().uuid("目标访客无效。"),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("visitor.freeAction.respondWalkieCheckIn"),
+      checkInId: z.string().uuid("Check In 请求无效。"),
+      accept: z.boolean(),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("visitor.freeAction.cancelWalkieCheckIn"),
+      checkInId: z.string().uuid("Check In 请求无效。"),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("visitor.freeAction.endWalkieCheckIn"),
+      checkInId: z.string().uuid("Check In 请求无效。"),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("visitor.freeAction.sendWalkieMessage"),
+      checkInId: z.string().uuid("Check In 请求无效。"),
+      text: z
+        .string()
+        .trim()
+        .min(1, "私密消息不能为空。")
+        .max(500, "私密消息最多 500 个字符。"),
       actionId: actionIdSchema,
     })
     .strict(),

@@ -115,7 +115,7 @@ export interface PeekResultView {
 }
 
 export type VisitorDeclaredActionType = "move" | "peek" | "use-item";
-export type VisitorItemActionCardId = "V01" | "V02" | "V03";
+export type VisitorItemActionCardId = "V01" | "V02" | "V03" | "V07";
 export type VisitorItemFloor = "basement" | "first" | "second";
 
 export type VisitorItemUseRequest =
@@ -133,6 +133,9 @@ export type VisitorItemUseRequest =
   | {
       kind: "ouija-board";
       roomId: string;
+    }
+  | {
+      kind: "letter-from-black-dream";
     };
 
 export type VisitorItemAnswer =
@@ -220,6 +223,51 @@ export interface VisitorItemUseResultView {
   status: "resolved";
   viewedPower: PowerCardSnapshot | null;
   answer: VisitorItemAnswer | null;
+  timeOfDespairOutcome:
+    | "moved"
+    | "already-at-bottom"
+    | null;
+  message: string;
+}
+
+export type WalkieCheckInStatus =
+  | "pending"
+  | "active"
+  | "declined"
+  | "cancelled"
+  | "ended"
+  | "invalid";
+
+export interface WalkieParticipantItemsView {
+  playerId: string;
+  displayName: string;
+  visitorItemCards: VisitorItemCardSnapshot[];
+  storyItems: StoryTileSnapshot[];
+}
+
+export interface WalkieMessageView {
+  messageId: string;
+  senderPlayerId: string;
+  text: string;
+  createdAt: number;
+}
+
+/**
+ * Check In 状态只按参与者裁剪下发。正文不会进入公共日志或普通快照，
+ * 物品展示也只取参与者当前合法持有的 Visitor Item cards 与 Story tiles。
+ */
+export interface WalkieCheckInView {
+  checkInId: string;
+  status: WalkieCheckInStatus;
+  initiatorPlayerId: string;
+  targetPlayerId: string;
+  participants: WalkieParticipantItemsView[];
+  messages: WalkieMessageView[];
+  canAccept: boolean;
+  canDecline: boolean;
+  canCancel: boolean;
+  canEnd: boolean;
+  canSend: boolean;
   message: string;
 }
 
@@ -361,6 +409,8 @@ export interface FreeActionAvailabilityView {
   canShareInformation: boolean;
   canRespondToOffer: boolean;
   eligibleVisitors: FreeActionEligibleVisitor[];
+  /** 只对 V08 持有者返回其他 V08 持有者，不包含房间信息。 */
+  walkieCheckInTargets: FreeActionEligibleVisitor[];
   transferableTileIds: string[];
   discardableTileIds: string[];
   emptyShadowIds: string[];
@@ -729,6 +779,8 @@ export interface RoomSnapshot {
   visitorItemQuestion: VisitorItemQuestionView | null;
   /** 仅使用者本人保留的最近一次物品结果。 */
   lastVisitorItemUse: VisitorItemUseResultView | null;
+  /** Walkie Talkie Check In 只发送给两名参与者。 */
+  walkieCheckIn: WalkieCheckInView | null;
   /** P06 强制 Peek 的公开等待状态；调查结果仍只走 lastPeek/pendingPeek。 */
   forcedPeek: P06ForcedPeekView | null;
   /** 仅当前查看者自己的 Visitor Item cards。 */
