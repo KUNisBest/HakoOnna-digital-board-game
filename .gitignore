@@ -11,3 +11,10 @@ shared/dist/
 *.tsbuildinfo
 Thumbs.db
 .DS_Store
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-wal
+*.db-shm

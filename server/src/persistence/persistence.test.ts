@@ -1,0 +1,840 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+
+import Database from "better-sqlite3";
+import { io, type Socket } from "socket.io-client";
+
+import type {
+  ActionResult,
+  ReconnectResponse,
+  RoomSnapshot,
+  SessionResponse,
+} from "@hako/shared";
+
+import { createGameServer, type GameServer } from "../app.ts";
+import { storyTileSnapshot } from "../game/story.ts";
+import {
+  RoomError,
+  RoomManager,
+  type RoomManagerOptions,
+} from "../rooms/room-manager.ts";
+import { RuleError } from "../rules/noise.ts";
+import { openHakoDatabase } from "./database.ts";
+import {
+  SqliteRoomRepository,
+  type RoomRepository,
+} from "./room-repository.ts";
+
+interface Ack<T> {
+  ok: boolean;
+  data?: T;
+  error?: { code: string; message: string };
+}
+
+interface PersistentContext {
+  database: ReturnType<typeof openHakoDatabase>;
+  repository: RoomRepository;
+  rooms: RoomManager;
+}
+
+function createTempDatabasePath(): {
+  directory: string;
+  path: string;
+} {
+  const directory = mkdtempSync(join(tmpdir(), "hako-persistence-"));
+  return { directory, path: join(directory, "hako.sqlite") };
+}
+
+function deterministicOptions(
+  overrides: Omit<RoomManagerOptions, "repository"> = {},
+): Omit<RoomManagerOptions, "repository"> {
+  return {
+    roomCodeFactory: () => "PERS26",
+    shuffleCards: (values) => [...values],
+    shuffleRooms: (tileIds) => [...tileIds],
+    shuffleStoryTiles: <T>(values: T[]) => [...values],
+    shufflePowers: <T>(values: T[]) => [...values],
+    selectHakoOnna: (playerIds) => playerIds[2] ?? playerIds[0] ?? "",
+    now: () => 1_800_000_000_000,
+    ...overrides,
+  };
+}
+
+function openPersistentManager(
+  databasePath: string,
+  overrides: Omit<RoomManagerOptions, "repository"> = {},
+): PersistentContext {
+  const database = openHakoDatabase(databasePath);
+  const repository = new SqliteRoomRepository(database);
+  const rooms = new RoomManager({
+    ...deterministicOptions(overrides),
+    repository,
+  });
+  return { database, repository, rooms };
+}
+
+function createThreePlayers(rooms: RoomManager): {
+  host: SessionResponse;
+  second: SessionResponse;
+  hako: SessionResponse;
+} {
+  const host = rooms.createRoom({ displayName: "访客甲" }, "socket-a");
+  const second = rooms.joinRoom(
+    { roomCode: "PERS26", displayName: "访客乙" },
+    "socket-b",
+  );
+  const hako = rooms.joinRoom(
+    { roomCode: "PERS26", displayName: "箱女" },
+    "socket-c",
+  );
+  return { host, second, hako };
+}
+
+function connectSocket(uri: string): Promise<Socket> {
+  const socket = io(uri, {
+    transports: ["websocket"],
+    forceNew: true,
+    reconnection: false,
+  });
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error("Socket.IO connection timed out")),
+      3_000,
+    );
+    socket.once("connect", () => {
+      clearTimeout(timer);
+      resolve(socket);
+    });
+    socket.once("connect_error", (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
+  });
+}
+
+function emitAck<T>(
+  socket: Socket,
+  event: string,
+  payload: unknown,
+): Promise<Ack<T>> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error(`${event} acknowledgement timed out`)),
+      3_000,
+    );
+    socket.emit(event, payload, (ack: Ack<T>) => {
+      clearTimeout(timer);
+      resolve(ack);
+    });
+  });
+}
+
+async function startGameServer(
+  options: Parameters<typeof createGameServer>[0],
+): Promise<{ server: GameServer; uri: string }> {
+  const server = createGameServer({ ...options, serveClient: false });
+  await server.app.listen({ host: "127.0.0.1", port: 0 });
+  const address = server.app.server.address();
+  assert.ok(address && typeof address !== "string");
+  return {
+    server,
+    uri: `http://127.0.0.1:${address.port}`,
+  };
+}
+
+async function closeServer(
+  server: GameServer,
+  sockets: Socket[],
+): Promise<void> {
+  for (const socket of sockets) {
+    socket.disconnect();
+  }
+  await server.app.close();
+}
+
+test("rooms, players, reconnect tokens, and SQLite pragmas survive restart", () => {
+  const temporary = createTempDatabasePath();
+  let first: PersistentContext | null = null;
+  let second: PersistentContext | null = null;
+  try {
+    first = openPersistentManager(temporary.path);
+    const players = createThreePlayers(first.rooms);
+    assert.equal(
+      first.database.sqlite.pragma("journal_mode", { simple: true }),
+      "wal",
+    );
+    assert.equal(
+      first.database.sqlite.pragma("foreign_keys", { simple: true }),
+      1,
+    );
+    assert.equal(
+      first.database.sqlite.pragma("busy_timeout", { simple: true }),
+      5_000,
+    );
+    first.rooms.close();
+    first = null;
+
+    second = openPersistentManager(temporary.path);
+    const offline = second.rooms.getSnapshot(
+      "PERS26",
+      players.host.session.playerId,
+    );
+    assert.ok(
+      offline.players.every((player) => player.connected === false),
+    );
+    assert.throws(
+      () =>
+        second?.rooms.reconnect(
+          {
+            ...players.host.session,
+            reconnectToken: "x".repeat(32),
+          },
+          "bad-token",
+        ),
+      (error) =>
+        error instanceof RoomError &&
+        error.code === "INVALID_RECONNECT_TOKEN",
+    );
+    assert.throws(
+      () =>
+        second?.rooms.reconnect(
+          {
+            ...players.host.session,
+            reconnectToken: players.host.session.reconnectToken.slice(0, 12),
+          },
+          "truncated-token",
+        ),
+      (error) =>
+        error instanceof RoomError &&
+        error.code === "INVALID_RECONNECT_TOKEN",
+    );
+
+    const resumed = second.rooms.reconnect(
+      players.host.session,
+      "socket-restored",
+    );
+    assert.equal(
+      resumed.snapshot.you.playerId,
+      players.host.session.playerId,
+    );
+    assert.equal(resumed.snapshot.you.displayName, "访客甲");
+
+    second.rooms.close();
+    second = null;
+
+    second = openPersistentManager(temporary.path, {
+      roomCodeFactory: () => "PERS26",
+    });
+    assert.throws(
+      () =>
+        second?.rooms.createRoom(
+          { displayName: "撞码玩家" },
+          "collision-socket",
+        ),
+      (error) =>
+        error instanceof RoomError &&
+        error.code === "ROOM_CODE_EXHAUSTED",
+    );
+  } finally {
+    first?.rooms.close();
+    second?.rooms.close();
+    rmSync(temporary.directory, { recursive: true, force: true });
+  }
+});
+
+test("setup resumes at the same Hako-only step with private candidates after restart", () => {
+  const temporary = createTempDatabasePath();
+  let first: PersistentContext | null = null;
+  let second: PersistentContext | null = null;
+  try {
+    first = openPersistentManager(temporary.path);
+    const players = createThreePlayers(first.rooms);
+    first.rooms.startGame("PERS26", players.host.session.playerId);
+    const hakoId = players.hako.session.playerId;
+
+    first.rooms.performAction("PERS26", hakoId, {
+      type: "setup.safeCombination",
+      numbers: [2, 4, 6],
+      actionId: "persist-setup-safe",
+    });
+    first.rooms.performAction("PERS26", hakoId, {
+      type: "setup.weakness",
+      weaknessTileId: "ST-WEAKNESS-03",
+      actionId: "persist-setup-weakness",
+    });
+    const before = first.rooms.getSnapshot("PERS26", hakoId);
+    assert.equal(before.status, "setup");
+    assert.equal(before.setup?.status, "hako");
+    assert.equal(before.setup?.step, "BONES");
+    const candidates =
+      before.setup?.status === "hako"
+        ? before.setup.bonesCandidates.map((candidate) => candidate.shadowId)
+        : [];
+    assert.ok(candidates.length > 0);
+
+    first.rooms.close();
+    first = null;
+    second = openPersistentManager(temporary.path);
+    second.rooms.reconnect(players.hako.session, "setup-hako-restored");
+    second.rooms.reconnect(players.host.session, "setup-host-restored");
+    const resumedHako = second.rooms.getSnapshot("PERS26", hakoId);
+    const resumedVisitor = second.rooms.getSnapshot(
+      "PERS26",
+      players.host.session.playerId,
+    );
+    assert.equal(resumedHako.setup?.status, "hako");
+    assert.equal(resumedHako.setup?.step, "BONES");
+    assert.deepEqual(
+      resumedHako.setup?.status === "hako"
+        ? resumedHako.setup.bonesCandidates.map(
+            (candidate) => candidate.shadowId,
+          )
+        : [],
+      candidates,
+    );
+    assert.deepEqual(resumedVisitor.setup, {
+      status: "waiting",
+      message: "箱女正在秘密布置。",
+    });
+    assert.equal(resumedVisitor.game, null);
+    const visitorJson = JSON.stringify(resumedVisitor);
+    assert.equal(visitorJson.includes(players.host.session.reconnectToken), false);
+    assert.equal(visitorJson.includes("safeCombination"), false);
+    assert.equal(visitorJson.includes("bonesShadowId"), false);
+
+    const chosen = second.rooms.performAction("PERS26", hakoId, {
+      type: "setup.bones",
+      shadowId: candidates[0] ?? "",
+      actionId: "persist-setup-bones",
+    });
+    assert.equal(chosen.duplicate, false);
+    assert.equal(chosen.snapshot.setup?.status, "hako");
+    assert.equal(chosen.snapshot.setup?.step, "HAKO_START");
+  } finally {
+    first?.rooms.close();
+    second?.rooms.close();
+    rmSync(temporary.directory, { recursive: true, force: true });
+  }
+});
+
+test("active turn, noise, secret area, private items, private peek, and logs survive restart", () => {
+  const temporary = createTempDatabasePath();
+  let first: PersistentContext | null = null;
+  let second: PersistentContext | null = null;
+  try {
+    first = openPersistentManager(temporary.path, {
+      autoCompleteHakoStartSetup: true,
+      gameStateFixture: ({ story, visitorIds }) => {
+        const visitorId = visitorIds[0];
+        assert.ok(visitorId);
+        story.carried[visitorId] = ["ST-ITEM-07"];
+        story.visitorItemCards[visitorId] = ["V01"];
+        const shadowId = Object.entries(story.slots).find(
+          ([, tiles]) => tiles.length > 0,
+        )?.[0];
+        assert.ok(shadowId);
+        story.lastPeek[visitorId] = {
+          shadowId,
+          tiles: [storyTileSnapshot("ST-DIARY-01")],
+          outcome: "diary",
+          canTake: false,
+          canLeave: false,
+          message: "持久化私有调查结果",
+        };
+      },
+    });
+    const players = createThreePlayers(first.rooms);
+    first.rooms.startGame("PERS26", players.host.session.playerId);
+    const hostId = players.host.session.playerId;
+    const flipped = first.rooms.performAction("PERS26", hostId, {
+      type: "noise.flip",
+      cardPosition: 0,
+      actionId: "persist-noise-flip",
+    });
+    assert.equal(flipped.duplicate, false);
+    const before = first.rooms.getSnapshot("PERS26", hostId);
+    assert.equal(before.game?.noise.cards[0]?.status, "revealed");
+    assert.deepEqual(
+      before.yourTiles.map((tile) => tile.id),
+      ["ST-ITEM-07"],
+    );
+    assert.deepEqual(
+      before.yourVisitorItemCards.map((card) => card.id),
+      ["V01"],
+    );
+    const privateBefore = first.repository.loadRooms()[0];
+    assert.ok(privateBefore?.story?.hakoShadowId);
+    const persistedLog = privateBefore.eventLog;
+    const privateHakoShadow = privateBefore.story?.hakoShadowId;
+    const privateLocation = privateBefore.story?.locationTiles;
+    const privateWeakness = privateBefore.story?.weaknessTileId;
+
+    first.rooms.close();
+    first = null;
+    second = openPersistentManager(temporary.path);
+    const restoredRecord = second.repository.loadRooms()[0];
+    assert.equal(restoredRecord?.story?.hakoShadowId, privateHakoShadow);
+    assert.deepEqual(
+      restoredRecord?.story?.locationTiles,
+      privateLocation,
+    );
+    assert.equal(restoredRecord?.story?.weaknessTileId, privateWeakness);
+    assert.deepEqual(restoredRecord?.eventLog, persistedLog);
+
+    const restored = second.rooms.getSnapshot("PERS26", hostId);
+    assert.equal(restored.game?.revision, before.game?.revision);
+    assert.equal(
+      restored.game?.currentVisitorId,
+      before.game?.currentVisitorId,
+    );
+    assert.deepEqual(
+      restored.game?.noise.cards.map((card) => ({
+        status: card.status,
+        value: card.value,
+      })),
+      before.game?.noise.cards.map((card) => ({
+        status: card.status,
+        value: card.value,
+      })),
+    );
+    assert.deepEqual(restored.yourTiles, before.yourTiles);
+    assert.deepEqual(
+      restored.yourVisitorItemCards,
+      before.yourVisitorItemCards,
+    );
+    assert.deepEqual(restored.lastPeek, before.lastPeek);
+    assert.deepEqual(restored.log, before.log);
+
+    const thirdId = players.second.session.playerId;
+    const thirdView = second.rooms.getSnapshot("PERS26", thirdId);
+    assert.equal(thirdView.hakoOnnaState, null);
+    assert.equal(thirdView.hakoStolenItem, null);
+    assert.equal(thirdView.powerTable?.filledSetPowerSlots, 0);
+    assert.ok(
+      thirdView.board?.shadows.every(
+        (shadow) =>
+          !("tileId" in shadow) &&
+          (shadow.revealedTile === null ||
+            shadow.revealedTile !== undefined),
+      ),
+    );
+    const thirdJson = JSON.stringify(thirdView);
+    assert.equal(thirdJson.includes(players.host.session.reconnectToken), false);
+    assert.equal(thirdJson.includes("safeCombination"), false);
+    assert.equal(thirdJson.includes("weaknessTileId"), false);
+    assert.equal(thirdJson.includes("hakoShadowId"), false);
+    assert.equal(thirdJson.includes("ST-ITEM-07"), false);
+    assert.equal(thirdJson.includes("V01"), false);
+  } finally {
+    first?.rooms.close();
+    second?.rooms.close();
+    rmSync(temporary.directory, { recursive: true, force: true });
+  }
+});
+
+test("processed action signatures survive restart with duplicate and conflict semantics", () => {
+  const temporary = createTempDatabasePath();
+  let first: PersistentContext | null = null;
+  let second: PersistentContext | null = null;
+  try {
+    first = openPersistentManager(temporary.path, {
+      autoCompleteHakoStartSetup: true,
+    });
+    const players = createThreePlayers(first.rooms);
+    first.rooms.startGame("PERS26", players.host.session.playerId);
+    const hostId = players.host.session.playerId;
+    const action = {
+      type: "noise.flip" as const,
+      cardPosition: 0,
+      actionId: "persisted-action-id",
+    };
+    const original = first.rooms.performAction("PERS26", hostId, action);
+    assert.equal(original.duplicate, false);
+    first.rooms.close();
+    first = null;
+
+    second = openPersistentManager(temporary.path);
+    second.rooms.reconnect(players.host.session, "idempotent-restored");
+    const duplicate = second.rooms.performAction(
+      "PERS26",
+      hostId,
+      action,
+    );
+    assert.equal(duplicate.duplicate, true);
+    assert.equal(
+      duplicate.snapshot.revision,
+      original.snapshot.revision,
+    );
+    assert.equal(
+      duplicate.snapshot.game?.noise.cards.filter(
+        (card) => card.status === "revealed",
+      ).length,
+      1,
+    );
+    assert.throws(
+      () =>
+        second?.rooms.performAction("PERS26", hostId, {
+          type: "noise.pass",
+          cardPosition: 1,
+          actionId: "persisted-action-id",
+        }),
+      (error) =>
+        error instanceof RuleError && error.code === "ACTION_ID_CONFLICT",
+    );
+    const actionRows = second.database.sqlite
+      .prepare(
+        "SELECT action_id, signature FROM processed_actions WHERE room_code = ?",
+      )
+      .all("PERS26") as Array<{
+      action_id: string;
+      signature: string;
+    }>;
+    assert.equal(actionRows.length, 1);
+    assert.equal(actionRows[0]?.action_id, "persisted-action-id");
+    assert.match(actionRows[0]?.signature ?? "", /^noise\.flip:/);
+  } finally {
+    first?.rooms.close();
+    second?.rooms.close();
+    rmSync(temporary.directory, { recursive: true, force: true });
+  }
+});
+
+class ToggleFailureRepository implements RoomRepository {
+  failSaves = false;
+  readonly #delegate: SqliteRoomRepository;
+
+  constructor(delegate: SqliteRoomRepository) {
+    this.#delegate = delegate;
+  }
+
+  loadRooms() {
+    return this.#delegate.loadRooms();
+  }
+
+  saveRoom(room: Parameters<RoomRepository["saveRoom"]>[0]): void {
+    if (this.failSaves) {
+      throw new Error("simulated disk failure");
+    }
+    this.#delegate.saveRoom(room);
+  }
+
+  hasRoom(roomCode: string): boolean {
+    return this.#delegate.hasRoom(roomCode);
+  }
+
+  close(): void {
+    this.#delegate.close();
+  }
+}
+
+test("repository write failure rolls memory back and does not emit a success or snapshot", async () => {
+  const temporary = createTempDatabasePath();
+  const database = openHakoDatabase(temporary.path);
+  const repository = new ToggleFailureRepository(
+    new SqliteRoomRepository(database),
+  );
+  const { server, uri } = await startGameServer({
+    ...deterministicOptions({
+      autoCompleteHakoStartSetup: true,
+    }),
+    repository,
+  });
+  const sockets: Socket[] = [];
+  try {
+    const host = await connectSocket(uri);
+    const second = await connectSocket(uri);
+    const hako = await connectSocket(uri);
+    sockets.push(host, second, hako);
+    const hostCreated = await emitAck<SessionResponse>(
+      host,
+      "room.create",
+      { displayName: "失败测试甲" },
+    );
+    const secondJoined = await emitAck<SessionResponse>(
+      second,
+      "room.join",
+      { roomCode: "PERS26", displayName: "失败测试乙" },
+    );
+    const hakoJoined = await emitAck<SessionResponse>(
+      hako,
+      "room.join",
+      { roomCode: "PERS26", displayName: "失败测试箱女" },
+    );
+    assert.ok(hostCreated.data);
+    assert.ok(secondJoined.data);
+    assert.ok(hakoJoined.data);
+    const started = await emitAck<RoomSnapshot>(host, "game.start", {});
+    assert.ok(started.data);
+
+    let snapshotsAfterFailure = 0;
+    host.on("room.snapshot", () => {
+      snapshotsAfterFailure += 1;
+    });
+    repository.failSaves = true;
+    const failed = await emitAck<ActionResult>(host, "game.action", {
+      type: "noise.flip",
+      cardPosition: 0,
+      actionId: "failed-disk-write",
+    });
+    assert.equal(failed.ok, false);
+    assert.equal(failed.error?.code, "ROOM_PERSISTENCE_FAILED");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(snapshotsAfterFailure, 0);
+
+    repository.failSaves = false;
+    const rolledBack = server.rooms.getSnapshot(
+      "PERS26",
+      hostCreated.data.session.playerId,
+    );
+    assert.equal(rolledBack.revision, started.data.revision);
+    assert.ok(
+      rolledBack.game?.noise.cards.every(
+        (card) => card.status === "face-down",
+      ),
+    );
+    assert.equal(
+      server.rooms.performAction(
+        "PERS26",
+        hostCreated.data.session.playerId,
+        {
+          type: "noise.flip",
+          cardPosition: 0,
+          actionId: "failed-disk-write",
+        },
+      ).duplicate,
+      false,
+    );
+  } finally {
+    await closeServer(server, sockets);
+    rmSync(temporary.directory, { recursive: true, force: true });
+  }
+});
+
+test("unsupported state version fails loudly without creating or replacing rooms", () => {
+  const temporary = createTempDatabasePath();
+  let context: PersistentContext | null = null;
+  try {
+    context = openPersistentManager(temporary.path);
+    const players = createThreePlayers(context.rooms);
+    context.rooms.close();
+    context = null;
+
+    const raw = new Database(temporary.path);
+    raw
+      .prepare("UPDATE rooms SET state_version = 999 WHERE code = ?")
+      .run("PERS26");
+    raw.close();
+
+    assert.throws(
+      () => openHakoDatabase(temporary.path),
+      /不支持的对局状态版本 999/,
+    );
+    const verify = new Database(temporary.path, { readonly: true });
+    const row = verify
+      .prepare("SELECT state_version FROM rooms WHERE code = ?")
+      .get("PERS26") as { state_version: number };
+    const count = verify
+      .prepare("SELECT COUNT(*) AS count FROM rooms")
+      .get() as { count: number };
+    assert.equal(row.state_version, 999);
+    assert.equal(count.count, 1);
+    verify.close();
+    assert.equal(players.host.session.roomCode, "PERS26");
+  } finally {
+    context?.rooms.close();
+    rmSync(temporary.directory, { recursive: true, force: true });
+  }
+});
+
+test("corrupt persisted room JSON is rejected and remains untouched", () => {
+  const temporary = createTempDatabasePath();
+  let context: PersistentContext | null = null;
+  try {
+    context = openPersistentManager(temporary.path);
+    createThreePlayers(context.rooms);
+    context.rooms.close();
+    context = null;
+
+    const raw = new Database(temporary.path);
+    raw
+      .prepare("UPDATE rooms SET state_json = ? WHERE code = ?")
+      .run("{broken-json", "PERS26");
+    raw.close();
+
+    const reopened = openHakoDatabase(temporary.path);
+    assert.throws(
+      () =>
+        new RoomManager({
+          ...deterministicOptions(),
+          repository: new SqliteRoomRepository(reopened),
+        }),
+      /状态 JSON 无法解析/,
+    );
+    reopened.close();
+    const verify = new Database(temporary.path, { readonly: true });
+    const row = verify
+      .prepare("SELECT state_json FROM rooms WHERE code = ?")
+      .get("PERS26") as { state_json: string };
+    assert.equal(row.state_json, "{broken-json");
+    verify.close();
+  } finally {
+    context?.rooms.close();
+    rmSync(temporary.directory, { recursive: true, force: true });
+  }
+});
+
+test("real Socket.IO flow reconnects after a database-backed service restart and continues", async () => {
+  const temporary = createTempDatabasePath();
+  let firstServer: GameServer | null = null;
+  let secondServer: GameServer | null = null;
+  const firstSockets: Socket[] = [];
+  const secondSockets: Socket[] = [];
+  try {
+    const first = await startGameServer({
+      databasePath: temporary.path,
+      ...deterministicOptions({
+        autoCompleteHakoStartSetup: true,
+        allowLegacyUnannouncedVisitorActions: false,
+      }),
+    });
+    firstServer = first.server;
+    const host = await connectSocket(first.uri);
+    const second = await connectSocket(first.uri);
+    const hako = await connectSocket(first.uri);
+    firstSockets.push(host, second, hako);
+
+    const hostCreated = await emitAck<SessionResponse>(
+      host,
+      "room.create",
+      { displayName: "Socket 访客甲" },
+    );
+    const secondJoined = await emitAck<SessionResponse>(
+      second,
+      "room.join",
+      { roomCode: "PERS26", displayName: "Socket 访客乙" },
+    );
+    const hakoJoined = await emitAck<SessionResponse>(
+      hako,
+      "room.join",
+      { roomCode: "PERS26", displayName: "Socket 箱女" },
+    );
+    assert.ok(hostCreated.data);
+    assert.ok(secondJoined.data);
+    assert.ok(hakoJoined.data);
+    const started = await emitAck<RoomSnapshot>(host, "game.start", {});
+    assert.ok(started.data);
+    const flipAction = {
+      type: "noise.flip" as const,
+      cardPosition: 0,
+      actionId: "socket-restart-flip",
+    };
+    const firstFlip = await emitAck<ActionResult>(
+      host,
+      "game.action",
+      flipAction,
+    );
+    assert.equal(firstFlip.ok, true);
+    assert.ok(firstFlip.data);
+    const destination =
+      firstFlip.data.snapshot.board?.availableMoves[0];
+    assert.ok(destination);
+
+    await closeServer(firstServer, firstSockets);
+    firstServer = null;
+
+    const secondRun = await startGameServer({
+      databasePath: temporary.path,
+    });
+    secondServer = secondRun.server;
+    const restoredHost = await connectSocket(secondRun.uri);
+    const restoredSecond = await connectSocket(secondRun.uri);
+    const restoredHako = await connectSocket(secondRun.uri);
+    secondSockets.push(restoredHost, restoredSecond, restoredHako);
+
+    const hostResumed = await emitAck<ReconnectResponse>(
+      restoredHost,
+      "room.reconnect",
+      hostCreated.data.session,
+    );
+    const secondResumed = await emitAck<ReconnectResponse>(
+      restoredSecond,
+      "room.reconnect",
+      secondJoined.data.session,
+    );
+    const hakoResumed = await emitAck<ReconnectResponse>(
+      restoredHako,
+      "room.reconnect",
+      hakoJoined.data.session,
+    );
+    assert.equal(hostResumed.ok, true);
+    assert.equal(secondResumed.ok, true);
+    assert.equal(hakoResumed.ok, true);
+    assert.ok(hostResumed.data);
+    assert.equal(
+      hostResumed.data.snapshot.revision,
+      firstFlip.data.snapshot.revision,
+    );
+    assert.equal(
+      hostResumed.data.snapshot.game?.noise.cards[0]?.status,
+      "revealed",
+    );
+    assert.equal(
+      JSON.stringify(hostResumed.data.snapshot).includes(
+        hostCreated.data.session.reconnectToken,
+      ),
+      false,
+    );
+
+    const duplicate = await emitAck<ActionResult>(
+      restoredHost,
+      "game.action",
+      flipAction,
+    );
+    assert.equal(duplicate.ok, true);
+    assert.equal(duplicate.data?.duplicate, true);
+
+    const declared = await emitAck<ActionResult>(
+      restoredHost,
+      "game.action",
+      {
+        type: "visitor.action.declare",
+        action: { type: "move", roomId: destination },
+        actionId: "socket-restart-move-declare",
+      },
+    );
+    assert.equal(declared.ok, true);
+    const declined = await emitAck<ActionResult>(
+      restoredHako,
+      "game.action",
+      {
+        type: "power.p06.decline",
+        actionId: "socket-restart-p06-decline",
+      },
+    );
+    assert.equal(declined.ok, true);
+    const resolved = await emitAck<ActionResult>(
+      restoredHost,
+      "game.action",
+      {
+        type: "visitor.action.resolve",
+        actionId: "socket-restart-move-resolve",
+      },
+    );
+    assert.equal(resolved.ok, true);
+    assert.equal(
+      resolved.data?.snapshot.board?.currentRoomId,
+      destination,
+    );
+  } finally {
+    if (firstServer) {
+      await closeServer(firstServer, firstSockets);
+    }
+    if (secondServer) {
+      await closeServer(secondServer, secondSockets);
+    }
+    rmSync(temporary.directory, { recursive: true, force: true });
+  }
+});

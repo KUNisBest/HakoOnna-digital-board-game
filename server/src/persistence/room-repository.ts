@@ -1,0 +1,402 @@
+import { createHash } from "node:crypto";
+
+import type { PlayerRole, RoomStatus } from "@hako/shared";
+import { eq, inArray } from "drizzle-orm";
+
+import type { RoomRecord } from "../rooms/room-record.ts";
+import type { HakoDatabase } from "./database.ts";
+import {
+  eventLog,
+  players,
+  processedActions,
+  rooms,
+} from "./schema.ts";
+import {
+  ROOM_STATE_FORMAT_VERSION,
+  type PersistedRoomState,
+} from "./state-format.ts";
+
+export interface RoomRepository {
+  loadRooms(): RoomRecord[];
+  saveRoom(room: RoomRecord): void;
+  hasRoom(roomCode: string): boolean;
+  close(): void;
+}
+
+export class RoomPersistenceError extends Error {
+  readonly code = "ROOM_PERSISTENCE_FAILED";
+
+  constructor(message = "对局状态无法可靠保存，本次动作未提交。") {
+    super(message);
+    this.name = "RoomPersistenceError";
+  }
+}
+
+interface ChecksumPayload {
+  room: {
+    code: string;
+    hostPlayerId: string;
+    status: RoomStatus;
+    revision: number;
+    stateVersion: number;
+    createdAt: number;
+    updatedAt: number;
+  };
+  state: PersistedRoomState;
+  players: Array<{
+    playerId: string;
+    displayName: string;
+    reconnectToken: string;
+    role: PlayerRole;
+    joinedAt: number;
+    seatOrder: number;
+  }>;
+  eventLog: string[];
+  processedActions: Array<{ actionId: string; signature: string }>;
+}
+
+export class SqliteRoomRepository implements RoomRepository {
+  readonly #database: HakoDatabase;
+  #closed = false;
+
+  constructor(database: HakoDatabase) {
+    this.#database = database;
+  }
+
+  loadRooms(): RoomRecord[] {
+    this.#assertOpen();
+    const roomRows = this.#database.orm.select().from(rooms).all();
+    if (roomRows.length === 0) {
+      return [];
+    }
+
+    const roomCodes = roomRows.map((row) => row.code);
+    const playerRows = this.#database.orm
+      .select()
+      .from(players)
+      .where(inArray(players.roomCode, roomCodes))
+      .all();
+    const logRows = this.#database.orm
+      .select()
+      .from(eventLog)
+      .where(inArray(eventLog.roomCode, roomCodes))
+      .all();
+    const actionRows = this.#database.orm
+      .select()
+      .from(processedActions)
+      .where(inArray(processedActions.roomCode, roomCodes))
+      .all();
+
+    const playersByRoom = groupByRoom(playerRows);
+    const logsByRoom = groupByRoom(logRows);
+    const actionsByRoom = groupByRoom(actionRows);
+
+    return roomRows.map((row) => {
+      if (row.stateVersion !== ROOM_STATE_FORMAT_VERSION) {
+        throw new RoomPersistenceError(
+          `房间 ${row.code} 的状态版本 ${String(row.stateVersion)} 不受当前服务端支持。`,
+        );
+      }
+      const roomPlayers = playersByRoom.get(row.code) ?? [];
+      const roomLog = logsByRoom.get(row.code) ?? [];
+      const roomActions = actionsByRoom.get(row.code) ?? [];
+      if (roomPlayers.length === 0) {
+        throw corrupt(row.code, "房间没有玩家记录");
+      }
+      if (!roomPlayers.some((player) => player.playerId === row.hostPlayerId)) {
+        throw corrupt(row.code, "房主席位不存在");
+      }
+
+      const parsed = parseState(row.stateJson, row.code);
+      const checksum = checksumFor({
+        room: {
+          code: row.code,
+          hostPlayerId: row.hostPlayerId,
+          status: row.status,
+          revision: row.revision,
+          stateVersion: row.stateVersion,
+          createdAt: row.createdAt,
+          updatedAt: row.updatedAt,
+        },
+        state: parsed,
+        players: roomPlayers
+          .sort((left, right) => left.seatOrder - right.seatOrder)
+          .map((player) => ({
+            playerId: player.playerId,
+            displayName: player.displayName,
+            reconnectToken: player.reconnectToken,
+            role: player.role,
+            joinedAt: player.joinedAt,
+            seatOrder: player.seatOrder,
+          })),
+        eventLog: roomLog
+          .sort((left, right) => left.sequence - right.sequence)
+          .map((entry) => entry.message),
+        processedActions: roomActions
+          .map((action) => ({
+            actionId: action.actionId,
+            signature: action.signature,
+          }))
+          .sort((left, right) =>
+            left.actionId.localeCompare(right.actionId),
+          ),
+      });
+      if (checksum !== row.stateChecksum) {
+        throw corrupt(row.code, "状态校验和不匹配");
+      }
+
+      return {
+        code: row.code,
+        hostPlayerId: row.hostPlayerId,
+        status: row.status,
+        revision: row.revision,
+        players: roomPlayers
+          .sort((left, right) => left.seatOrder - right.seatOrder)
+          .map((player) => ({
+            id: player.playerId,
+            displayName: player.displayName,
+            reconnectToken: player.reconnectToken,
+            role: player.role,
+            connected: false,
+            socketId: null,
+            joinedAt: player.joinedAt,
+          })),
+        game: parsed.game,
+        board: parsed.board,
+        story: parsed.story,
+        powers: parsed.powers,
+        processedActions: Object.fromEntries(
+          roomActions.map((action) => [
+            action.actionId,
+            action.signature,
+          ]),
+        ),
+        eventLog: roomLog
+          .sort((left, right) => left.sequence - right.sequence)
+          .map((entry) => entry.message),
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+      } as RoomRecord;
+    });
+  }
+
+  saveRoom(room: RoomRecord): void {
+    this.#assertOpen();
+    try {
+      const state: PersistedRoomState = {
+        game: room.game,
+        board: room.board,
+        story: room.story,
+        powers: room.powers,
+      };
+      const stateJson = stableJson(state);
+      const playerRows = room.players.map((player, seatOrder) => ({
+        roomCode: room.code,
+        playerId: player.id,
+        displayName: player.displayName,
+        reconnectToken: player.reconnectToken,
+        role: player.role,
+        joinedAt: player.joinedAt,
+        seatOrder,
+      }));
+      const processedActionRows = Object.entries(room.processedActions)
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([actionId, signature]) => ({
+          roomCode: room.code,
+          actionId,
+          signature,
+        }));
+      const checksum = checksumFor({
+        room: {
+          code: room.code,
+          hostPlayerId: room.hostPlayerId,
+          status: room.status,
+          revision: room.revision,
+          stateVersion: ROOM_STATE_FORMAT_VERSION,
+          createdAt: room.createdAt,
+          updatedAt: room.updatedAt,
+        },
+        state,
+        players: playerRows.map((row) => ({
+          playerId: row.playerId,
+          displayName: row.displayName,
+          reconnectToken: row.reconnectToken,
+          role: row.role,
+          joinedAt: row.joinedAt,
+          seatOrder: row.seatOrder,
+        })),
+        eventLog: [...room.eventLog],
+        processedActions: processedActionRows.map((row) => ({
+          actionId: row.actionId,
+          signature: row.signature,
+        })),
+      });
+
+      this.#database.sqlite.transaction(() => {
+        this.#database.orm
+          .insert(rooms)
+          .values({
+            code: room.code,
+            hostPlayerId: room.hostPlayerId,
+            status: room.status,
+            revision: room.revision,
+            stateVersion: ROOM_STATE_FORMAT_VERSION,
+            stateJson,
+            stateChecksum: checksum,
+            createdAt: room.createdAt,
+            updatedAt: room.updatedAt,
+          })
+          .onConflictDoUpdate({
+            target: rooms.code,
+            set: {
+              hostPlayerId: room.hostPlayerId,
+              status: room.status,
+              revision: room.revision,
+              stateVersion: ROOM_STATE_FORMAT_VERSION,
+              stateJson,
+              stateChecksum: checksum,
+              updatedAt: room.updatedAt,
+            },
+          })
+          .run();
+
+        this.#database.orm
+          .delete(players)
+          .where(eq(players.roomCode, room.code))
+          .run();
+        if (playerRows.length > 0) {
+          this.#database.orm.insert(players).values(playerRows).run();
+        }
+
+        this.#database.orm
+          .delete(eventLog)
+          .where(eq(eventLog.roomCode, room.code))
+          .run();
+        if (room.eventLog.length > 0) {
+          this.#database.orm
+            .insert(eventLog)
+            .values(
+              room.eventLog.map((message, sequence) => ({
+                roomCode: room.code,
+                sequence,
+                message,
+              })),
+            )
+            .run();
+        }
+
+        this.#database.orm
+          .delete(processedActions)
+          .where(eq(processedActions.roomCode, room.code))
+          .run();
+        if (processedActionRows.length > 0) {
+          this.#database.orm
+            .insert(processedActions)
+            .values(processedActionRows)
+            .run();
+        }
+      })();
+    } catch (error) {
+      if (error instanceof RoomPersistenceError) {
+        throw error;
+      }
+      throw new RoomPersistenceError();
+    }
+  }
+
+  hasRoom(roomCode: string): boolean {
+    this.#assertOpen();
+    return Boolean(
+      this.#database.orm
+        .select({ code: rooms.code })
+        .from(rooms)
+        .where(eq(rooms.code, roomCode))
+        .get(),
+    );
+  }
+
+  close(): void {
+    if (!this.#closed) {
+      this.#closed = true;
+      this.#database.close();
+    }
+  }
+
+  #assertOpen(): void {
+    if (this.#closed) {
+      throw new RoomPersistenceError("数据库连接已经关闭。");
+    }
+  }
+}
+
+function groupByRoom<T extends { roomCode: string }>(
+  rows: T[],
+): Map<string, T[]> {
+  const grouped = new Map<string, T[]>();
+  for (const row of rows) {
+    const entries = grouped.get(row.roomCode) ?? [];
+    entries.push(row);
+    grouped.set(row.roomCode, entries);
+  }
+  return grouped;
+}
+
+function parseState(
+  stateJson: string,
+  roomCode: string,
+): PersistedRoomState {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stateJson);
+  } catch {
+    throw corrupt(roomCode, "状态 JSON 无法解析");
+  }
+  if (!isRecord(parsed)) {
+    throw corrupt(roomCode, "状态 JSON 根节点无效");
+  }
+  for (const key of ["game", "board", "story", "powers"] as const) {
+    if (!(key in parsed)) {
+      throw corrupt(roomCode, `状态 JSON 缺少 ${key}`);
+    }
+  }
+  return {
+    game: parsed.game,
+    board: parsed.board,
+    story: parsed.story,
+    powers: parsed.powers,
+  };
+}
+
+function checksumFor(payload: ChecksumPayload): string {
+  return createHash("sha256")
+    .update(stableJson(payload))
+    .digest("hex");
+}
+
+function stableJson(value: unknown): string {
+  return JSON.stringify(sortForChecksum(value));
+}
+
+function sortForChecksum(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(sortForChecksum);
+  }
+  if (!isRecord(value)) {
+    return value;
+  }
+  return Object.fromEntries(
+    Object.keys(value)
+      .sort()
+      .map((key) => [key, sortForChecksum(value[key])]),
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function corrupt(roomCode: string, reason: string): RoomPersistenceError {
+  return new RoomPersistenceError(
+    `房间 ${roomCode} 的持久化状态损坏：${reason}。已停止恢复。`,
+  );
+}

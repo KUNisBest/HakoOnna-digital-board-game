@@ -29,14 +29,12 @@ import type {
   P08BindingView,
   P08InterruptResultView,
   PeekResultView,
-  PlayerRole,
   PowerInterruptResultView,
   PublicBoardView,
   ReconnectPayload,
   ReconnectResponse,
   RoomDescription,
   RoomSnapshot,
-  RoomStatus,
   SafeAttemptView,
   SessionResponse,
   SetupSubPhase,
@@ -236,32 +234,11 @@ import {
   type NoiseGameState,
   type ShuffleCards,
 } from "../rules/noise.ts";
-
-interface PlayerRecord {
-  id: string;
-  displayName: string;
-  reconnectToken: string;
-  role: PlayerRole;
-  connected: boolean;
-  socketId: string | null;
-  joinedAt: number;
-}
-
-interface RoomRecord {
-  code: string;
-  hostPlayerId: string;
-  status: RoomStatus;
-  revision: number;
-  players: PlayerRecord[];
-  game: NoiseGameState | null;
-  board: BoardState | null;
-  story: StoryState | null;
-  powers: PowerState | null;
-  processedActions: Record<string, string>;
-  eventLog: string[];
-  createdAt: number;
-  updatedAt: number;
-}
+import type { RoomRepository } from "../persistence/room-repository.ts";
+import type {
+  PlayerRecord,
+  RoomRecord,
+} from "./room-record.ts";
 
 export interface ConnectedPlayer {
   playerId: string;
@@ -297,6 +274,8 @@ export interface RoomManagerOptions {
   selectRandomStoryTile?: (tileIds: readonly string[]) => string;
   /** 既有单元测试可继续直达动作；生产默认关闭，必须先公开声明。 */
   allowLegacyUnannouncedVisitorActions?: boolean;
+  /** 提供仓储时，所有权威状态变更必须先可靠落盘再返回。 */
+  repository?: RoomRepository;
   now?: () => number;
 }
 
@@ -326,6 +305,7 @@ export class RoomManager {
   readonly #gameStateFixture: RoomManagerOptions["gameStateFixture"];
   readonly #allowLegacyUnannouncedVisitorActions: boolean;
   readonly #autoCompleteHakoStartSetup: boolean;
+  readonly #repository: RoomRepository | undefined;
   readonly #now: () => number;
 
   constructor(options: RoomManagerOptions = {}) {
@@ -344,52 +324,65 @@ export class RoomManager {
       options.allowLegacyUnannouncedVisitorActions ?? false;
     this.#autoCompleteHakoStartSetup =
       options.autoCompleteHakoStartSetup ?? false;
+    this.#repository = options.repository;
     this.#now = options.now ?? Date.now;
+    if (this.#repository) {
+      for (const room of this.#repository.loadRooms()) {
+        this.#assertRestoredRoom(room);
+        room.players = room.players.map((player) => ({
+          ...player,
+          connected: false,
+          socketId: null,
+        }));
+        this.#rooms.set(room.code, room);
+      }
+    }
   }
 
   createRoom(
     payload: CreateRoomPayload,
     socketId: string,
   ): SessionResponse {
-    const room = this.#createUniqueRoom();
-    const player = this.#createPlayer(payload.displayName, socketId);
-    room.hostPlayerId = player.id;
-    room.players.push(player);
-    this.#touch(room);
-    this.#rooms.set(room.code, room);
-
-    return {
-      session: sessionFor(room, player),
-      snapshot: this.#snapshotFor(room, player.id),
-    };
+    return this.#createAndPersistRoom((room) => {
+      const player = this.#createPlayer(payload.displayName, socketId);
+      room.hostPlayerId = player.id;
+      room.players.push(player);
+      this.#touch(room);
+      return {
+        session: sessionFor(room, player),
+        snapshot: this.#snapshotFor(room, player.id),
+      };
+    });
   }
 
   joinRoom(payload: JoinRoomPayload, socketId: string): SessionResponse {
     const room = this.#requireRoom(payload.roomCode);
-    if (room.status !== "lobby") {
-      throw new RoomError("GAME_ALREADY_STARTED", "游戏已经开始，不能再加入。");
-    }
-    if (room.players.length >= 5) {
-      throw new RoomError("ROOM_FULL", "房间最多容纳 5 名玩家。");
-    }
-    const duplicateName = room.players.some(
-      (player) =>
-        player.displayName.toLocaleLowerCase() ===
-        payload.displayName.toLocaleLowerCase(),
-    );
-    if (duplicateName) {
-      throw new RoomError("DISPLAY_NAME_TAKEN", "房间内已有同名玩家。");
-    }
+    return this.#commitRoomMutation(room, () => {
+      if (room.status !== "lobby") {
+        throw new RoomError("GAME_ALREADY_STARTED", "游戏已经开始，不能再加入。");
+      }
+      if (room.players.length >= 5) {
+        throw new RoomError("ROOM_FULL", "房间最多容纳 5 名玩家。");
+      }
+      const duplicateName = room.players.some(
+        (player) =>
+          player.displayName.toLocaleLowerCase() ===
+          payload.displayName.toLocaleLowerCase(),
+      );
+      if (duplicateName) {
+        throw new RoomError("DISPLAY_NAME_TAKEN", "房间内已有同名玩家。");
+      }
 
-    const player = this.#createPlayer(payload.displayName, socketId);
-    room.players.push(player);
-    this.#appendLog(room, `${player.displayName} 加入了房间。`);
-    this.#touch(room);
+      const player = this.#createPlayer(payload.displayName, socketId);
+      room.players.push(player);
+      this.#appendLog(room, `${player.displayName} 加入了房间。`);
+      this.#touch(room);
 
-    return {
-      session: sessionFor(room, player),
-      snapshot: this.#snapshotFor(room, player.id),
-    };
+      return {
+        session: sessionFor(room, player),
+        snapshot: this.#snapshotFor(room, player.id),
+      };
+    });
   }
 
   reconnect(
@@ -397,29 +390,37 @@ export class RoomManager {
     socketId: string,
   ): ReconnectResponse {
     const room = this.#requireRoom(payload.roomCode);
-    const player = this.#requirePlayer(room, payload.playerId);
-    if (player.reconnectToken !== payload.reconnectToken) {
-      throw new RoomError("INVALID_RECONNECT_TOKEN", "重连凭据无效。");
-    }
+    return this.#commitRoomMutation(room, () => {
+      const player = this.#requirePlayer(room, payload.playerId);
+      if (player.reconnectToken !== payload.reconnectToken) {
+        throw new RoomError("INVALID_RECONNECT_TOKEN", "重连凭据无效。");
+      }
 
-    const previousSocketId = player.socketId;
-    player.socketId = socketId;
-    player.connected = true;
-    this.#appendLog(room, `${player.displayName} 已重新连接。`);
-    this.#touch(room);
+      const previousSocketId = player.socketId;
+      player.socketId = socketId;
+      player.connected = true;
+      this.#appendLog(room, `${player.displayName} 已重新连接。`);
+      this.#touch(room);
 
-    return {
-      session: sessionFor(room, player),
-      snapshot: this.#snapshotFor(room, player.id),
-      replacedSocketId:
-        previousSocketId && previousSocketId !== socketId
-          ? previousSocketId
-          : null,
-    };
+      return {
+        session: sessionFor(room, player),
+        snapshot: this.#snapshotFor(room, player.id),
+        replacedSocketId:
+          previousSocketId && previousSocketId !== socketId
+            ? previousSocketId
+            : null,
+      };
+    });
   }
 
   startGame(roomCode: string, playerId: string): RoomSnapshot {
     const room = this.#requireRoom(roomCode);
+    return this.#commitRoomMutation(room, () => {
+      return this.#startGameInMemory(room, playerId);
+    });
+  }
+
+  #startGameInMemory(room: RoomRecord, playerId: string): RoomSnapshot {
     this.#requirePlayer(room, playerId);
     if (room.hostPlayerId !== playerId) {
       throw new RoomError("HOST_ONLY", "只有房主可以开始游戏。");
@@ -507,6 +508,16 @@ export class RoomManager {
     action: GameActionPayload,
   ): ActionResult {
     const room = this.#requireRoom(roomCode);
+    return this.#commitRoomMutation(room, () =>
+      this.#performActionInMemory(room, playerId, action),
+    );
+  }
+
+  #performActionInMemory(
+    room: RoomRecord,
+    playerId: string,
+    action: GameActionPayload,
+  ): ActionResult {
     this.#requirePlayer(room, playerId);
 
     // 房间层统一检查 actionId，防止不同子系统之间复用同一标识。
@@ -5178,72 +5189,76 @@ export class RoomManager {
     roomId: string,
   ): HakoMovePreview {
     const room = this.#requireRoom(roomCode);
-    this.#requirePlayer(room, playerId);
-    const { game, board, story, powers } = this.#requireStoryGame(room);
-    if (game.phase !== "HAKO_TURN") {
-      throw new RuleError(
-        "INVALID_PHASE",
-        "只有箱女回合可以预览移动目标。",
+    return this.#commitRoomMutation(room, () => {
+      this.#requirePlayer(room, playerId);
+      const { game, board, story, powers } = this.#requireStoryGame(room);
+      if (game.phase !== "HAKO_TURN") {
+        throw new RuleError(
+          "INVALID_PHASE",
+          "只有箱女回合可以预览移动目标。",
+        );
+      }
+      if (game.hakoOnnaId !== playerId) {
+        throw new RuleError(
+          "NOT_HAKO_ONNA",
+          "只有箱女本人可以查看目标房间的 Shadow。",
+        );
+      }
+      if (
+        !powers.currentTurn ||
+        powers.currentTurn.currentSubPhase !== "MOVE"
+      ) {
+        throw new RuleError(
+          "INVALID_HAKO_SUB_PHASE",
+          "只有 MOVE 子阶段可以预览移动目标。",
+        );
+      }
+      const rules = hakoMoveRules(powers);
+      if (
+        story.hakoMoveFinished ||
+        story.hakoMovesUsed >= rules.moveLimit
+      ) {
+        throw new RuleError(
+          "HAKO_MOVE_ALREADY_USED",
+          "本次箱女回合的移动次数已经用完。",
+        );
+      }
+      const preview = createHakoMovePreview(
+        board,
+        story,
+        roomId,
+        this.#hakoLegalRoomIds(board, powers),
       );
-    }
-    if (game.hakoOnnaId !== playerId) {
-      throw new RuleError(
-        "NOT_HAKO_ONNA",
-        "只有箱女本人可以查看目标房间的 Shadow。",
-      );
-    }
-    if (
-      !powers.currentTurn ||
-      powers.currentTurn.currentSubPhase !== "MOVE"
-    ) {
-      throw new RuleError(
-        "INVALID_HAKO_SUB_PHASE",
-        "只有 MOVE 子阶段可以预览移动目标。",
-      );
-    }
-    const rules = hakoMoveRules(powers);
-    if (
-      story.hakoMoveFinished ||
-      story.hakoMovesUsed >= rules.moveLimit
-    ) {
-      throw new RuleError(
-        "HAKO_MOVE_ALREADY_USED",
-        "本次箱女回合的移动次数已经用完。",
-      );
-    }
-    const preview = createHakoMovePreview(
-      board,
-      story,
-      roomId,
-      this.#hakoLegalRoomIds(board, powers),
-    );
-    setHakoPreviewRoom(story, roomId);
-    this.#touch(room);
-    return preview;
+      setHakoPreviewRoom(story, roomId);
+      this.#touch(room);
+      return preview;
+    });
   }
 
   cancelHakoMovePreview(roomCode: string, playerId: string): null {
     const room = this.#requireRoom(roomCode);
-    this.#requirePlayer(room, playerId);
-    const { game, story, powers } = this.#requireStoryGame(room);
-    if (game.phase !== "HAKO_TURN" || game.hakoOnnaId !== playerId) {
-      throw new RuleError(
-        "NOT_HAKO_ONNA",
-        "只有箱女本人可以在箱女回合取消移动预览。",
-      );
-    }
-    if (
-      !powers.currentTurn ||
-      powers.currentTurn.currentSubPhase !== "MOVE"
-    ) {
-      throw new RuleError(
-        "INVALID_HAKO_SUB_PHASE",
-        "只有 MOVE 子阶段可以取消移动预览。",
-      );
-    }
-    clearHakoPreview(story);
-    this.#touch(room);
-    return null;
+    return this.#commitRoomMutation(room, () => {
+      this.#requirePlayer(room, playerId);
+      const { game, story, powers } = this.#requireStoryGame(room);
+      if (game.phase !== "HAKO_TURN" || game.hakoOnnaId !== playerId) {
+        throw new RuleError(
+          "NOT_HAKO_ONNA",
+          "只有箱女本人可以在箱女回合取消移动预览。",
+        );
+      }
+      if (
+        !powers.currentTurn ||
+        powers.currentTurn.currentSubPhase !== "MOVE"
+      ) {
+        throw new RuleError(
+          "INVALID_HAKO_SUB_PHASE",
+          "只有 MOVE 子阶段可以取消移动预览。",
+        );
+      }
+      clearHakoPreview(story);
+      this.#touch(room);
+      return null;
+    });
   }
 
   previewP04Room(
@@ -5252,43 +5267,47 @@ export class RoomManager {
     roomId: string,
   ): P04RoomPreview {
     const room = this.#requireRoom(roomCode);
-    this.#requirePlayer(room, playerId);
-    const { game, board, story, powers } = this.#requireStoryGame(room);
-    this.#requireHakoPowerActor(game, playerId);
-    if (
-      !powers.currentTurn ||
-      powers.currentTurn.currentSubPhase !== "POWER_ACTIVATE" ||
-      !powers.pendingP04
-    ) {
-      throw new RuleError(
-        "P04_NOT_PENDING",
-        "当前没有等待查看房间的 Moving Things 效果。",
-      );
-    }
-    const preview = createP04RoomPreview(board, story, roomId);
-    room.powers = setP04PreviewRoom(powers, roomId);
-    this.#touch(room);
-    return preview;
+    return this.#commitRoomMutation(room, () => {
+      this.#requirePlayer(room, playerId);
+      const { game, board, story, powers } = this.#requireStoryGame(room);
+      this.#requireHakoPowerActor(game, playerId);
+      if (
+        !powers.currentTurn ||
+        powers.currentTurn.currentSubPhase !== "POWER_ACTIVATE" ||
+        !powers.pendingP04
+      ) {
+        throw new RuleError(
+          "P04_NOT_PENDING",
+          "当前没有等待查看房间的 Moving Things 效果。",
+        );
+      }
+      const preview = createP04RoomPreview(board, story, roomId);
+      room.powers = setP04PreviewRoom(powers, roomId);
+      this.#touch(room);
+      return preview;
+    });
   }
 
   cancelP04Preview(roomCode: string, playerId: string): null {
     const room = this.#requireRoom(roomCode);
-    this.#requirePlayer(room, playerId);
-    const { game, powers } = this.#requireStoryGame(room);
-    this.#requireHakoPowerActor(game, playerId);
-    if (
-      !powers.currentTurn ||
-      powers.currentTurn.currentSubPhase !== "POWER_ACTIVATE" ||
-      powers.pendingP04?.stage !== "PENDING_P04_REARRANGE"
-    ) {
-      throw new RuleError(
-        "P04_NOT_PENDING",
-        "当前没有可取消的 Moving Things 房间预览。",
-      );
-    }
-    room.powers = clearP04PreviewRoom(powers);
-    this.#touch(room);
-    return null;
+    return this.#commitRoomMutation(room, () => {
+      this.#requirePlayer(room, playerId);
+      const { game, powers } = this.#requireStoryGame(room);
+      this.#requireHakoPowerActor(game, playerId);
+      if (
+        !powers.currentTurn ||
+        powers.currentTurn.currentSubPhase !== "POWER_ACTIVATE" ||
+        powers.pendingP04?.stage !== "PENDING_P04_REARRANGE"
+      ) {
+        throw new RuleError(
+          "P04_NOT_PENDING",
+          "当前没有可取消的 Moving Things 房间预览。",
+        );
+      }
+      room.powers = clearP04PreviewRoom(powers);
+      this.#touch(room);
+      return null;
+    });
   }
 
   previewHakobitoMove(
@@ -5297,84 +5316,90 @@ export class RoomManager {
     roomId: string,
   ): HakobitoMovePreview {
     const room = this.#requireRoom(roomCode);
-    this.#requirePlayer(room, playerId);
-    const { game, board, story, powers } = this.#requireStoryGame(room);
-    if (game.phase !== "HAKO_TURN") {
-      throw new RuleError(
-        "INVALID_PHASE",
-        "Hakobito 只能在箱女回合预览移动目标。",
+    return this.#commitRoomMutation(room, () => {
+      this.#requirePlayer(room, playerId);
+      const { game, board, story, powers } = this.#requireStoryGame(room);
+      if (game.phase !== "HAKO_TURN") {
+        throw new RuleError(
+          "INVALID_PHASE",
+          "Hakobito 只能在箱女回合预览移动目标。",
+        );
+      }
+      if (this.#requirePlayer(room, playerId).role !== "hakobito") {
+        throw new RuleError(
+          "NOT_HAKOBITO",
+          "只有对应死亡玩家本人可以查看 Hakobito 的预览。",
+        );
+      }
+      if (
+        !powers.currentTurn ||
+        powers.currentTurn.currentSubPhase !== "MOVE"
+      ) {
+        throw new RuleError(
+          "INVALID_HAKO_SUB_PHASE",
+          "Hakobito 只能在 MOVE 子阶段预览移动目标。",
+        );
+      }
+      const record = story.hakobitoByPlayer[playerId];
+      if (!record) {
+        throw new RuleError(
+          "NOT_HAKOBITO",
+          "该玩家没有可控制的 Hakobito。",
+        );
+      }
+      if (record.moveUsed || record.ready) {
+        throw new RuleError(
+          "HAKOBITO_ACTION_COMPLETE",
+          "本次箱女回合的 Hakobito 行动已经完成。",
+        );
+      }
+      const preview = createHakobitoMovePreview(
+        board,
+        story,
+        playerId,
+        roomId,
       );
-    }
-    if (this.#requirePlayer(room, playerId).role !== "hakobito") {
-      throw new RuleError(
-        "NOT_HAKOBITO",
-        "只有对应死亡玩家本人可以查看 Hakobito 的预览。",
-      );
-    }
-    if (
-      !powers.currentTurn ||
-      powers.currentTurn.currentSubPhase !== "MOVE"
-    ) {
-      throw new RuleError(
-        "INVALID_HAKO_SUB_PHASE",
-        "Hakobito 只能在 MOVE 子阶段预览移动目标。",
-      );
-    }
-    const record = story.hakobitoByPlayer[playerId];
-    if (!record) {
-      throw new RuleError(
-        "NOT_HAKOBITO",
-        "该玩家没有可控制的 Hakobito。",
-      );
-    }
-    if (record.moveUsed || record.ready) {
-      throw new RuleError(
-        "HAKOBITO_ACTION_COMPLETE",
-        "本次箱女回合的 Hakobito 行动已经完成。",
-      );
-    }
-    const preview = createHakobitoMovePreview(
-      board,
-      story,
-      playerId,
-      roomId,
-    );
-    setHakobitoPreviewRoom(story, playerId, roomId);
-    this.#touch(room);
-    return preview;
+      setHakobitoPreviewRoom(story, playerId, roomId);
+      this.#touch(room);
+      return preview;
+    });
   }
 
   cancelHakobitoMovePreview(roomCode: string, playerId: string): null {
     const room = this.#requireRoom(roomCode);
-    this.#requirePlayer(room, playerId);
-    const { game, story, powers } = this.#requireStoryGame(room);
-    if (
-      game.phase !== "HAKO_TURN" ||
-      this.#requirePlayer(room, playerId).role !== "hakobito"
-    ) {
-      throw new RuleError(
-        "NOT_HAKOBITO",
-        "只有对应死亡玩家本人可以取消 Hakobito 预览。",
-      );
-    }
-    if (
-      !powers.currentTurn ||
-      powers.currentTurn.currentSubPhase !== "MOVE"
-    ) {
-      throw new RuleError(
-        "INVALID_HAKO_SUB_PHASE",
-        "Hakobito 只能在 MOVE 子阶段取消预览。",
-      );
-    }
-    clearHakobitoPreview(story, playerId);
-    this.#touch(room);
-    return null;
+    return this.#commitRoomMutation(room, () => {
+      this.#requirePlayer(room, playerId);
+      const { game, story, powers } = this.#requireStoryGame(room);
+      if (
+        game.phase !== "HAKO_TURN" ||
+        this.#requirePlayer(room, playerId).role !== "hakobito"
+      ) {
+        throw new RuleError(
+          "NOT_HAKOBITO",
+          "只有对应死亡玩家本人可以取消 Hakobito 预览。",
+        );
+      }
+      if (
+        !powers.currentTurn ||
+        powers.currentTurn.currentSubPhase !== "MOVE"
+      ) {
+        throw new RuleError(
+          "INVALID_HAKO_SUB_PHASE",
+          "Hakobito 只能在 MOVE 子阶段取消预览。",
+        );
+      }
+      clearHakobitoPreview(story, playerId);
+      this.#touch(room);
+      return null;
+    });
   }
 
   getSnapshot(roomCode: string, playerId: string): RoomSnapshot {
     const room = this.#requireRoom(roomCode);
-    this.#requirePlayer(room, playerId);
-    return this.#snapshotFor(room, playerId);
+    return this.#commitRoomMutation(room, () => {
+      this.#requirePlayer(room, playerId);
+      return this.#snapshotFor(room, playerId);
+    });
   }
 
   describeRoom(roomCode: string): RoomDescription {
@@ -5394,13 +5419,20 @@ export class RoomManager {
       if (!player) {
         continue;
       }
-      player.connected = false;
-      player.socketId = null;
-      this.#appendLog(room, `${player.displayName} 暂时离线。`);
-      this.#touch(room);
-      return room.code;
+      return this.#commitRoomMutation(room, () => {
+        player.connected = false;
+        player.socketId = null;
+        this.#appendLog(room, `${player.displayName} 暂时离线。`);
+        this.#touch(room);
+        return room.code;
+      });
     }
     return null;
+  }
+
+  close(): void {
+    this.#repository?.close();
+    this.#rooms.clear();
   }
 
   getConnectedPlayers(roomCode: string): ConnectedPlayer[] {
@@ -5757,7 +5789,7 @@ export class RoomManager {
           "房间码生成器返回了无效房间码。",
         );
       }
-      if (!this.#rooms.has(code)) {
+      if (!this.#rooms.has(code) && !this.#repository?.hasRoom(code)) {
         const timestamp = this.#now();
         return {
           code,
@@ -5777,6 +5809,111 @@ export class RoomManager {
       }
     }
     throw new RoomError("ROOM_CODE_EXHAUSTED", "暂时无法生成唯一房间码。");
+  }
+
+  #createAndPersistRoom<T>(
+    work: (room: RoomRecord) => T,
+  ): T {
+    const room = this.#createUniqueRoom();
+    this.#rooms.set(room.code, room);
+    try {
+      const result = work(room);
+      this.#saveRoom(room);
+      return result;
+    } catch (error) {
+      this.#rooms.delete(room.code);
+      throw error;
+    }
+  }
+
+  #commitRoomMutation<T>(
+    room: RoomRecord,
+    work: () => T,
+  ): T {
+    const before = this.#repository
+      ? structuredClone(room)
+      : null;
+    try {
+      const result = work();
+      this.#saveRoom(room);
+      return result;
+    } catch (error) {
+      if (before) {
+        this.#rooms.set(room.code, before);
+      }
+      throw error;
+    }
+  }
+
+  #saveRoom(room: RoomRecord): void {
+    if (!this.#repository) {
+      return;
+    }
+    try {
+      this.#repository.saveRoom(room);
+    } catch {
+      // 不把底层数据库错误、SQL 或私密状态写入客户端响应或日志。
+      throw new RoomError(
+        "ROOM_PERSISTENCE_FAILED",
+        "对局状态无法可靠保存，本次动作未提交。",
+      );
+    }
+  }
+
+  #assertRestoredRoom(room: RoomRecord): void {
+    if (
+      !/^[A-Z2-9]{6}$/.test(room.code) ||
+      !Number.isInteger(room.revision) ||
+      room.revision < 0 ||
+      !Number.isFinite(room.createdAt) ||
+      !Number.isFinite(room.updatedAt)
+    ) {
+      throw new RoomError(
+        "INVALID_PERSISTED_ROOM",
+        "持久化房间元数据无效，已停止恢复。",
+      );
+    }
+    const playerIds = new Set(room.players.map((player) => player.id));
+    if (
+      room.players.length === 0 ||
+      playerIds.size !== room.players.length ||
+      !playerIds.has(room.hostPlayerId)
+    ) {
+      throw new RoomError(
+        "INVALID_PERSISTED_ROOM",
+        "持久化房间席位无效，已停止恢复。",
+      );
+    }
+    if (
+      room.players.some(
+        (player) =>
+          typeof player.reconnectToken !== "string" ||
+          player.reconnectToken.length < 32,
+      )
+    ) {
+      throw new RoomError(
+        "INVALID_PERSISTED_ROOM",
+        "持久化重连凭据无效，已停止恢复。",
+      );
+    }
+    if (
+      room.status === "lobby" &&
+      (room.game || room.board || room.story || room.powers)
+    ) {
+      throw new RoomError(
+        "INVALID_PERSISTED_ROOM",
+        "大厅房间包含不一致的对局状态，已停止恢复。",
+      );
+    }
+    if (
+      room.status !== "lobby" &&
+      (!room.game || !room.board || !room.story || !room.powers)
+    ) {
+      throw new RoomError(
+        "INVALID_PERSISTED_ROOM",
+        "对局房间缺少权威状态，已停止恢复。",
+      );
+    }
   }
 
   #createPlayer(displayName: string, socketId: string): PlayerRecord {

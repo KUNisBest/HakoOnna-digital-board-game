@@ -1,6 +1,6 @@
 # 《箱女》私人联机原型
 
-基于 WizKids 英文第 4 版资料的私人 2D 网页版。当前稳定阶段是 Fastify + Socket.IO 房间服务与可操作的 3×2 杂音卡桌面；普通卡、故事板块和完整地图尚未接入。
+基于 WizKids 英文第 4 版资料的私人 2D 网页版。当前服务端使用 Fastify、Socket.IO 与现有规则核心；对局权威状态通过 SQLite、Drizzle ORM 和可版本化迁移持久化。
 
 ## 环境
 
@@ -14,6 +14,7 @@ shared/  前后端共享的领域类型、Socket.IO 协议和 Zod Schema
 server/  Fastify + Socket.IO 权威游戏服务
 client/  React + Vite 联机界面
 assets/  地图、卡牌和官方参考资源
+data/    默认运行时数据库目录，不提交 Git
 ```
 
 `shared` 必须先构建，服务端和客户端才能解析最新的协议产物。根目录脚本已经自动处理这个顺序。
@@ -24,6 +25,50 @@ assets/  地图、卡牌和官方参考资源
 cd "D:\app\HakoOnna-digital"
 npm install
 ```
+
+## 数据库
+
+默认数据库：
+
+```text
+D:\app\HakoOnna-digital\data\hako-onna.sqlite
+```
+
+可通过环境变量指定其他路径；相对路径按当前工作目录解析：
+
+```powershell
+$env:HAKO_DATABASE_PATH = "D:\hako-data\production.sqlite"
+```
+
+SQLite 使用 WAL、`foreign_keys = ON`、`synchronous = FULL` 和 5000 ms busy timeout。当前明确为单进程本地部署，不支持多个服务实例共享同一数据库或依赖分布式锁。
+
+服务启动时会通过 Drizzle migrator 自动应用 `server/migrations/` 中的迁移。也可以手动执行：
+
+```powershell
+cd "D:\app\HakoOnna-digital"
+npm run db:migrate --workspace server
+```
+
+生成新迁移：
+
+```powershell
+npm run db:generate --workspace server
+```
+
+迁移文件必须提交。运行时数据库、WAL 和 SHM 文件已被 `.gitignore` 忽略。
+
+既有数据库如果缺少已识别迁移结构、包含损坏状态、状态校验和不匹配，或状态格式版本高于当前服务端支持范围，服务端会明确报错并保留原文件，不会清空或自动创建替代房间。
+
+服务端重启后会恢复大厅、设置和进行中的对局。玩家初始显示为离线，必须使用原 `reconnectToken` 重新绑定席位；旧 socket 或连接的 `socketId` 不会作为持久在线状态。
+
+备份建议先停止服务，等待数据库连接关闭和 WAL 检查点完成，再复制主数据库文件：
+
+```powershell
+Copy-Item -LiteralPath "D:\app\HakoOnna-digital\data\hako-onna.sqlite" `
+  -Destination "D:\hako-backups\hako-onna-2026-12-02.sqlite"
+```
+
+不要在服务运行期间只复制主数据库而忽略 `-wal` 与 `-shm`；停止服务后复制主文件是当前阶段的推荐备份方式。
 
 ## 开发运行
 
@@ -42,6 +87,12 @@ npm start
 
 浏览器打开 `http://localhost:3000`。服务端会直接托管已构建的前端。
 
+可用环境变量：
+
+- `HAKO_DATABASE_PATH`：SQLite 数据库路径。
+- `PORT`：HTTP 端口，默认 `3000`。
+- `HOST`：监听地址，默认 `0.0.0.0`。
+
 ## 验证
 
 ```powershell
@@ -52,15 +103,21 @@ npm run build
 
 ## 当前边界
 
-- 房间和游戏快照只保存在内存中，服务端重启后房间消失。
+- SQLite 是重启恢复来源；内存 `Map` 仅作为单进程运行时缓存。
+- 权威动作先在内存中按现有规则结算，完整状态事务落盘成功后才返回确认和广播；写入失败会回滚本次内存变更并返回 `ROOM_PERSISTENCE_FAILED`。
+- 房间码、创建者、revision、房间/游戏/棋盘/故事/Power 私有状态、玩家席位、重连令牌、事件日志和 `processedActions` 都会持久化。
+- `actionId` 签名在重启后继续生效：相同动作返回 `duplicate`，同 ID 不同动作返回 `ACTION_ID_CONFLICT`。
+- 普通玩家快照、日志、REST 响应和调试输出不会包含 `reconnectToken`。
 - 三名玩家可开局：服务器随机分配 1 名箱女和 2 名访客；最多 5 名玩家。
-- 已实现刷新或网络恢复后的席位重连，凭据保存在浏览器本地存储。
+- 已实现服务端重启后的席位重连，凭据保存在浏览器本地存储。
 - 已实现杂音翻卡、取牌跳过、公开总和 11、Time Overdue、箱女回合结束重置和 `actionId` 幂等。
 - 每个玩家的快照包含自己的身份与权限；非当前行动者不会收到可执行动作列表。
 - 房间视图、Socket.IO 事件和请求校验统一由 `@hako/shared` 定义，前后端不再维护重复协议。
 - 已按门位生成一楼地图，展示 13 个房间，并实现访客通过门或楼梯移动。
 - 已实现 25 个 Shadow、22 张初始故事板块、私有 Peek、拿走/留下和基础 Hakobito 转换。
-- 普通卡和部分故事板块效果仍未确认，因此尚未实现物品使用、Safe 密码、完整日记、箱女能力和完整胜负流程。
-- SQLite、Drizzle、Docker Compose、Caddy 和持久化房间尚未接入。
+- Docker Compose 和 Caddy 尚未接入，作为下一阶段单独实施。
+- V04–V06、V09、V12 与 P11 等未确认或冲突内容继续保持 `pending/conflict`，本阶段没有补写卡文或修改任何美术资源。
+
+当前自动化测试基线为 357 项：共享协议 4、服务端 344、客户端资产 9。
 
 官方资料与美术仅用于私人项目，不得公开传播或用于商业化。

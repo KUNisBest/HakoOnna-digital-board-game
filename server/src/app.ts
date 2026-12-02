@@ -30,6 +30,11 @@ import {
   type RoomManagerOptions,
 } from "./rooms/room-manager.ts";
 import { RuleError } from "./rules/noise.ts";
+import {
+  openHakoDatabase,
+  type HakoDatabase,
+} from "./persistence/database.ts";
+import { SqliteRoomRepository } from "./persistence/room-repository.ts";
 
 interface InterServerEvents {}
 
@@ -47,11 +52,14 @@ export interface GameServer {
     SocketData
   >;
   rooms: RoomManager;
+  database: HakoDatabase | null;
 }
 
 export interface GameServerOptions extends RoomManagerOptions {
   logger?: boolean;
   serveClient?: boolean;
+  /** 省略时保持纯内存模式；生产入口会提供默认 data/ 路径。 */
+  databasePath?: string;
 }
 
 export function createGameServer(
@@ -59,7 +67,24 @@ export function createGameServer(
 ): GameServer {
   const logger = options.logger ?? false;
   const app = Fastify({ logger });
-  const rooms = new RoomManager(options);
+  const database = options.databasePath
+    ? openHakoDatabase(options.databasePath)
+    : null;
+  let rooms: RoomManager;
+  try {
+    rooms = new RoomManager({
+      ...options,
+      ...(database
+        ? { repository: new SqliteRoomRepository(database) }
+        : {}),
+    });
+  } catch (error) {
+    database?.close();
+    throw error;
+  }
+  app.addHook("onClose", async () => {
+    rooms.close();
+  });
   const io = new SocketIOServer<
     ClientToServerEvents,
     ServerToClientEvents,
@@ -282,7 +307,7 @@ export function createGameServer(
     });
   });
 
-  return { app, io, rooms };
+  return { app, io, rooms, database };
 }
 
 function bindSocket(
