@@ -358,6 +358,7 @@ test("Hako plus Hakobito uses the real weakness and stops before clearing the st
   ).snapshot;
   assert.equal(result.game?.phase, "GAME_OVER");
   assert.equal(result.game?.winner, "visitors");
+  assert.equal(result.game?.endReason, "hako-onna-defeated");
   assert.equal(result.lastDangerousItemUse?.outcome, "hako-defeated");
   assert.equal(result.lastDangerousItemUse?.userDied, false);
   assert.deepEqual(result.lastDangerousItemUse?.removedTileIds, []);

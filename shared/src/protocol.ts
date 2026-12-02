@@ -365,6 +365,34 @@ export const gameActionPayloadSchema = z.discriminatedUnion("type", [
     type: z.literal("turn.endHakoOnna"),
     actionId: actionIdSchema,
   }),
+  // 一致放弃协议；胜负与参与者集合只能由服务器生成。
+  z
+    .object({
+      type: z.literal("visitor.surrender.start"),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("visitor.surrender.approve"),
+      requestId: z.string().uuid("放弃请求无效。"),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("visitor.surrender.withdraw"),
+      requestId: z.string().uuid("放弃请求无效。"),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("visitor.surrender.cancel"),
+      requestId: z.string().uuid("放弃请求无效。"),
+      actionId: actionIdSchema,
+    })
+    .strict(),
   // 访客主动作与暗格调查动作。
   z.object({
     type: z.literal("visitor.move"),

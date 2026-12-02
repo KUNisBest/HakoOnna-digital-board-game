@@ -16,6 +16,13 @@ export type GamePhase =
   | "FIRE_EXTINGUISHER_RESPONSE"
   | "HAKO_TURN"
   | "GAME_OVER";
+export type GameEndReason =
+  | "visitors-escaped"
+  | "hako-onna-defeated"
+  | "hako-onna-given-rest"
+  | "all-visitors-dead"
+  | "visitors-no-longer-can-win"
+  | "visitors-surrendered";
 export type PendingTrigger = "none" | "made-noise" | "time-overdue";
 export type NoiseCardStatus = "face-down" | "revealed" | "taken";
 export type HakoTurnSubPhase =
@@ -68,6 +75,7 @@ export interface PublicNoiseView {
   hakoOnnaId: string;
   pendingTrigger: PendingTrigger;
   winner: "visitors" | "hako-onna" | null;
+  endReason: GameEndReason | null;
   noise: {
     cards: PublicNoiseCard[];
     revealedTotal: number;
@@ -987,6 +995,27 @@ export interface HakobitoTurnView {
   preview: HakobitoMovePreview | null;
 }
 
+export interface VisitorSurrenderPlayerView {
+  playerId: string;
+  displayName: string;
+  approved: boolean;
+  connected: boolean;
+  initiatedBy: boolean;
+}
+
+/** 全桌公开的放弃请求；不包含任何私有物品或内部胜机公式。 */
+export interface VisitorSurrenderView {
+  requestId: string;
+  initiatedByPlayerId: string;
+  initiatedByPlayerName: string;
+  requiredPlayers: VisitorSurrenderPlayerView[];
+  awaitingPlayerIds: string[];
+  startedTurnId: string;
+  startedRound: number;
+  status: "pending";
+  message: string;
+}
+
 export interface RoomSnapshot {
   roomCode: string;
   status: RoomStatus;
@@ -1068,6 +1097,13 @@ export interface RoomSnapshot {
   lastP08Interrupt: P08InterruptResultView | null;
   /** P10 的公开每局一次状态、持续效果与到达结果。 */
   p10State: P10StateView | null;
+  /** 当前是否有一致放弃请求及其公开确认状态。 */
+  visitorSurrender: VisitorSurrenderView | null;
+  /** 当前查看者针对放弃请求可执行的动作。 */
+  canStartSurrender: boolean;
+  canApproveSurrender: boolean;
+  canWithdrawSurrender: boolean;
+  canCancelSurrender: boolean;
   /** 本回合同一次访客中断中已结算的 Power 顺序。 */
   interruptChain: PowerInterruptEntryView[];
   /** 仅当前查看者因合法展示或转入而知道的板块内容。 */

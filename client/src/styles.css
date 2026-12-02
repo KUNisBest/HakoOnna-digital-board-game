@@ -5357,6 +5357,162 @@ input:focus {
   font-size: 0.76rem;
 }
 
+.surrender-panel {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid rgba(154, 119, 71, 0.42);
+  background:
+    linear-gradient(145deg, rgba(37, 33, 31, 0.94), rgba(23, 21, 20, 0.96)),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 18px,
+      rgba(154, 119, 71, 0.035) 18px 19px
+    );
+  padding: 18px;
+  border-radius: 14px;
+  box-shadow: 0 18px 38px rgba(0, 0, 0, 0.2);
+}
+
+.surrender-panel.pending {
+  border-color: rgba(142, 32, 39, 0.62);
+}
+
+.surrender-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  min-width: 0;
+}
+
+.surrender-heading > div {
+  min-width: 0;
+}
+
+.surrender-heading h3 {
+  margin: 3px 0 0;
+  color: var(--paper-light);
+  font-family: Georgia, "Palatino Linotype", serif;
+  font-size: clamp(20px, 4vw, 28px);
+}
+
+.surrender-count {
+  flex: 0 0 auto;
+  border: 1px solid rgba(154, 119, 71, 0.6);
+  border-radius: 999px;
+  padding: 5px 10px;
+  color: var(--brass);
+  font-weight: 700;
+}
+
+.surrender-note,
+.surrender-message {
+  margin: 12px 0 0;
+  color: var(--muted);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.surrender-confirmation {
+  margin-top: 14px;
+  border: 1px solid rgba(142, 32, 39, 0.48);
+  border-radius: 10px;
+  background: rgba(90, 23, 27, 0.16);
+  padding: 14px;
+}
+
+.surrender-confirmation > strong {
+  color: var(--paper-light);
+  line-height: 1.5;
+}
+
+.surrender-confirmation > p {
+  margin: 7px 0 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.surrender-voters {
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+}
+
+.surrender-voters li {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid rgba(154, 119, 71, 0.22);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: rgba(23, 21, 20, 0.5);
+}
+
+.surrender-voters span,
+.surrender-voters strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.surrender-voters strong {
+  flex: 0 0 auto;
+  font-size: 13px;
+}
+
+.surrender-voters .approved strong {
+  color: #9bbd8d;
+}
+
+.surrender-voters .waiting strong {
+  color: var(--brass);
+}
+
+.surrender-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  gap: 9px;
+  margin-top: 14px;
+}
+
+.surrender-buttons > button {
+  min-width: 0;
+  min-height: 42px;
+  border-radius: 8px;
+  padding: 9px 12px;
+  font: inherit;
+  line-height: 1.35;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.surrender-buttons > button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.surrender-danger {
+  border: 1px solid rgba(196, 79, 84, 0.8);
+  background: rgba(142, 32, 39, 0.34);
+  color: var(--paper-light);
+}
+
+.surrender-secondary,
+.surrender-cancel {
+  border: 1px solid rgba(154, 119, 71, 0.55);
+  background: rgba(23, 21, 20, 0.55);
+  color: var(--paper);
+}
+
+.surrender-cancel {
+  border-color: rgba(154, 119, 71, 0.35);
+  color: var(--muted);
+}
+
 @keyframes map-target-pulse {
   0%,
   100% {
@@ -6628,6 +6784,21 @@ input:focus {
 }
 
 @media (max-width: 520px) {
+  .surrender-panel {
+    padding: 14px;
+  }
+
+  .surrender-heading,
+  .surrender-voters li {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .surrender-count,
+  .surrender-voters strong {
+    align-self: flex-start;
+  }
+
   .visitor-item-order {
     grid-template-columns: minmax(0, 1fr);
   }

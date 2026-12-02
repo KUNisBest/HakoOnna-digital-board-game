@@ -389,6 +389,7 @@ test("the last visitor killed by V10 same-room danger gives Hako Onna the win", 
   );
   assert.equal(died.snapshot.game?.phase, "GAME_OVER");
   assert.equal(died.snapshot.game?.winner, "hako-onna");
+  assert.equal(died.snapshot.game?.endReason, "all-visitors-dead");
   assert.equal(context.getStory().v10Inspection, null);
 });
 

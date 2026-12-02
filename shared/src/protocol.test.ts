@@ -142,6 +142,25 @@ test("all supported game actions require a usable actionId", () => {
       actionId: "action-004",
     },
     {
+      type: "visitor.surrender.start",
+      actionId: "action-surrender-start",
+    },
+    {
+      type: "visitor.surrender.approve",
+      requestId: "30ee3ef4-229a-4c86-9538-08e05b7208bc",
+      actionId: "action-surrender-approve",
+    },
+    {
+      type: "visitor.surrender.withdraw",
+      requestId: "30ee3ef4-229a-4c86-9538-08e05b7208bc",
+      actionId: "action-surrender-withdraw",
+    },
+    {
+      type: "visitor.surrender.cancel",
+      requestId: "30ee3ef4-229a-4c86-9538-08e05b7208bc",
+      actionId: "action-surrender-cancel",
+    },
+    {
       type: "visitor.move",
       roomId: "living-room",
       actionId: "action-005",
@@ -868,6 +887,34 @@ test("all supported game actions require a usable actionId", () => {
       type: "visitor.freeAction.shareInformation",
       text: "forged chat",
       actionId: "action-free-share-strict",
+    }),
+  );
+  for (const forged of [
+    {
+      type: "visitor.surrender.start",
+      requiredPlayerIds: ["forged"],
+      actionId: "action-surrender-start-strict",
+    },
+    {
+      type: "visitor.surrender.approve",
+      requestId: "30ee3ef4-229a-4c86-9538-08e05b7208bc",
+      approvedPlayerIds: ["forged"],
+      actionId: "action-surrender-approve-strict",
+    },
+    {
+      type: "visitor.surrender.cancel",
+      requestId: "30ee3ef4-229a-4c86-9538-08e05b7208bc",
+      winner: "hako-onna",
+      actionId: "action-surrender-cancel-strict",
+    },
+  ]) {
+    assert.throws(() => gameActionPayloadSchema.parse(forged));
+  }
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "visitor.surrender.approve",
+      requestId: "not-a-uuid",
+      actionId: "action-surrender-invalid-id",
     }),
   );
 });

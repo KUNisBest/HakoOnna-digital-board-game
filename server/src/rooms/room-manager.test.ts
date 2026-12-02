@@ -1374,6 +1374,7 @@ test("Secret Exit Peek wins only for the visitor holding Key Ring", () => {
   );
   assert.equal(won.snapshot.game?.winner, "visitors");
   assert.equal(won.snapshot.game?.phase, "GAME_OVER");
+  assert.equal(won.snapshot.game?.endReason, "visitors-escaped");
   assert.equal(won.snapshot.you.canAct, false);
   assert.deepEqual(won.snapshot.game?.allowedActions, []);
   assert.equal(
@@ -1469,6 +1470,7 @@ test("Bones Peek wins only when the same visitor holds Doll Mary", () => {
     },
   );
   assert.equal(won.snapshot.game?.winner, "visitors");
+  assert.equal(won.snapshot.game?.endReason, "hako-onna-given-rest");
   assert.match(won.snapshot.lastPeek?.message ?? "", /Doll Mary/);
 });
 
@@ -1972,6 +1974,7 @@ test("all three dangerous items use the server weakness mapping to defeat Hako O
     );
     assert.equal(won.snapshot.game?.phase, "GAME_OVER");
     assert.equal(won.snapshot.game?.winner, "visitors");
+    assert.equal(won.snapshot.game?.endReason, "hako-onna-defeated");
     assert.equal(won.snapshot.lastDangerousItemUse?.outcome, "hako-defeated");
     assert.equal(won.snapshot.yourItems.some((tile) => tile.id === itemId), false);
     const duplicate = setup.rooms.performAction(
@@ -2129,6 +2132,7 @@ test("the last visitor dying from a wrong weakness gives Hako Onna the win", () 
 
   assert.equal(ended.snapshot.game?.phase, "GAME_OVER");
   assert.equal(ended.snapshot.game?.winner, "hako-onna");
+  assert.equal(ended.snapshot.game?.endReason, "all-visitors-dead");
   assert.deepEqual(ended.snapshot.game?.visitorOrder, []);
 });
 
@@ -2819,6 +2823,7 @@ test("P05 ending every visitor ends the game before a Hako turn starts", () => {
 
   assert.equal(snapshot.game?.phase, "GAME_OVER");
   assert.equal(snapshot.game?.winner, "hako-onna");
+  assert.equal(snapshot.game?.endReason, "all-visitors-dead");
   assert.equal(snapshot.hakoOnnaState, null);
   assert.equal(snapshot.powerTable?.currentSubPhase, null);
   assert.equal(

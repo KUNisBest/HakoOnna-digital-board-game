@@ -27,6 +27,7 @@ import type {
   DangerousItemId,
   DoorBarrierCandidate,
   DoorBarrierView,
+  GameEndReason,
   GameActionPayload,
   HakoSetupView,
   HakoMovePreview,
@@ -63,6 +64,7 @@ import {
   visitorPawnAssetFor,
 } from "./tableAssets.ts";
 import { FreeActionsPanel } from "./FreeActionsPanel.tsx";
+import { SurrenderPanel } from "./SurrenderPanel.tsx";
 import { VisitorItemsPanel } from "./VisitorItemsPanel.tsx";
 import {
   visitorItemCardAsset,
@@ -686,9 +688,7 @@ export function App() {
                     : "访客获胜"}
                 </h2>
                 <p>
-                  {game.winner === "hako-onna"
-                    ? "所有访客均已死亡。"
-                    : "访客完成了服务器确认的胜利条件。"}
+                  {endReasonDescription(game.endReason, game.winner)}
                 </p>
               </div>
             ) : null}
@@ -749,9 +749,7 @@ export function App() {
                             ? "Open This 取消了原行动。被中断访客只能在自己当前房间选择有板块的 Shadow。"
                             : "强制 Peek 已完成，结果只向调查者显示。"
                     : game.phase === "GAME_OVER"
-                      ? game.winner === "hako-onna"
-                        ? "所有访客都已死亡，箱女获胜。"
-                        : "访客完成了逃脱条件。"
+                      ? endReasonDescription(game.endReason, game.winner)
                       : game.phase === "FIRE_EXTINGUISHER_RESPONSE"
                         ? snapshot.fireExtinguisherResponse?.canRespond
                           ? "你持有 Fire Extinguisher。可以取消箱女回合并重置杂音，或放弃响应。"
@@ -792,6 +790,12 @@ export function App() {
                 chain={snapshot.interruptChain}
               />
             ) : null}
+
+            <SurrenderPanel
+              snapshot={snapshot}
+              busy={busy}
+              onAction={(action) => void handleAction(action)}
+            />
 
             {snapshot.you.role === "visitor" &&
             game.phase !== "HAKO_TURN" &&
@@ -5576,6 +5580,30 @@ function phaseLabel(phase: string): string {
       return "游戏结束";
     default:
       return phase;
+  }
+}
+
+function endReasonDescription(
+  endReason: GameEndReason | null,
+  winner: "visitors" | "hako-onna" | null,
+): string {
+  switch (endReason) {
+    case "visitors-escaped":
+      return "访客打开 Secret Exit，成功逃脱。";
+    case "hako-onna-defeated":
+      return "访客用真实弱点对应的危险物品击败了箱女。";
+    case "hako-onna-given-rest":
+      return "访客以 Doll Mary 与 Bones 让箱女安息。";
+    case "all-visitors-dead":
+      return "所有访客均已死亡，箱女获胜。";
+    case "visitors-no-longer-can-win":
+      return "箱子已经不可能被击败、访客无法逃脱且无法让箱女安息，箱女获胜。";
+    case "visitors-surrendered":
+      return "全部存活访客一致放弃，箱女获胜。";
+    case null:
+      return winner === "hako-onna"
+        ? "箱女获胜。"
+        : "访客完成了服务器确认的胜利条件。";
   }
 }
 

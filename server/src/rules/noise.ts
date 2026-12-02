@@ -1,4 +1,5 @@
 import type {
+  GameEndReason,
   GamePhase,
   NoiseCardStatus,
   PendingTrigger,
@@ -35,6 +36,7 @@ export interface NoiseGameState {
   revealedTotal: number;
   pendingTrigger: PendingTrigger;
   winner: "visitors" | "hako-onna" | null;
+  endReason: GameEndReason | null;
   round: number;
   processedActions: Record<
     string,
@@ -121,6 +123,7 @@ export function createNoiseGame(options: CreateNoiseGameOptions): NoiseGameState
     revealedTotal: 0,
     pendingTrigger: "none",
     winner: null,
+    endReason: null,
     round: 1,
     processedActions: {},
   };
@@ -388,6 +391,7 @@ export function publicNoiseView(state: NoiseGameState): PublicNoiseView {
     hakoOnnaId: state.hakoOnnaId,
     pendingTrigger: state.pendingTrigger,
     winner: state.winner,
+    endReason: state.endReason,
     noise: {
       cards: state.noiseCards.map((card) => ({
         position: card.position,
@@ -477,6 +481,7 @@ export function eliminateVisitor(
   if (state.visitorOrder.length === 0) {
     state.phase = "GAME_OVER";
     state.winner = "hako-onna";
+    state.endReason = "all-visitors-dead";
     return state;
   }
 
@@ -520,6 +525,7 @@ export function eliminateVisitors(
   if (state.visitorOrder.length === 0) {
     state.phase = "GAME_OVER";
     state.winner = "hako-onna";
+    state.endReason = "all-visitors-dead";
     state.currentVisitorIndex = 0;
     return state;
   }
@@ -551,13 +557,17 @@ export function eliminateVisitors(
   return state;
 }
 
-export function visitorsWin(current: NoiseGameState): NoiseGameState {
+export function visitorsWin(
+  current: NoiseGameState,
+  endReason: GameEndReason | null = null,
+): NoiseGameState {
   if (current.phase === "GAME_OVER") {
     return current;
   }
   const state = copyState(current);
   state.phase = "GAME_OVER";
   state.winner = "visitors";
+  state.endReason = endReason;
   state.pendingTrigger = "none";
   return state;
 }

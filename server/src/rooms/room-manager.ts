@@ -14,6 +14,7 @@ import type {
   FireExtinguisherResultView,
   FreeActionAvailabilityView,
   FreeActionOfferView,
+  GameEndReason,
   GameActionPayload,
   HakoMovePreview,
   HakoSetupView,
@@ -52,6 +53,7 @@ import type {
   VisitorItemTableEntryView,
   VisitorItemUseResultView,
   VisitorItemCardSnapshot,
+  VisitorSurrenderView,
   V10InspectionView,
   V10PublicResultView,
 } from "@hako/shared";
@@ -120,6 +122,7 @@ import {
   chooseWeakness,
   chooseVisitorItemCard,
   clearVisitorItemUseForPlayer,
+  clearVisitorSurrender,
   clearVisitorActionState,
   clearHakobitoPreview,
   clearHakoPreview,
@@ -145,6 +148,7 @@ import {
   discardFreeActionTile,
   discardVisitorItemCards,
   endWalkieCheckIn,
+  evaluateVisitorVictoryPossibility,
   hakoTurnView,
   hakobitoTurnView,
   forcedPeekView,
@@ -183,6 +187,7 @@ import {
   reconcileP08Binding,
   reconcileWalkieCheckIns,
   recordPowerInterrupt,
+  reconcileVisitorSurrender,
   recordLastStoryItemUse,
   recordStrangeCharmOutOfPlay,
   resolveP08MyDearMary,
@@ -540,9 +545,17 @@ export class RoomManager {
     action: GameActionPayload,
   ): ActionResult {
     const room = this.#requireRoom(roomCode);
-    return this.#commitRoomMutation(room, () =>
-      this.#performActionInMemory(room, playerId, action),
-    );
+    return this.#commitRoomMutation(room, () => {
+      const result = this.#performActionInMemory(room, playerId, action);
+      if (result.duplicate) {
+        return result;
+      }
+      this.#finalizeAfterStateChange(room);
+      return {
+        snapshot: this.#snapshotFor(room, playerId),
+        duplicate: false,
+      };
+    });
   }
 
   #performActionInMemory(
@@ -607,6 +620,15 @@ export class RoomManager {
     }
     this.#syncP08NoiseRequirement(room);
     this.#reconcileWalkieCheckIns(room);
+
+    if (action.type.startsWith("visitor.surrender.")) {
+      return this.#performVisitorSurrender(
+        room,
+        playerId,
+        action,
+        signature,
+      );
+    }
 
     if (
       room.story.pendingPeek &&
@@ -729,13 +751,14 @@ export class RoomManager {
         eliminatedAt: this.#now(),
         round: nextGame.round,
         actionId: action.actionId,
+        turnId: nextGame.visitorTurnId,
       });
       nextBoard.mainActionUsed = true;
       let deathDiscarded: StoryTileSnapshot[] = [];
       let deathDiscardedVisitorItemCards: VisitorItemCardSnapshot[] = [];
 
       if (result.outcome === "hako-defeated") {
-        nextGame = visitorsWin(nextGame);
+        nextGame = visitorsWin(nextGame, "hako-onna-defeated");
       } else if (result.outcome === "wrong-weakness") {
         const death = this.#turnVisitorIntoHakobitoState(
           nextGame,
@@ -835,7 +858,11 @@ export class RoomManager {
 
       const nextStory = structuredClone(room.story);
       if (action.type === "fireExtinguisher.use") {
-        useFireExtinguisher(nextStory, playerId);
+        useFireExtinguisher(nextStory, playerId, {
+          actionId: action.actionId,
+          turnId: room.game.visitorTurnId,
+          gameRound: room.game.round,
+        });
         room.game = cancelHakoTurnWithFireExtinguisher(
           room.game,
           this.#shuffleCards
@@ -1304,7 +1331,10 @@ export class RoomManager {
           action.shadowId,
         );
       } else if (result.outcome === "visitors-win") {
-        room.game = visitorsWin(room.game);
+        room.game = visitorsWin(
+          room.game,
+          visitorWinReasonFromPeek(result),
+        );
         this.#appendLog(
           room,
           `${this.#requirePlayer(room, playerId).displayName} 触发了访客胜利条件，访客阵营获胜。`,
@@ -1495,6 +1525,249 @@ export class RoomManager {
       snapshot: this.#snapshotFor(room, playerId),
       duplicate: result.duplicate,
     };
+  }
+
+  #performVisitorSurrender(
+    room: RoomRecord,
+    playerId: string,
+    action: GameActionPayload,
+    signature: string,
+  ): ActionResult {
+    if (
+      !room.game ||
+      !room.story ||
+      !room.board ||
+      !room.powers
+    ) {
+      throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
+    }
+    if (room.game.phase === "GAME_OVER") {
+      throw new RuleError("GAME_OVER", "游戏已经结束。");
+    }
+    const player = this.#requirePlayer(room, playerId);
+    if (
+      player.role !== "visitor" ||
+      !room.game.visitorOrder.includes(playerId)
+    ) {
+      throw new RuleError(
+        "VISITOR_SURRENDER_VISITOR_ONLY",
+        "只有仍存活的访客可以发起、确认、撤回或取消放弃请求。",
+      );
+    }
+
+    switch (action.type) {
+      case "visitor.surrender.start": {
+        if (room.story.visitorSurrender) {
+          throw new RuleError(
+            "VISITOR_SURRENDER_ALREADY_PENDING",
+            "同一时间只能存在一个待确认的放弃请求。",
+          );
+        }
+        if (room.game.visitorOrder.length < 2) {
+          throw new RuleError(
+            "VISITOR_SURRENDER_NOT_ENOUGH_VISITORS",
+            "没有其他存活访客时不能创建一致放弃请求。",
+          );
+        }
+        const requiredPlayerIds = [...room.game.visitorOrder];
+        room.story.visitorSurrender = {
+          requestId: randomUUID(),
+          initiatedByPlayerId: playerId,
+          requiredPlayerIds,
+          approvedPlayerIds: [playerId],
+          startedTurnId: room.game.visitorTurnId,
+          startedRound: room.game.round,
+          status: "pending",
+          message:
+            "只有全部存活访客同意后，箱女才会获胜。请求没有倒计时，掉线玩家重连后可继续确认。",
+        };
+        this.#appendLog(
+          room,
+          `${player.displayName} 发起一致放弃请求，并自动同意；需要全部 ${requiredPlayerIds.length} 名存活访客确认。`,
+        );
+        break;
+      }
+      case "visitor.surrender.approve": {
+        const request = this.#requireVisitorSurrenderRequest(
+          room,
+          playerId,
+          action.requestId,
+        );
+        if (request.approvedPlayerIds.includes(playerId)) {
+          room.revision += 1;
+          room.processedActions[action.actionId] = signature;
+          this.#touch(room);
+          return {
+            snapshot: this.#snapshotFor(room, playerId),
+            duplicate: true,
+          };
+        }
+        request.approvedPlayerIds.push(playerId);
+        this.#appendLog(
+          room,
+          `${player.displayName} 同意一致放弃（${request.approvedPlayerIds.length}/${request.requiredPlayerIds.length}）。`,
+        );
+        if (
+          request.requiredPlayerIds.every((requiredPlayerId) =>
+            request.approvedPlayerIds.includes(requiredPlayerId),
+          )
+        ) {
+          room.story.visitorSurrender = null;
+          room.game.phase = "GAME_OVER";
+          room.game.winner = "hako-onna";
+          room.game.pendingTrigger = "none";
+          room.game.endReason = "visitors-surrendered";
+          this.#appendLog(
+            room,
+            "全部存活访客已经一致同意放弃本局，箱女获胜。",
+          );
+        }
+        break;
+      }
+      case "visitor.surrender.withdraw": {
+        const request = this.#requireVisitorSurrenderRequest(
+          room,
+          playerId,
+          action.requestId,
+        );
+        if (!request.approvedPlayerIds.includes(playerId)) {
+          throw new RuleError(
+            "VISITOR_SURRENDER_NOT_APPROVED",
+            "你尚未同意该放弃请求，不能撤回。",
+          );
+        }
+        request.approvedPlayerIds = request.approvedPlayerIds.filter(
+          (approvedPlayerId) => approvedPlayerId !== playerId,
+        );
+        this.#appendLog(
+          room,
+          `${player.displayName} 撤回了一致放弃同意（${request.approvedPlayerIds.length}/${request.requiredPlayerIds.length}）。`,
+        );
+        break;
+      }
+      case "visitor.surrender.cancel": {
+        const request = this.#requireVisitorSurrenderRequest(
+          room,
+          playerId,
+          action.requestId,
+        );
+        if (request.initiatedByPlayerId !== playerId) {
+          throw new RuleError(
+            "VISITOR_SURRENDER_CANCEL_FORBIDDEN",
+            "只有放弃请求的发起者可以取消整个请求。",
+          );
+        }
+        room.story.visitorSurrender = null;
+        this.#appendLog(
+          room,
+          `${player.displayName} 取消了整个一致放弃请求。`,
+        );
+        break;
+      }
+      default:
+        throw new RuleError(
+          "INVALID_VISITOR_SURRENDER_ACTION",
+          "不支持的一致放弃动作。",
+        );
+    }
+
+    room.revision += 1;
+    room.processedActions[action.actionId] = signature;
+    this.#touch(room);
+    return {
+      snapshot: this.#snapshotFor(room, playerId),
+      duplicate: false,
+    };
+  }
+
+  #requireVisitorSurrenderRequest(
+    room: RoomRecord,
+    playerId: string,
+    requestId: string,
+  ): NonNullable<StoryState["visitorSurrender"]> {
+    const request = room.story?.visitorSurrender;
+    if (!request || request.requestId !== requestId) {
+      throw new RuleError(
+        "VISITOR_SURRENDER_REQUEST_NOT_FOUND",
+        "该放弃请求不存在、已经失效，或已被新的请求取代。",
+      );
+    }
+    if (!request.requiredPlayerIds.includes(playerId)) {
+      throw new RuleError(
+        "VISITOR_SURRENDER_NOT_REQUIRED",
+        "你不在该放弃请求的存活访客集合中。",
+      );
+    }
+    return request;
+  }
+
+  /**
+   * 所有成功的状态动作统一经过该收尾步骤。结束时先结算既有访客胜利或
+   * 全员死亡，再检查三条永久胜机；同一动作中的访客胜利不会被自动终局覆盖。
+   */
+  #finalizeAfterStateChange(room: RoomRecord): void {
+    if (
+      room.status !== "playing" ||
+      !room.game ||
+      !room.story ||
+      !room.board
+    ) {
+      return;
+    }
+    if (room.game.phase === "GAME_OVER") {
+      const invalidated = clearVisitorSurrender(room.story);
+      if (invalidated) {
+        this.#appendLog(
+          room,
+          "游戏已因其他原因结束，原一致放弃请求失效。",
+        );
+      }
+      if (
+        !room.game.endReason &&
+        room.game.winner === "hako-onna" &&
+        room.game.visitorOrder.length === 0
+      ) {
+        room.game.endReason = "all-visitors-dead";
+      }
+      return;
+    }
+
+    const invalidatedSurrender = reconcileVisitorSurrender(
+      room.story,
+      room.game.visitorOrder,
+    );
+    if (invalidatedSurrender) {
+      this.#appendLog(
+        room,
+        "存活访客集合发生变化，原一致放弃请求失效；如需放弃必须重新发起。",
+      );
+    }
+
+    const possibility = evaluateVisitorVictoryPossibility(
+      room.story,
+      room.board,
+      room.game,
+    );
+    if (possibility.cause === "all-visitors-dead") {
+      room.game.phase = "GAME_OVER";
+      room.game.winner = "hako-onna";
+      room.game.pendingTrigger = "none";
+      room.game.endReason = "all-visitors-dead";
+      clearVisitorSurrender(room.story);
+      this.#appendLog(room, "所有访客均已死亡，箱女获胜。");
+      return;
+    }
+    if (possibility.cause === "inevitable") {
+      room.game.phase = "GAME_OVER";
+      room.game.winner = "hako-onna";
+      room.game.pendingTrigger = "none";
+      room.game.endReason = "visitors-no-longer-can-win";
+      clearVisitorSurrender(room.story);
+      this.#appendLog(
+        room,
+        "箱子已经不可能被击败、访客无法逃脱且无法让箱女安息，箱女获胜。",
+      );
+    }
   }
 
   #performFreeAction(
@@ -4018,7 +4291,10 @@ export class RoomManager {
           death.discardedVisitorItemCards;
         player.role = "hakobito";
       } else if (result.outcome === "visitors-win") {
-        nextGame = visitorsWin(nextGame);
+        nextGame = visitorsWin(
+          nextGame,
+          visitorWinReasonFromPeek(result),
+        );
       }
       Object.assign(room.board, nextBoard);
       Object.assign(room.story, nextStory);
@@ -4063,13 +4339,14 @@ export class RoomManager {
       eliminatedAt: this.#now(),
       round: nextGame.round,
       actionId,
+      turnId: nextGame.visitorTurnId,
     });
     nextBoard.mainActionUsed = true;
     markVisitorActionResolved(nextStory);
     let deathDiscarded: StoryTileSnapshot[] = [];
     let deathDiscardedVisitorItemCards: VisitorItemCardSnapshot[] = [];
     if (result.outcome === "hako-defeated") {
-      nextGame = visitorsWin(nextGame);
+      nextGame = visitorsWin(nextGame, "hako-onna-defeated");
     } else if (result.outcome === "wrong-weakness") {
       const death = this.#turnVisitorIntoHakobitoState(
         nextGame,
@@ -4547,7 +4824,10 @@ export class RoomManager {
         death.discardedVisitorItemCards;
       this.#requirePlayer(room, playerId).role = "hakobito";
     } else if (result.outcome === "visitors-win") {
-      nextGame = visitorsWin(nextGame);
+      nextGame = visitorsWin(
+        nextGame,
+        visitorWinReasonFromPeek(result),
+      );
     }
     Object.assign(room.board, nextBoard);
     Object.assign(room.story, nextStory);
@@ -6209,6 +6489,35 @@ export class RoomManager {
         "对局房间缺少权威状态，已停止恢复。",
       );
     }
+    if (room.status !== "lobby" && room.game && room.story) {
+      if (
+        (room.game.phase === "GAME_OVER" &&
+          room.game.endReason === null) ||
+        (room.game.phase !== "GAME_OVER" &&
+          room.game.endReason !== null)
+      ) {
+        throw new RoomError(
+          "INVALID_PERSISTED_ROOM",
+          "持久化终局原因与游戏阶段不一致，已停止恢复。",
+        );
+      }
+      const request = room.story.visitorSurrender;
+      if (
+        request &&
+        (room.game.phase === "GAME_OVER" ||
+          request.requiredPlayerIds.length !==
+            room.game.visitorOrder.length ||
+          request.requiredPlayerIds.some(
+            (playerId) =>
+              !room.game?.visitorOrder.includes(playerId),
+          ))
+      ) {
+        throw new RoomError(
+          "INVALID_PERSISTED_ROOM",
+          "持久化放弃请求与存活访客集合不一致，已停止恢复。",
+        );
+      }
+    }
   }
 
   #createPlayer(displayName: string, socketId: string): PlayerRecord {
@@ -6362,6 +6671,7 @@ export class RoomManager {
       : null;
     const p10State =
       !isSetup && room.powers ? p10StateView(room.powers) : null;
+    const surrender = visitorSurrenderView(room, viewerId);
     let setup: SetupView | null = null;
     // 同一份房间状态按查看者重新裁剪，隐藏内容和动作权限不共享。
     if (room.board && room.game && room.story) {
@@ -6885,6 +7195,11 @@ export class RoomManager {
       p08Binding,
       lastP08Interrupt,
       p10State,
+      visitorSurrender: surrender.view,
+      canStartSurrender: surrender.canStart,
+      canApproveSurrender: surrender.canApprove,
+      canWithdrawSurrender: surrender.canWithdraw,
+      canCancelSurrender: surrender.canCancel,
       interruptChain,
       knownTiles,
       tileOffers,
@@ -6963,6 +7278,110 @@ export class RoomManager {
   #touch(room: RoomRecord): void {
     room.updatedAt = this.#now();
   }
+}
+
+function visitorWinReasonFromPeek(result: PeekResultView): GameEndReason {
+  if (result.tiles.some((tile) => tile.id === "ST-ITEM-02")) {
+    return "visitors-escaped";
+  }
+  if (result.tiles.some((tile) => tile.id === "ST-ITEM-01")) {
+    return "hako-onna-given-rest";
+  }
+  throw new RuleError(
+    "VISITOR_WIN_REASON_MISSING",
+    "访客胜利结果缺少可识别的 Secret Exit 或 Bones 条件。",
+  );
+}
+
+function visitorSurrenderView(
+  room: RoomRecord,
+  viewerId: string,
+): {
+  view: VisitorSurrenderView | null;
+  canStart: boolean;
+  canApprove: boolean;
+  canWithdraw: boolean;
+  canCancel: boolean;
+} {
+  const game = room.game;
+  const story = room.story;
+  const viewer = room.players.find((player) => player.id === viewerId);
+  const aliveVisitor =
+    Boolean(viewer) &&
+    viewer?.role === "visitor" &&
+    Boolean(game?.visitorOrder.includes(viewerId));
+  const request = story?.visitorSurrender ?? null;
+  const canStart =
+    Boolean(game) &&
+    game?.phase !== "GAME_OVER" &&
+    aliveVisitor &&
+    !request &&
+    (game?.visitorOrder.length ?? 0) >= 2;
+  if (!request) {
+    return {
+      view: null,
+      canStart,
+      canApprove: false,
+      canWithdraw: false,
+      canCancel: false,
+    };
+  }
+
+  const requiredPlayers = request.requiredPlayerIds.map((playerId) => {
+    const player = room.players.find(
+      (candidate) => candidate.id === playerId,
+    );
+    return {
+      playerId,
+      displayName: player?.displayName ?? "未知访客",
+      approved: request.approvedPlayerIds.includes(playerId),
+      connected: player?.connected ?? false,
+      initiatedBy: playerId === request.initiatedByPlayerId,
+    };
+  });
+  const awaitingPlayerIds = requiredPlayers
+    .filter((player) => !player.approved)
+    .map((player) => player.playerId);
+  const disconnectedAwaiting = requiredPlayers.filter(
+    (player) => !player.approved && !player.connected,
+  );
+  const initiator = room.players.find(
+    (player) => player.id === request.initiatedByPlayerId,
+  );
+  const message =
+    disconnectedAwaiting.length > 0
+      ? `等待 ${disconnectedAwaiting
+          .map((player) => player.displayName)
+          .join("、")} 重连后继续确认；没有倒计时，也不会自动同意。`
+      : awaitingPlayerIds.length > 0
+        ? `仍有 ${awaitingPlayerIds.length} 名存活访客尚未同意。`
+        : request.message;
+  return {
+    view: {
+      requestId: request.requestId,
+      initiatedByPlayerId: request.initiatedByPlayerId,
+      initiatedByPlayerName:
+        initiator?.displayName ?? "未知访客",
+      requiredPlayers,
+      awaitingPlayerIds,
+      startedTurnId: request.startedTurnId,
+      startedRound: request.startedRound,
+      status: request.status,
+      message,
+    },
+    canStart: false,
+    canApprove:
+      aliveVisitor &&
+      request.requiredPlayerIds.includes(viewerId) &&
+      !request.approvedPlayerIds.includes(viewerId),
+    canWithdraw:
+      aliveVisitor &&
+      request.requiredPlayerIds.includes(viewerId) &&
+      request.approvedPlayerIds.includes(viewerId),
+    canCancel:
+      aliveVisitor &&
+      request.initiatedByPlayerId === viewerId,
+  };
 }
 
 function visitorItemSetupView(
@@ -7329,6 +7748,12 @@ function actionSignature(
     case "fireExtinguisher.use":
     case "fireExtinguisher.decline":
       return `${action.type}:${playerId}`;
+    case "visitor.surrender.start":
+      return `${action.type}:${playerId}`;
+    case "visitor.surrender.approve":
+    case "visitor.surrender.withdraw":
+    case "visitor.surrender.cancel":
+      return `${action.type}:${playerId}:${action.requestId}`;
     case "hako.scream":
     case "hako.advanceSubPhase":
       return `${action.type}:${playerId}`;

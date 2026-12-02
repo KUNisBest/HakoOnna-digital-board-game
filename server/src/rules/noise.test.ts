@@ -265,6 +265,8 @@ test("eliminating the final visitor ends the game in favor of the Hako Onna", ()
 
   assert.equal(state.phase, "GAME_OVER");
   assert.equal(state.winner, "hako-onna");
+  assert.equal(state.endReason, "all-visitors-dead");
+  assert.equal(publicNoiseView(state).endReason, "all-visitors-dead");
   assert.deepEqual(state.visitorOrder, []);
   assert.equal(publicNoiseView(state).actorId, null);
 });
@@ -291,15 +293,18 @@ test("batch elimination of every visitor ends the game", () => {
   const eliminated = eliminateVisitors(orderedGame(), ["v1", "v2", "v3"]);
   assert.equal(eliminated.phase, "GAME_OVER");
   assert.equal(eliminated.winner, "hako-onna");
+  assert.equal(eliminated.endReason, "all-visitors-dead");
   assert.deepEqual(eliminated.visitorOrder, []);
 });
 
 test("a visitor victory enters GAME_OVER and exposes no active actor", () => {
-  const state = visitorsWin(orderedGame());
+  const state = visitorsWin(orderedGame(), "hako-onna-defeated");
   const view = publicNoiseView(state);
 
   assert.equal(state.phase, "GAME_OVER");
   assert.equal(state.winner, "visitors");
+  assert.equal(state.endReason, "hako-onna-defeated");
+  assert.equal(view.endReason, "hako-onna-defeated");
   assert.equal(view.actorId, null);
   assert.deepEqual(view.allowedActions, []);
 });

@@ -313,6 +313,33 @@ export interface VisitorItemOutOfPlayRecord {
   usedAt: number;
 }
 
+export type PermanentStoryTileRemovalReason =
+  | "dangerous-item"
+  | "dangerous-target"
+  | "visitor-death"
+  | "fire-extinguisher"
+  | "diary-revealed";
+
+export interface PermanentStoryTileRemovalRecord {
+  tileId: string;
+  reason: PermanentStoryTileRemovalReason;
+  playerId: string | null;
+  actionId: string | null;
+  turnId: string | null;
+  gameRound: number | null;
+}
+
+export interface VisitorSurrenderState {
+  requestId: string;
+  initiatedByPlayerId: string;
+  requiredPlayerIds: string[];
+  approvedPlayerIds: string[];
+  startedTurnId: string;
+  startedRound: number;
+  status: "pending";
+  message: string;
+}
+
 export interface VisitorItemSelectionState {
   poolMode: VisitorItemPoolMode;
   order: string[];
@@ -387,6 +414,13 @@ export interface StoryState {
   pendingInfraredReward: PendingInfraredRewardState | null;
   /** Story Item tile 永久移出游戏；目前只登记已实现的 Strange Charm。 */
   outOfPlay: StoryItemOutOfPlayRecord[];
+  /**
+   * 其他永久移出 Story tile 的权威审计。Strange Charm 仍使用历史
+   * outOfPlay 记录，统一查询函数会同时覆盖两者及 eliminated Hakobito。
+   */
+  permanentRemovals: PermanentStoryTileRemovalRecord[];
+  /** 全部存活访客一致放弃请求；没有超时，游戏结束或成员变化时清除。 */
+  visitorSurrender: VisitorSurrenderState | null;
   /** 最近一次 Strange Charm 使用事实；Power 身份另按查看者裁剪。 */
   lastStoryItemUse: LastStoryItemUseState | null;
   /** V11 使用后卡牌位于房间下方，不再属于任何玩家。 */
@@ -790,6 +824,8 @@ export function createPendingStorySetupState(
     },
     pendingInfraredReward: null,
     outOfPlay: [],
+    permanentRemovals: [],
+    visitorSurrender: null,
     lastStoryItemUse: null,
     suitcaseShadows: [],
     hakoStolenItem: null,
@@ -2242,7 +2278,12 @@ export function resolveVentriloquistDollInspection(args: {
       (tileId) => requireTile(tileId).category === "diary",
     );
     for (const diaryId of diaries) {
-      revealDiaryTile(args.story, shadow.shadowId, diaryId);
+      revealDiaryTile(
+        args.story,
+        shadow.shadowId,
+        diaryId,
+        intent.playerId,
+      );
     }
   }
   args.story.safeShadowId = findTileShadow(args.story, SAFE_TILE_ID);
@@ -4637,7 +4678,7 @@ export function peekShadow(
         ? "发现多张日记页，已逐张放入日记收藏。"
         : "发现日记页，已放入日记收藏。";
     for (const diaryTile of diaryTiles) {
-      revealDiaryTile(story, shadowId, diaryTile.id);
+      revealDiaryTile(story, shadowId, diaryTile.id, playerId);
     }
   } else if (secretExit) {
     if (hasCarried(story, playerId, KEY_RING_TILE_ID)) {
@@ -5053,6 +5094,7 @@ export function applyDangerousItemUse(
     eliminatedAt: number;
     round: number;
     actionId: string;
+    turnId: string;
   },
 ): DangerousItemUseResultView {
   const carried = [...(story.carried[plan.playerId] ?? [])];
@@ -5100,6 +5142,26 @@ export function applyDangerousItemUse(
   } else {
     story.faceUp[plan.targetShadowId] = true;
   }
+  recordPermanentStoryTileRemovals(
+    story,
+    [
+      {
+        reason: "dangerous-item",
+        playerId: plan.playerId,
+        actionId: context.actionId,
+        turnId: context.turnId,
+        gameRound: context.round,
+      },
+      ...plan.removedTileIds.map(() => ({
+        reason: "dangerous-target" as const,
+        playerId: plan.playerId,
+        actionId: context.actionId,
+        turnId: context.turnId,
+        gameRound: context.round,
+      })),
+    ],
+    [plan.itemId, ...plan.removedTileIds],
+  );
 
   const result: DangerousItemUseResultView = {
     itemId: plan.itemId,
@@ -5184,6 +5246,11 @@ export function declineFireExtinguisher(
 export function useFireExtinguisher(
   story: StoryState,
   playerId: string,
+  context?: {
+    actionId: string;
+    turnId: string;
+    gameRound: number;
+  },
 ): void {
   const pending = story.fireExtinguisherResponse;
   if (!pending || currentFireExtinguisherResponder(story) !== playerId) {
@@ -5202,6 +5269,19 @@ export function useFireExtinguisher(
   }
   carried.splice(itemIndex, 1);
   story.carried[playerId] = carried;
+  recordPermanentStoryTileRemovals(
+    story,
+    [
+      {
+        reason: "fire-extinguisher",
+        playerId,
+        actionId: context?.actionId ?? null,
+        turnId: context?.turnId ?? null,
+        gameRound: context?.gameRound ?? null,
+      },
+    ],
+    [FIRE_EXTINGUISHER_TILE_ID],
+  );
   story.fireExtinguisherResponse = null;
 }
 
@@ -5230,11 +5310,182 @@ export function lastDangerousItemUse(
   return story.dangerousItemUseByPlayer[playerId] ?? null;
 }
 
+export function recordPermanentStoryTileRemovals(
+  story: StoryState,
+  records: readonly Omit<
+    PermanentStoryTileRemovalRecord,
+    "tileId"
+  >[],
+  tileIds: readonly string[],
+): void {
+  const existing = new Set(
+    story.permanentRemovals.map((record) => record.tileId),
+  );
+  for (const [index, tileId] of tileIds.entries()) {
+    const tile = requireTile(tileId);
+    // Hakobito 的 eliminated 记录本身就是永久移出的权威位置。
+    if (tile.category === "hakobito") {
+      continue;
+    }
+    if (existing.has(tileId)) {
+      throw new RuleError(
+        "DUPLICATE_PERMANENT_TILE_REMOVAL",
+        "同一 Story tile 不能重复登记为永久移出。",
+      );
+    }
+    const record = records[Math.min(index, records.length - 1)];
+    if (!record) {
+      throw new RuleError(
+        "PERMANENT_TILE_REMOVAL_CONTEXT_MISSING",
+        "永久移出记录缺少审计上下文。",
+      );
+    }
+    story.permanentRemovals.push({
+      tileId,
+      ...record,
+    });
+    existing.add(tileId);
+  }
+}
+
+/**
+ * 统一查询 Story tile 是否已经永久离开游戏。不能只根据当前 slots/carried
+ * 是否含该 ID 判断，因为 Safe、Key Ring 等可能仍位于特殊牌区、LOCATION、
+ * STOLEN ITEMS 或其他尚未公开区域。
+ */
+export function isStoryTilePermanentlyOutOfPlay(
+  story: StoryState,
+  tileId: string,
+): boolean {
+  return (
+    story.outOfPlay.some((record) => record.tileId === tileId) ||
+    story.permanentRemovals.some((record) => record.tileId === tileId) ||
+    story.diaryTiles.includes(tileId) ||
+    Object.values(story.hakobitoByPlayer).some(
+      (record) =>
+        record.status === "eliminated" && record.tileId === tileId,
+    )
+  );
+}
+
+export interface VisitorVictoryPossibility {
+  escapePossible: boolean;
+  defeatPossible: boolean;
+  giveRestPossible: boolean;
+  cause: "all-visitors-dead" | "inevitable" | null;
+}
+
+/**
+ * 只按永久不可行判断访客胜机，不推断临时位置、距离、持有者是否方便或
+ * Door Barrier。任何一条路线仍可能时，游戏继续。
+ */
+export function evaluateVisitorVictoryPossibility(
+  story: StoryState,
+  board: BoardState,
+  game: { visitorOrder: readonly string[] },
+): VisitorVictoryPossibility {
+  // 棋盘当前布局不属于永久失败条件；保留参数以形成集中式终局接口。
+  void board;
+  if (game.visitorOrder.length === 0) {
+    return {
+      escapePossible: false,
+      defeatPossible: false,
+      giveRestPossible: false,
+      cause: "all-visitors-dead",
+    };
+  }
+
+  const secretExitRemoved = isStoryTilePermanentlyOutOfPlay(
+    story,
+    SECRET_EXIT_TILE_ID,
+  );
+  const keyRingRemoved = isStoryTilePermanentlyOutOfPlay(
+    story,
+    KEY_RING_TILE_ID,
+  );
+  const safeRemovedBeforeOpen =
+    !story.safeOpened &&
+    isStoryTilePermanentlyOutOfPlay(story, SAFE_TILE_ID);
+  const escapePossible =
+    !secretExitRemoved && !keyRingRemoved && !safeRemovedBeforeOpen;
+
+  const weaknessItemId =
+    story.weaknessTileId === "ST-WEAKNESS-01"
+      ? "ST-ITEM-08"
+      : story.weaknessTileId === "ST-WEAKNESS-02"
+        ? "ST-ITEM-09"
+        : story.weaknessTileId === "ST-WEAKNESS-03"
+          ? "ST-ITEM-10"
+          : null;
+  const defeatPossible =
+    weaknessItemId === null ||
+    !isStoryTilePermanentlyOutOfPlay(story, weaknessItemId);
+
+  const giveRestPossible =
+    !isStoryTilePermanentlyOutOfPlay(story, DOLL_MARY_TILE_ID) &&
+    !isStoryTilePermanentlyOutOfPlay(story, BONES_TILE_ID);
+
+  return {
+    escapePossible,
+    defeatPossible,
+    giveRestPossible,
+    cause:
+      !escapePossible && !defeatPossible && !giveRestPossible
+        ? "inevitable"
+        : null,
+  };
+}
+
+export function clearVisitorSurrender(
+  story: StoryState,
+): VisitorSurrenderState | null {
+  const request = story.visitorSurrender;
+  story.visitorSurrender = null;
+  return request;
+}
+
+/**
+ * 存活访客集合必须与请求建立时完全一致。玩家死亡、转 Hakobito 或任何
+ * 其他原因离开访客顺序时，旧请求失效并要求重新发起。
+ */
+export function reconcileVisitorSurrender(
+  story: StoryState,
+  aliveVisitorIds: readonly string[],
+): VisitorSurrenderState | null {
+  const request = story.visitorSurrender;
+  if (!request) {
+    return null;
+  }
+  const required = new Set(request.requiredPlayerIds);
+  const alive = new Set(aliveVisitorIds);
+  if (
+    required.size !== alive.size ||
+    [...required].some((playerId) => !alive.has(playerId))
+  ) {
+    story.visitorSurrender = null;
+    return request;
+  }
+  return null;
+}
+
 export function discardCarriedTiles(
   story: StoryState,
   playerId: string,
 ): StoryTileSnapshot[] {
   const discarded = carriedTiles(story, playerId);
+  if (discarded.length > 0) {
+    recordPermanentStoryTileRemovals(
+      story,
+      discarded.map(() => ({
+        reason: "visitor-death",
+        playerId,
+        actionId: null,
+        turnId: null,
+        gameRound: null,
+      })),
+      discarded.map((tile) => tile.id),
+    );
+  }
   delete story.carried[playerId];
   return discarded;
 }
@@ -5253,6 +5504,11 @@ export function recordStrangeCharmOutOfPlay(
     removeFromCarried: boolean;
   },
 ): StoryItemOutOfPlayRecord {
+  // 同房死亡会先走通用死亡移出审计；Strange Charm 的历史 outOfPlay
+  // 记录保留更精确的“使用/死亡”语义，避免同一板块双重登记。
+  story.permanentRemovals = story.permanentRemovals.filter(
+    (record) => record.tileId !== STRANGE_CHARM_TILE_ID,
+  );
   if (
     story.outOfPlay.some(
       (record) => record.tileId === STRANGE_CHARM_TILE_ID,
@@ -5396,6 +5652,7 @@ function revealDiaryTile(
   story: StoryState,
   shadowId: string,
   diaryTileId: string,
+  playerId: string | null = null,
 ): void {
   const tileIds = [...(story.slots[shadowId] ?? [])];
   const diaryIndex = tileIds.indexOf(diaryTileId);
@@ -5418,6 +5675,25 @@ function revealDiaryTile(
   );
   if (!story.diaryTiles.includes(diaryTileId)) {
     story.diaryTiles.push(diaryTileId);
+  }
+  if (
+    !story.permanentRemovals.some(
+      (record) => record.tileId === diaryTileId,
+    )
+  ) {
+    recordPermanentStoryTileRemovals(
+      story,
+      [
+        {
+          reason: "diary-revealed",
+          playerId,
+          actionId: null,
+          turnId: null,
+          gameRound: null,
+        },
+      ],
+      [diaryTileId],
+    );
   }
 }
 
@@ -5480,6 +5756,7 @@ export function assertUniqueStoryObjectState(story: StoryState): void {
     ...(story.hakoStolenItem?.kind === "story-tile"
       ? [story.hakoStolenItem.tileId]
       : []),
+    ...story.permanentRemovals.map((record) => record.tileId),
   ];
   for (const tileId of storyTileIds) {
     requireTile(tileId);
@@ -5497,6 +5774,42 @@ export function assertUniqueStoryObjectState(story: StoryState): void {
     throw new RuleError(
       "DUPLICATE_STORY_ITEM_OUT_OF_PLAY_STATE",
       "同一 Story Item tile 不能重复登记为 out-of-play。",
+    );
+  }
+  if (
+    new Set(story.permanentRemovals.map((record) => record.tileId))
+      .size !== story.permanentRemovals.length
+  ) {
+    throw new RuleError(
+      "DUPLICATE_PERMANENT_TILE_REMOVAL",
+      "同一 Story tile 不能重复登记为永久移出。",
+    );
+  }
+
+  const surrender = story.visitorSurrender;
+  if (
+    surrender &&
+    (surrender.status !== "pending" ||
+      surrender.requiredPlayerIds.length < 2 ||
+      surrender.requiredPlayerIds.length > 4 ||
+      new Set(surrender.requiredPlayerIds).size !==
+        surrender.requiredPlayerIds.length ||
+      new Set(surrender.approvedPlayerIds).size !==
+        surrender.approvedPlayerIds.length ||
+      !surrender.requiredPlayerIds.includes(
+        surrender.initiatedByPlayerId,
+      ) ||
+      !surrender.approvedPlayerIds.includes(
+        surrender.initiatedByPlayerId,
+      ) ||
+      surrender.approvedPlayerIds.some(
+        (playerId) =>
+          !surrender.requiredPlayerIds.includes(playerId),
+      ))
+  ) {
+    throw new RuleError(
+      "INVALID_VISITOR_SURRENDER_STATE",
+      "访客放弃请求的参与者或确认状态无效。",
     );
   }
 

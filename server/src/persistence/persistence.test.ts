@@ -18,6 +18,7 @@ import { createGameServer, type GameServer } from "../app.ts";
 import type { BoardState } from "../game/board.ts";
 import {
   createStoryState,
+  recordPermanentStoryTileRemovals,
   storyTileSnapshot,
   type StoryState,
 } from "../game/story.ts";
@@ -74,12 +75,17 @@ function openPersistentManager(
   overrides: Omit<RoomManagerOptions, "repository"> = {},
 ): PersistentContext {
   const database = openHakoDatabase(databasePath);
-  const repository = new SqliteRoomRepository(database);
-  const rooms = new RoomManager({
-    ...deterministicOptions(overrides),
-    repository,
-  });
-  return { database, repository, rooms };
+  try {
+    const repository = new SqliteRoomRepository(database);
+    const rooms = new RoomManager({
+      ...deterministicOptions(overrides),
+      repository,
+    });
+    return { database, repository, rooms };
+  } catch (error) {
+    database.close();
+    throw error;
+  }
 }
 
 function createThreePlayers(rooms: RoomManager): {
@@ -100,6 +106,36 @@ function createThreePlayers(rooms: RoomManager): {
     "socket-c",
   );
   return { host, second, hako };
+}
+
+function detachStoryTile(story: StoryState, tileId: string): void {
+  for (const tileIds of Object.values(story.slots)) {
+    const index = tileIds.indexOf(tileId);
+    if (index >= 0) {
+      tileIds.splice(index, 1);
+    }
+  }
+  for (const tileIds of Object.values(story.carried)) {
+    const index = tileIds.indexOf(tileId);
+    if (index >= 0) {
+      tileIds.splice(index, 1);
+    }
+  }
+  story.locationTiles = story.locationTiles.filter(
+    (entry) => entry.tileId !== tileId,
+  );
+  if (
+    story.hakoStolenItem?.kind === "story-tile" &&
+    story.hakoStolenItem.tileId === tileId
+  ) {
+    story.hakoStolenItem = null;
+  }
+  if (tileId === "ST-ITEM-03") {
+    story.safeShadowId = null;
+  }
+  if (tileId === "ST-ITEM-01") {
+    story.bonesShadowId = null;
+  }
 }
 
 function connectSocket(uri: string): Promise<Socket> {
@@ -1142,6 +1178,164 @@ test("real Socket.IO flow reconnects after a database-backed service restart and
     if (secondServer) {
       await closeServer(secondServer, secondSockets);
     }
+    rmSync(temporary.directory, { recursive: true, force: true });
+  }
+});
+
+test("pending surrender votes survive SQLite restart and the final reason persists", () => {
+  const temporary = createTempDatabasePath();
+  let first: PersistentContext | null = null;
+  let second: PersistentContext | null = null;
+  let third: PersistentContext | null = null;
+  try {
+    first = openPersistentManager(temporary.path, {
+      autoCompleteHakoStartSetup: true,
+    });
+    const players = createThreePlayers(first.rooms);
+    first.rooms.startGame("PERS26", players.host.session.playerId);
+    const started = first.rooms.performAction(
+      "PERS26",
+      players.host.session.playerId,
+      {
+        type: "visitor.surrender.start",
+        actionId: "persist-surrender-start",
+      },
+    );
+    const requestId = started.snapshot.visitorSurrender?.requestId;
+    assert.ok(requestId);
+    assert.equal(
+      started.snapshot.visitorSurrender?.requiredPlayers.length,
+      2,
+    );
+    first.rooms.close();
+    first = null;
+
+    second = openPersistentManager(temporary.path);
+    second.rooms.reconnect(players.host.session, "persist-surrender-host");
+    second.rooms.reconnect(
+      players.second.session,
+      "persist-surrender-second",
+    );
+    const restored = second.rooms.getSnapshot(
+      "PERS26",
+      players.second.session.playerId,
+    );
+    assert.equal(restored.visitorSurrender?.requestId, requestId);
+    assert.deepEqual(
+      restored.visitorSurrender?.requiredPlayers
+        .filter((player) => player.approved)
+        .map((player) => player.playerId),
+      [players.host.session.playerId],
+    );
+    const finished = second.rooms.performAction(
+      "PERS26",
+      players.second.session.playerId,
+      {
+        type: "visitor.surrender.approve",
+        requestId,
+        actionId: "persist-surrender-approve",
+      },
+    );
+    assert.equal(finished.snapshot.game?.phase, "GAME_OVER");
+    assert.equal(
+      finished.snapshot.game?.endReason,
+      "visitors-surrendered",
+    );
+    second.rooms.close();
+    second = null;
+
+    third = openPersistentManager(temporary.path);
+    third.rooms.reconnect(
+      players.host.session,
+      "persist-surrender-final-host",
+    );
+    const final = third.rooms.getSnapshot(
+      "PERS26",
+      players.host.session.playerId,
+    );
+    assert.equal(final.game?.winner, "hako-onna");
+    assert.equal(final.game?.endReason, "visitors-surrendered");
+    assert.equal(final.visitorSurrender, null);
+    assert.equal(final.game?.allowedActions.length, 0);
+  } finally {
+    first?.rooms.close();
+    second?.rooms.close();
+    third?.rooms.close();
+    rmSync(temporary.directory, { recursive: true, force: true });
+  }
+});
+
+test("automatic inevitable end reason survives SQLite restart", () => {
+  const temporary = createTempDatabasePath();
+  let first: PersistentContext | null = null;
+  let second: PersistentContext | null = null;
+  try {
+    first = openPersistentManager(temporary.path, {
+      autoCompleteHakoStartSetup: true,
+      gameStateFixture: ({ story }) => {
+        story.weaknessTileId = "ST-WEAKNESS-03";
+        const bonesShadowId = story.bonesShadowId;
+        const removed = [
+          "ST-ITEM-02",
+          "ST-ITEM-04",
+          "ST-ITEM-10",
+          "ST-ITEM-05",
+          "ST-ITEM-01",
+        ];
+        for (const tileId of removed) {
+          detachStoryTile(story, tileId);
+        }
+        recordPermanentStoryTileRemovals(
+          story,
+          removed.map(() => ({
+            reason: "dangerous-target" as const,
+            playerId: null,
+            actionId: "persist-inevitable-fixture",
+            turnId: null,
+            gameRound: 1,
+          })),
+          removed,
+        );
+        // 设置步骤已由测试夹具完成；Bones 的永久移出审计不反向重开设置。
+        story.bonesShadowId = bonesShadowId;
+      },
+    });
+    const players = createThreePlayers(first.rooms);
+    first.rooms.startGame("PERS26", players.host.session.playerId);
+    const ended = first.rooms.performAction(
+      "PERS26",
+      players.host.session.playerId,
+      {
+        type: "noise.flip",
+        cardPosition: 0,
+        actionId: "persist-inevitable-action",
+      },
+    );
+    assert.equal(
+      ended.snapshot.game?.endReason,
+      "visitors-no-longer-can-win",
+    );
+    first.rooms.close();
+    first = null;
+
+    second = openPersistentManager(temporary.path);
+    second.rooms.reconnect(
+      players.host.session,
+      "persist-inevitable-restored",
+    );
+    const restored = second.rooms.getSnapshot(
+      "PERS26",
+      players.host.session.playerId,
+    );
+    assert.equal(restored.game?.phase, "GAME_OVER");
+    assert.equal(
+      restored.game?.endReason,
+      "visitors-no-longer-can-win",
+    );
+    assert.equal(restored.visitorSurrender, null);
+  } finally {
+    first?.rooms.close();
+    second?.rooms.close();
     rmSync(temporary.directory, { recursive: true, force: true });
   }
 });

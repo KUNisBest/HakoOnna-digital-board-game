@@ -373,6 +373,23 @@ function parseState(
   ) {
     throw corrupt(roomCode, "Visitor Item card 未选牌模式无效");
   }
+  if (
+    parsed.game !== null &&
+    (!isRecord(parsed.game) || !("endReason" in parsed.game))
+  ) {
+    throw corrupt(roomCode, "game 缺少 endReason");
+  }
+  if (
+    parsed.story !== null &&
+    (!isRecord(parsed.story) ||
+      !("visitorSurrender" in parsed.story) ||
+      !Array.isArray(parsed.story.permanentRemovals))
+  ) {
+    throw corrupt(
+      roomCode,
+      "story 缺少 visitorSurrender 或 permanentRemovals",
+    );
+  }
   return {
     visitorItemPoolMode: parsed.visitorItemPoolMode,
     game: parsed.game,
