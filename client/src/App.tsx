@@ -61,6 +61,10 @@ import {
 } from "./tableAssets.ts";
 import { FreeActionsPanel } from "./FreeActionsPanel.tsx";
 import { VisitorItemsPanel } from "./VisitorItemsPanel.tsx";
+import {
+  visitorItemCardAsset,
+  visitorItemCardBackAsset,
+} from "./visitorItemAssets.ts";
 
 const SESSION_KEY = "hako-onna-session-v1";
 
@@ -82,6 +86,8 @@ export function App() {
     useState<VisitorDeclaredAction | null>(null);
   const [forcedPeekShadowId, setForcedPeekShadowId] =
     useState<string | null>(null);
+  const [useForcedPeekGoggles, setUseForcedPeekGoggles] =
+    useState(false);
   const [p07SheetOpen, setP07SheetOpen] = useState(false);
   const [hakoStartPreview, setHakoStartPreview] =
     useState<HakoStartPreview | null>(null);
@@ -180,6 +186,7 @@ export function App() {
     }
     if (snapshot?.game?.phase !== "FORCED_PEEK") {
       setForcedPeekShadowId(null);
+      setUseForcedPeekGoggles(false);
     }
     if (snapshot?.game?.phase !== "P06_INTERRUPT_WINDOW") {
       setP07SheetOpen(false);
@@ -260,6 +267,7 @@ export function App() {
         }
         if (action.type === "power.p06.peek") {
           setForcedPeekShadowId(null);
+          setUseForcedPeekGoggles(false);
         }
         if (
           action.type === "power.p07.stealVisitorItem" ||
@@ -463,6 +471,7 @@ export function App() {
     snapshot.visitorAction === null &&
     !snapshot.board?.mainActionUsed &&
     !snapshot.pendingPeek &&
+    !snapshot.pendingInfraredReward &&
     !snapshot.safeAttempt &&
     snapshot.p10State?.status !== "active";
   const canDeclareMainAction =
@@ -471,13 +480,19 @@ export function App() {
     snapshot.visitorAction === null &&
     !snapshot.board?.mainActionUsed &&
     !snapshot.pendingPeek &&
+    !snapshot.pendingInfraredReward &&
     !snapshot.safeAttempt;
   const canChooseForcedPeek =
     Boolean(snapshot.you.canAct) &&
     game?.phase === "FORCED_PEEK" &&
     snapshot.forcedPeek?.status === "pending" &&
     !snapshot.pendingPeek &&
+    !snapshot.pendingInfraredReward &&
     !snapshot.safeAttempt;
+  const canUseInfraredGoggles =
+    snapshot.yourVisitorItemCards.some((card) => card.id === "V13") &&
+    snapshot.infraredGoggles?.ownerPlayerId === snapshot.you.playerId &&
+    snapshot.infraredGoggles.status === "faceup";
   const shadowNameFor = (shadowId: string) =>
     snapshot.board?.shadows.find(
       (shadow) => shadow.shadowId === shadowId,
@@ -733,6 +748,36 @@ export function App() {
               busy={busy}
               onAction={(action) => void handleAction(action)}
             />
+
+            {snapshot.infraredGoggles ? (
+              <InfraredGogglesStatusPanel
+                goggles={snapshot.infraredGoggles}
+              />
+            ) : null}
+
+            {snapshot.pendingInfraredReward ? (
+              <InfraredRewardPanel
+                reward={snapshot.pendingInfraredReward}
+                busy={busy}
+                onTake={(cardId) =>
+                  void handleAction({
+                    type: "visitor.item.takeUnused",
+                    pendingPeekId:
+                      snapshot.pendingInfraredReward?.pendingPeekId ?? "",
+                    cardId,
+                    actionId: newActionId(),
+                  })
+                }
+                onDecline={() =>
+                  void handleAction({
+                    type: "visitor.item.declineUnused",
+                    pendingPeekId:
+                      snapshot.pendingInfraredReward?.pendingPeekId ?? "",
+                    actionId: newActionId(),
+                  })
+                }
+              />
+            ) : null}
 
             {game.phase === "HAKO_TURN" &&
             snapshot.powerTable &&
@@ -1004,8 +1049,13 @@ export function App() {
                   onPeek={(shadowId) => {
                     if (canChooseForcedPeek) {
                       setForcedPeekShadowId(shadowId);
+                      setUseForcedPeekGoggles(false);
                     } else if (canDeclareMainAction) {
-                      setVisitorDraft({ type: "peek", shadowId });
+                      setVisitorDraft({
+                        type: "peek",
+                        shadowId,
+                        useInfraredGoggles: false,
+                      });
                     }
                   }}
                 />
@@ -1142,6 +1192,37 @@ export function App() {
               />
             ) : null}
 
+            {canUseInfraredGoggles &&
+            visitorDraft?.type === "peek" ? (
+              <PeekGogglesChoice
+                checked={visitorDraft.useInfraredGoggles === true}
+                title="本次 Peek 使用 Infrared Goggles？"
+                detail="V13 会在服务器揭示任何板块前翻为背面；只有实际揭示 Diary 时才能取得一张未使用 Visitor Item card。"
+                onChange={(checked) =>
+                  setVisitorDraft((draft) =>
+                    draft?.type === "peek"
+                      ? {
+                          ...draft,
+                          useInfraredGoggles: checked,
+                        }
+                      : draft,
+                  )
+                }
+              />
+            ) : null}
+
+            {canUseInfraredGoggles &&
+            game.phase === "FORCED_PEEK" &&
+            snapshot.forcedPeek?.status === "pending" &&
+            !snapshot.pendingInfraredReward ? (
+              <PeekGogglesChoice
+                checked={useForcedPeekGoggles}
+                title="强制 Peek 使用 Infrared Goggles？"
+                detail="Open This 仍只执行一次 Peek。若箱女与你同房，会先死亡且不会翻 V13。"
+                onChange={setUseForcedPeekGoggles}
+              />
+            ) : null}
+
             <div className="action-deck">
               <div className="selection-copy">
                 <span>当前行动</span>
@@ -1161,6 +1242,8 @@ export function App() {
                           : "P10：合法路线被阻塞"
                       : snapshot.pendingPeek
                         ? "处理暗格结果"
+                        : snapshot.pendingInfraredReward
+                          ? "选择 V13 的未使用卡奖励"
                         : snapshot.safeAttempt
                           ? "输入 Safe 组合"
                           : snapshot.board?.mainActionUsed
@@ -1243,7 +1326,11 @@ export function App() {
                 </>
               ) : snapshot.you.canAct &&
                 game.phase === "VISITOR_MAIN_ACTION" ? (
-                snapshot.pendingPeek ? (
+                snapshot.pendingInfraredReward ? (
+                  <span className="waiting-chip">
+                    请先取得或放弃 V13 奖励
+                  </span>
+                ) : snapshot.pendingPeek ? (
                   <span className="waiting-chip">请处理暗格结果</span>
                 ) : snapshot.board?.mainActionUsed ? (
                   <button
@@ -1309,7 +1396,11 @@ export function App() {
                 </span>
               ) : snapshot.you.canAct &&
                 game.phase === "VISITOR_ACTION_DECLARED" ? (
-                snapshot.pendingPeek ? (
+                snapshot.pendingInfraredReward ? (
+                  <span className="waiting-chip">
+                    请先取得或放弃 V13 奖励
+                  </span>
+                ) : snapshot.pendingPeek ? (
                   <span className="waiting-chip">请处理暗格结果</span>
                 ) : snapshot.safeAttempt ? (
                   <span className="waiting-chip">请完成 Safe 组合</span>
@@ -1350,7 +1441,11 @@ export function App() {
                 </span>
               ) : snapshot.you.canAct &&
                 game.phase === "FORCED_PEEK" ? (
-                snapshot.pendingPeek ? (
+                snapshot.pendingInfraredReward ? (
+                  <span className="waiting-chip">
+                    请先取得或放弃 V13 奖励
+                  </span>
+                ) : snapshot.pendingPeek ? (
                   <span className="waiting-chip">请处理强制 Peek 结果</span>
                 ) : snapshot.safeAttempt ? (
                   <span className="waiting-chip">请完成 Safe 组合</span>
@@ -1363,6 +1458,7 @@ export function App() {
                       void handleAction({
                         type: "power.p06.peek",
                         shadowId: forcedPeekShadowId,
+                        useInfraredGoggles: useForcedPeekGoggles,
                         actionId: newActionId(),
                       })
                     }
@@ -3419,7 +3515,11 @@ function visitorActionViewLabel(
     return `声明移动到 ${declaration.roomName}`;
   }
   if (declaration.kind === "peek") {
-    return `声明查看 ${declaration.roomName} 的 ${target ?? "一个 Shadow"}`;
+    return `声明查看 ${declaration.roomName} 的 ${target ?? "一个 Shadow"}${
+      declaration.useInfraredGoggles
+        ? "，并使用 Infrared Goggles"
+        : ""
+    }`;
   }
   if (declaration.storyItemId) {
     return `声明使用 ${declaration.itemName ?? "Strange Charm"}，选择${
@@ -3492,7 +3592,9 @@ function visitorActionDraftLabel(
     ? `${shadowNumberLabel(action.shadowId)} · ${shadow.label}`
     : shadowNumberLabel(action.shadowId);
   if (action.type === "peek") {
-    return `查看 ${room?.name ?? "当前房间"} 的 ${shadowLabel}`;
+    return `查看 ${room?.name ?? "当前房间"} 的 ${shadowLabel}${
+      action.useInfraredGoggles ? "，使用 Infrared Goggles" : ""
+    }`;
   }
   const itemName =
     snapshot.yourItems.find((tile) => tile.id === action.itemId)
@@ -4344,6 +4446,175 @@ function PeekResultPanel({
           onClose={() => setPreviewTile(null)}
         />
       ) : null}
+    </section>
+  );
+}
+
+function PeekGogglesChoice({
+  checked,
+  title,
+  detail,
+  onChange,
+}: {
+  checked: boolean;
+  title: string;
+  detail: string;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <section
+      className={`peek-goggles-choice${checked ? " selected" : ""}`}
+      aria-label="Infrared Goggles Peek 选择"
+    >
+      <img
+        src={visitorItemCardAsset("V13")}
+        alt="V13 Infrared Goggles 正面"
+      />
+      <div>
+        <p className="eyebrow">V13 · BEFORE LOOKING</p>
+        <strong>{title}</strong>
+        <p>{detail}</p>
+        <button
+          type="button"
+          className={checked ? "primary-button compact" : "secondary-button compact"}
+          aria-pressed={checked}
+          onClick={() => onChange(!checked)}
+        >
+          {checked ? "已选择：使用并翻为背面" : "本次不使用 V13"}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function InfraredGogglesStatusPanel({
+  goggles,
+}: {
+  goggles: NonNullable<RoomSnapshot["infraredGoggles"]>;
+}) {
+  const faceup = goggles.status === "faceup";
+  return (
+    <section className="infrared-status-panel" aria-live="polite">
+      <img
+        src={
+          faceup
+            ? visitorItemCardAsset("V13")
+            : visitorItemCardBackAsset()
+        }
+        alt={faceup ? "Infrared Goggles 正面" : "Infrared Goggles 背面"}
+      />
+      <div>
+        <p className="eyebrow">PUBLIC TABLE STATE · V13</p>
+        <strong>
+          {goggles.ownerPlayerName} ·{" "}
+          {faceup ? "正面朝上" : "背面朝上"}
+        </strong>
+        <p>{goggles.message}</p>
+        <small>
+          {goggles.location === "hako-stolen-items"
+            ? "位于 STOLEN ITEMS；所有权已转移，背面状态保持。"
+            : "位于访客物品牌；翻面不改变所有权。"}
+        </small>
+      </div>
+    </section>
+  );
+}
+
+function InfraredRewardPanel({
+  reward,
+  busy,
+  onTake,
+  onDecline,
+}: {
+  reward: NonNullable<RoomSnapshot["pendingInfraredReward"]>;
+  busy: boolean;
+  onTake: (cardId: string) => void;
+  onDecline: () => void;
+}) {
+  const [selectedCardId, setSelectedCardId] = useState<string | null>(
+    null,
+  );
+
+  useEffect(() => {
+    setSelectedCardId(null);
+  }, [reward.pendingPeekId]);
+
+  return (
+    <section
+      className="infrared-reward-panel"
+      aria-labelledby="infrared-reward-title"
+    >
+      <div className="infrared-reward-heading">
+        <img
+          src={visitorItemCardAsset("V13")}
+          alt="V13 Infrared Goggles 正面"
+        />
+        <div>
+          <p className="eyebrow">PRIVATE REWARD · ONLY YOU</p>
+          <h3 id="infrared-reward-title">
+            取得一张未使用 Visitor Item card
+          </h3>
+          <p>{reward.message}</p>
+          <small>
+            已发现 Diary Page {reward.diaryNumbers.join("、")}。
+            本次 Peek 最多取得一张；候选不会发送给其他玩家。
+          </small>
+        </div>
+      </div>
+      <div className="infrared-reward-grid">
+        {reward.candidates.map((card) => {
+          const selected = selectedCardId === card.id;
+          const asset = visitorItemCardAsset(card.id);
+          return (
+            <button
+              key={card.id}
+              type="button"
+              className={selected ? "selected" : ""}
+              aria-pressed={selected}
+              disabled={busy}
+              onClick={() => setSelectedCardId(card.id)}
+            >
+              {asset ? (
+                <img
+                  src={asset}
+                  alt={`${card.officialName ?? card.id} 正面`}
+                />
+              ) : (
+                <span className="infrared-reward-placeholder">
+                  {card.id}
+                </span>
+              )}
+              <span>
+                <small>{card.id} · VISITOR ITEM</small>
+                <strong>
+                  {card.officialName ??
+                    `Visitor Item ${card.id}（内容待确认）`}
+                </strong>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="infrared-reward-actions">
+        <button
+          type="button"
+          className="primary-button compact"
+          disabled={busy || !selectedCardId}
+          onClick={() =>
+            selectedCardId && onTake(selectedCardId)
+          }
+        >
+          取得所选卡
+        </button>
+        <button
+          type="button"
+          className="secondary-button compact"
+          disabled={busy}
+          onClick={onDecline}
+        >
+          放弃奖励
+        </button>
+      </div>
     </section>
   );
 }

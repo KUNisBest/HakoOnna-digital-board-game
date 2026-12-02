@@ -5288,6 +5288,161 @@ input:focus {
   justify-content: flex-end;
 }
 
+.peek-goggles-choice,
+.infrared-status-panel,
+.infrared-reward-panel {
+  width: 100%;
+  max-width: 48rem;
+  min-width: 0;
+  border: 1px solid rgba(165, 130, 77, 0.48);
+  margin: 0.9rem auto 0;
+  padding: clamp(0.75rem, 2.4vw, 1rem);
+  background:
+    radial-gradient(circle at 0 0, rgba(165, 130, 77, 0.14), transparent 42%),
+    linear-gradient(145deg, rgba(31, 27, 22, 0.98), rgba(11, 10, 8, 0.99));
+  box-shadow: 0 0.8rem 2rem rgba(0, 0, 0, 0.32);
+}
+
+.peek-goggles-choice,
+.infrared-status-panel,
+.infrared-reward-heading {
+  display: grid;
+  grid-template-columns: minmax(5.5rem, 7rem) minmax(0, 1fr);
+  gap: 0.8rem;
+  align-items: center;
+  min-width: 0;
+}
+
+.peek-goggles-choice.selected {
+  border-color: rgba(209, 139, 72, 0.78);
+  background:
+    radial-gradient(circle at 0 0, rgba(173, 93, 43, 0.2), transparent 48%),
+    linear-gradient(145deg, rgba(45, 30, 21, 0.99), rgba(12, 10, 8, 0.99));
+}
+
+.peek-goggles-choice > img,
+.infrared-status-panel > img,
+.infrared-reward-heading > img {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 2 / 3;
+  object-fit: contain;
+  filter: drop-shadow(0 0.45rem 0.8rem rgba(0, 0, 0, 0.48));
+}
+
+.peek-goggles-choice > div,
+.infrared-status-panel > div,
+.infrared-reward-heading > div {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.peek-goggles-choice strong,
+.infrared-status-panel strong,
+.infrared-reward-heading h3 {
+  overflow-wrap: anywhere;
+  color: var(--paper);
+  font-family: Georgia, "Microsoft YaHei", serif;
+  font-size: clamp(0.9rem, 2.6vw, 1.16rem);
+  font-weight: 500;
+}
+
+.peek-goggles-choice p:not(.eyebrow),
+.infrared-status-panel p:not(.eyebrow),
+.infrared-reward-heading p:not(.eyebrow) {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.68rem;
+  line-height: 1.58;
+}
+
+.infrared-status-panel small,
+.infrared-reward-heading small {
+  color: var(--brass);
+  font-size: 0.6rem;
+  line-height: 1.45;
+}
+
+.infrared-reward-heading h3 {
+  margin: 0;
+}
+
+.infrared-reward-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10.5rem, 100%), 1fr));
+  gap: 0.55rem;
+  margin-top: 0.85rem;
+}
+
+.infrared-reward-grid button {
+  display: grid;
+  grid-template-columns: 4.6rem minmax(0, 1fr);
+  gap: 0.55rem;
+  align-items: center;
+  min-width: 0;
+  border: 1px solid rgba(216, 201, 174, 0.16);
+  padding: 0.5rem;
+  color: var(--paper);
+  background: rgba(8, 7, 6, 0.58);
+  text-align: left;
+}
+
+.infrared-reward-grid button:hover:not(:disabled),
+.infrared-reward-grid button:focus-visible,
+.infrared-reward-grid button.selected {
+  border-color: rgba(214, 181, 117, 0.74);
+  background: rgba(101, 70, 36, 0.26);
+}
+
+.infrared-reward-grid button:disabled {
+  opacity: 0.5;
+}
+
+.infrared-reward-grid img,
+.infrared-reward-placeholder {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 2 / 3;
+  place-items: center;
+  object-fit: contain;
+  background: rgba(216, 201, 174, 0.08);
+  color: var(--brass);
+  font-family: Georgia, serif;
+}
+
+.infrared-reward-grid button > span:last-child {
+  display: grid;
+  gap: 0.22rem;
+  min-width: 0;
+}
+
+.infrared-reward-grid small {
+  color: var(--brass);
+  font-size: 0.52rem;
+  letter-spacing: 0.06em;
+}
+
+.infrared-reward-grid strong {
+  overflow-wrap: anywhere;
+  color: var(--paper);
+  font-family: Georgia, "Microsoft YaHei", serif;
+  font-size: 0.7rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.infrared-reward-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.55rem;
+  border-top: 1px solid rgba(216, 201, 174, 0.12);
+  margin-top: 0.8rem;
+  padding-top: 0.75rem;
+}
+
 @media (max-width: 1050px) {
   .game-layout {
     grid-template-columns: minmax(9rem, 12rem) minmax(30rem, 1fr);
@@ -5624,6 +5779,37 @@ input:focus {
 
   .visitor-item-card-option {
     grid-template-columns: 6.2rem minmax(0, 1fr);
+  }
+
+  .peek-goggles-choice,
+  .infrared-status-panel,
+  .infrared-reward-heading {
+    grid-template-columns: 1fr;
+    justify-items: start;
+  }
+
+  .peek-goggles-choice > img,
+  .infrared-status-panel > img,
+  .infrared-reward-heading > img {
+    width: min(9rem, 54vw);
+  }
+
+  .peek-goggles-choice .compact,
+  .infrared-status-panel .compact {
+    width: 100%;
+  }
+
+  .infrared-reward-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .infrared-reward-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .infrared-reward-actions .compact {
+    width: 100%;
   }
 
   .visitor-item-target-grid,

@@ -1,0 +1,843 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import type { BoardState } from "../game/board.ts";
+import {
+  createPowerState,
+  type PowerState,
+} from "../game/powers.ts";
+import {
+  assertUniqueStoryObjectState,
+  createStoryState,
+  type StoryState,
+} from "../game/story.ts";
+import { RuleError } from "../rules/noise.ts";
+import { RoomManager } from "./room-manager.ts";
+
+const ROOM_CODE = "GV23XX";
+
+function ruleError(code: string) {
+  return (error: unknown) =>
+    error instanceof RuleError && error.code === code;
+}
+
+function createV13Room(options: {
+  setLeft?: string | null;
+  mutate?: (
+    board: BoardState,
+    story: StoryState,
+    powers: PowerState,
+  ) => void;
+} = {}) {
+  let boardState: BoardState | null = null;
+  let storyState: StoryState | null = null;
+  let powerState: PowerState | null = null;
+  const rooms = new RoomManager({
+    roomCodeFactory: () => ROOM_CODE,
+    shuffleCards: (values) => [...values],
+    shuffleRooms: (tileIds) => [...tileIds],
+    shuffleStoryTiles: <T>(values: T[]) => [...values],
+    shufflePowers: <T>(values: T[]) => [...values],
+    selectHakoOnna: (playerIds) => playerIds.at(-1) ?? "",
+    autoCompleteHakoStartSetup: true,
+    storyStateFactory: (board) => {
+      const story = createStoryState(board, {
+        shuffle: (values) => [...values],
+      });
+      boardState = board;
+      storyState = story;
+      story.visitorItemCards = {};
+      story.unusedVisitorItemCardIds = [];
+      return story;
+    },
+    powerStateFactory: () => {
+      const powers = createPowerState({
+        shuffle: (values) => [...values],
+      });
+      powers.setPowers = {
+        left: options.setLeft ?? null,
+        right: null,
+      };
+      powerState = powers;
+      return powers;
+    },
+    now: () => 1_800_001_300_000,
+  });
+  const host = rooms.createRoom(
+    { displayName: "眼镜访客" },
+    "v13-a",
+  );
+  const second = rooms.joinRoom(
+    { roomCode: ROOM_CODE, displayName: "旁观摩仿" },
+    "v13-b",
+  );
+  const third = rooms.joinRoom(
+    { roomCode: ROOM_CODE, displayName: "第三访客" },
+    "v13-c",
+  );
+  const hako = rooms.joinRoom(
+    { roomCode: ROOM_CODE, displayName: "箱女" },
+    "v13-d",
+  );
+  rooms.startGame(ROOM_CODE, host.session.playerId);
+  const board = boardState as unknown as BoardState;
+  const story = storyState as unknown as StoryState;
+  const powers = powerState as unknown as PowerState;
+  story.visitorItemCards[host.session.playerId] = ["V13"];
+  moveHakoToRoom({ board, story }, "basement");
+  options.mutate?.(board, story, powers);
+  return {
+    rooms,
+    host,
+    second,
+    third,
+    hako,
+    getBoard: () => board,
+    getStory: () => story,
+    getPowers: () => powers,
+  };
+}
+
+type Context = ReturnType<typeof createV13Room>;
+
+function detachTile(story: StoryState, tileId: string): void {
+  for (const tileIds of Object.values(story.slots)) {
+    const index = tileIds.indexOf(tileId);
+    if (index >= 0) {
+      tileIds.splice(index, 1);
+    }
+  }
+  for (const tileIds of Object.values(story.carried)) {
+    const index = tileIds.indexOf(tileId);
+    if (index >= 0) {
+      tileIds.splice(index, 1);
+    }
+  }
+  story.locationTiles = story.locationTiles.filter(
+    (entry) => entry.tileId !== tileId,
+  );
+  for (const record of Object.values(story.hakobitoByPlayer)) {
+    record.locationTiles = record.locationTiles.filter(
+      (entry) => entry.tileId !== tileId,
+    );
+  }
+  delete story.tileFaceUp[tileId];
+}
+
+function moveHakoToRoom(
+  state: { board: BoardState; story: StoryState },
+  roomId: string,
+): string {
+  detachTile(state.story, "ST-HAKO-01");
+  const slot = state.board.shadowSlots.find(
+    (candidate) =>
+      candidate.roomId === roomId && candidate.kind === "fixed",
+  );
+  assert.ok(slot);
+  state.story.slots[slot.shadowId] = [
+    ...(state.story.slots[slot.shadowId] ?? []),
+    "ST-HAKO-01",
+  ];
+  state.story.hakoShadowId = slot.shadowId;
+  state.board.hakoRoomId = roomId;
+  return slot.shadowId;
+}
+
+function currentRoomShadow(
+  context: Context,
+  index = 0,
+): string {
+  const board = context.getBoard();
+  const roomId = board.positions[context.host.session.playerId];
+  assert.ok(roomId);
+  const slots = board.shadowSlots.filter((slot) => slot.roomId === roomId);
+  const shadowId = slots[index]?.shadowId;
+  assert.ok(shadowId);
+  return shadowId;
+}
+
+function otherShadow(context: Context, shadowId: string): string {
+  const candidate = context
+    .getBoard()
+    .shadowSlots.find((slot) => slot.shadowId !== shadowId)?.shadowId;
+  assert.ok(candidate);
+  return candidate;
+}
+
+function placeTile(
+  context: Context,
+  tileId: string,
+  shadowId = currentRoomShadow(context),
+): void {
+  detachTile(context.getStory(), tileId);
+  context.getStory().slots[shadowId] = [tileId];
+  context.getStory().faceUp[shadowId] = false;
+}
+
+function enterMainAction(
+  context: Context,
+  suffix = "main",
+) {
+  const card = context.rooms
+    .getSnapshot(ROOM_CODE, context.host.session.playerId)
+    .game?.noise.cards.find(
+      (candidate) => candidate.status === "face-down",
+    );
+  assert.ok(card);
+  return context.rooms.performAction(
+    ROOM_CODE,
+    context.host.session.playerId,
+    {
+      type: "noise.flip",
+      cardPosition: card.position,
+      actionId: `v13-noise-${suffix}`,
+    },
+  ).snapshot;
+}
+
+function declarePeek(
+  context: Context,
+  shadowId: string,
+  useInfraredGoggles: boolean,
+  actionId = "v13-declare-peek",
+) {
+  return context.rooms.performAction(
+    ROOM_CODE,
+    context.host.session.playerId,
+    {
+      type: "visitor.action.declare",
+      action: {
+        type: "peek",
+        shadowId,
+        useInfraredGoggles,
+      },
+      actionId,
+    },
+  );
+}
+
+function declineInterrupt(
+  context: Context,
+  actionId = "v13-no-interrupt",
+) {
+  return context.rooms.performAction(
+    ROOM_CODE,
+    context.hako.session.playerId,
+    {
+      type: "power.p06.decline",
+      actionId,
+    },
+  );
+}
+
+function resolvePeek(
+  context: Context,
+  actionId = "v13-resolve",
+) {
+  return context.rooms.performAction(
+    ROOM_CODE,
+    context.host.session.playerId,
+    {
+      type: "visitor.action.resolve",
+      actionId,
+    },
+  );
+}
+
+function resolveGogglesPeek(
+  context: Context,
+  shadowId = currentRoomShadow(context),
+  suffix = "once",
+) {
+  enterMainAction(context, suffix);
+  declarePeek(
+    context,
+    shadowId,
+    true,
+    `v13-declare-${suffix}`,
+  );
+  declineInterrupt(context, `v13-decline-${suffix}`);
+  return resolvePeek(context, `v13-resolve-${suffix}`).snapshot;
+}
+
+test("Peek declares whether it uses the owner's faceup V13 before reveal", () => {
+  const context = createV13Room();
+  const hostId = context.host.session.playerId;
+  const secondId = context.second.session.playerId;
+  const shadowId = currentRoomShadow(context);
+  placeTile(context, "ST-ITEM-05", shadowId);
+  enterMainAction(context);
+
+  assert.throws(
+    () =>
+      context.rooms.performAction(ROOM_CODE, secondId, {
+        type: "visitor.action.declare",
+        action: {
+          type: "peek",
+          shadowId,
+          useInfraredGoggles: true,
+        },
+        actionId: "v13-wrong-player",
+      }),
+    ruleError("NOT_CURRENT_VISITOR"),
+  );
+
+  const declared = declarePeek(
+    context,
+    shadowId,
+    true,
+    "v13-declare-owner",
+  );
+  assert.equal(
+    declared.snapshot.visitorAction?.useInfraredGoggles,
+    true,
+  );
+  assert.equal(declared.snapshot.infraredGoggles?.status, "faceup");
+  assert.equal(declared.snapshot.infraredGoggles?.ownerPlayerId, hostId);
+
+  const duplicate = context.rooms.performAction(
+    ROOM_CODE,
+    hostId,
+    {
+      type: "visitor.action.declare",
+      action: {
+        type: "peek",
+        shadowId,
+        useInfraredGoggles: true,
+      },
+      actionId: "v13-declare-owner",
+    },
+  );
+  assert.equal(duplicate.duplicate, true);
+  assert.throws(
+    () =>
+      context.rooms.performAction(ROOM_CODE, hostId, {
+        type: "visitor.action.declare",
+        action: {
+          type: "peek",
+          shadowId: otherShadow(context, shadowId),
+          useInfraredGoggles: true,
+        },
+        actionId: "v13-declare-owner",
+      }),
+    ruleError("ACTION_ID_CONFLICT"),
+  );
+});
+
+test("using V13 on a non-Diary Peek flips it publicly and keeps ownership", () => {
+  const context = createV13Room();
+  const hostId = context.host.session.playerId;
+  const secondId = context.second.session.playerId;
+  const shadowId = currentRoomShadow(context);
+  placeTile(context, "ST-ITEM-05", shadowId);
+
+  const resolved = resolveGogglesPeek(context, shadowId, "portable");
+  assert.equal(resolved.board?.mainActionUsed, true);
+  assert.equal(resolved.pendingInfraredReward, null);
+  assert.equal(context.getStory().infraredGoggles.status, "facedown");
+  assert.equal(
+    context.getStory().visitorItemCards[hostId]?.includes("V13"),
+    true,
+  );
+
+  const selfView = context.rooms.getSnapshot(ROOM_CODE, hostId);
+  const otherView = context.rooms.getSnapshot(ROOM_CODE, secondId);
+  assert.equal(selfView.infraredGoggles?.status, "facedown");
+  assert.equal(otherView.infraredGoggles?.status, "facedown");
+  assert.equal(
+    JSON.stringify(otherView).includes("unusedVisitorItemCardIds"),
+    false,
+  );
+});
+
+test("a facedown V13 cannot be selected for a later Peek", () => {
+  const context = createV13Room({
+    mutate: (_board, story) => {
+      story.infraredGoggles.status = "facedown";
+    },
+  });
+  const shadowId = currentRoomShadow(context);
+  placeTile(context, "ST-ITEM-05", shadowId);
+  enterMainAction(context, "facedown");
+  assert.throws(
+    () => declarePeek(context, shadowId, true, "v13-facedown-reuse"),
+    ruleError("INFRARED_GOGGLES_NOT_USABLE"),
+  );
+  assert.equal(context.getStory().infraredGoggles.status, "facedown");
+});
+
+test("an empty unused pool lets a V13 Diary Peek finish without a reward step", () => {
+  const context = createV13Room();
+  const shadowId = currentRoomShadow(context);
+  placeTile(context, "ST-DIARY-02", shadowId);
+
+  const resolved = resolveGogglesPeek(context, shadowId, "empty-pool");
+  assert.equal(resolved.pendingInfraredReward, null);
+  assert.equal(context.getStory().infraredGoggles.status, "facedown");
+  assert.deepEqual(context.getStory().diaryTiles, ["ST-DIARY-02"]);
+  assert.match(
+    context.getStory().slots[shadowId]?.[0] ?? "",
+    /^ST-EMPTY-/,
+  );
+});
+
+test("a Diary Peek exposes only the legal unused pool to the V13 user", () => {
+  const context = createV13Room({
+    mutate: (_board, story) => {
+      story.unusedVisitorItemCardIds = ["V01", "V04"];
+    },
+  });
+  const hostId = context.host.session.playerId;
+  const secondId = context.second.session.playerId;
+  const shadowId = currentRoomShadow(context);
+  placeTile(context, "ST-DIARY-03", shadowId);
+
+  const resolved = resolveGogglesPeek(context, shadowId, "diary");
+  const pending = resolved.pendingInfraredReward;
+  assert.ok(pending);
+  assert.deepEqual(
+    pending.candidates.map((card) => card.id),
+    ["V01", "V04"],
+  );
+  assert.equal(pending.candidates[1]?.officialName, null);
+  assert.deepEqual(resolved.game?.allowedActions, [
+    "visitor.item.takeUnused",
+    "visitor.item.declineUnused",
+  ]);
+  assert.equal(
+    context.rooms.getSnapshot(ROOM_CODE, secondId).pendingInfraredReward,
+    null,
+  );
+  assert.equal(
+    JSON.stringify(
+      context.rooms.getSnapshot(ROOM_CODE, secondId),
+    ).includes("V01"),
+    false,
+  );
+  const pendingReconnect = context.rooms.reconnect(
+    {
+      roomCode: ROOM_CODE,
+      playerId: hostId,
+      reconnectToken: context.host.session.reconnectToken,
+    },
+    "v13-pending-reconnected",
+  );
+  assert.equal(
+    pendingReconnect.snapshot.pendingInfraredReward?.pendingPeekId,
+    pending.pendingPeekId,
+  );
+
+  assert.throws(
+    () =>
+      context.rooms.performAction(ROOM_CODE, hostId, {
+        type: "visitor.item.takeUnused",
+        pendingPeekId: pending.pendingPeekId,
+        cardId: "V08",
+        actionId: "v13-invalid-claim",
+      }),
+    ruleError("INFRARED_REWARD_CARD_NOT_AVAILABLE"),
+  );
+  assert.deepEqual(context.getStory().unusedVisitorItemCardIds, [
+    "V01",
+    "V04",
+  ]);
+  assert.ok(context.getStory().pendingInfraredReward);
+
+  const claimed = context.rooms.performAction(
+    ROOM_CODE,
+    hostId,
+    {
+      type: "visitor.item.takeUnused",
+      pendingPeekId: pending.pendingPeekId,
+      cardId: "V01",
+      actionId: "v13-claim-v01",
+    },
+  );
+  assert.equal(claimed.snapshot.pendingInfraredReward, null);
+  assert.deepEqual(context.getStory().unusedVisitorItemCardIds, ["V04"]);
+  assert.deepEqual(context.getStory().visitorItemCards[hostId], [
+    "V13",
+    "V01",
+  ]);
+  assert.equal(context.getStory().infraredGoggles.status, "facedown");
+
+  const duplicate = context.rooms.performAction(
+    ROOM_CODE,
+    hostId,
+    {
+      type: "visitor.item.takeUnused",
+      pendingPeekId: pending.pendingPeekId,
+      cardId: "V01",
+      actionId: "v13-claim-v01",
+    },
+  );
+  assert.equal(duplicate.duplicate, true);
+  assert.deepEqual(context.getStory().unusedVisitorItemCardIds, ["V04"]);
+  assert.throws(
+    () =>
+      context.rooms.performAction(ROOM_CODE, hostId, {
+        type: "visitor.item.takeUnused",
+        pendingPeekId: pending.pendingPeekId,
+        cardId: "V04",
+        actionId: "v13-claim-v01",
+      }),
+    ruleError("ACTION_ID_CONFLICT"),
+  );
+
+  const reconnected = context.rooms.reconnect(
+    {
+      roomCode: ROOM_CODE,
+      playerId: hostId,
+      reconnectToken: context.host.session.reconnectToken,
+    },
+    "v13-reconnected",
+  );
+  assert.deepEqual(
+    reconnected.snapshot.yourVisitorItemCards.map((card) => card.id),
+    ["V13", "V01"],
+  );
+  assert.equal(reconnected.snapshot.infraredGoggles?.status, "facedown");
+});
+
+test("multiple Diary in one Shadow reveal together but grant only one card", () => {
+  const context = createV13Room({
+    mutate: (_board, story) => {
+      story.unusedVisitorItemCardIds = ["V01"];
+    },
+  });
+  const hostId = context.host.session.playerId;
+  const shadowId = currentRoomShadow(context);
+  for (const tileId of ["ST-DIARY-09", "ST-DIARY-10"]) {
+    detachTile(context.getStory(), tileId);
+  }
+  context.getStory().slots[shadowId] = [
+    "ST-DIARY-09",
+    "ST-DIARY-10",
+  ];
+
+  const resolved = resolveGogglesPeek(
+    context,
+    shadowId,
+    "multi-diary",
+  );
+  assert.deepEqual(context.getStory().diaryTiles, [
+    "ST-DIARY-09",
+    "ST-DIARY-10",
+  ]);
+  assert.equal(resolved.pendingInfraredReward?.candidates.length, 1);
+  const pending = resolved.pendingInfraredReward;
+  assert.ok(pending);
+  context.rooms.performAction(ROOM_CODE, hostId, {
+    type: "visitor.item.takeUnused",
+    pendingPeekId: pending.pendingPeekId,
+    cardId: "V01",
+    actionId: "v13-multi-diary-claim",
+  });
+  assert.deepEqual(context.getStory().unusedVisitorItemCardIds, []);
+  assert.deepEqual(context.getStory().visitorItemCards[hostId], [
+    "V13",
+    "V01",
+  ]);
+});
+
+test("the V13 owner may decline the one-card reward without changing the pool", () => {
+  const context = createV13Room({
+    mutate: (_board, story) => {
+      story.unusedVisitorItemCardIds = ["V01"];
+    },
+  });
+  const hostId = context.host.session.playerId;
+  const shadowId = currentRoomShadow(context);
+  placeTile(context, "ST-DIARY-04", shadowId);
+
+  const pending = resolveGogglesPeek(
+    context,
+    shadowId,
+    "decline",
+  ).pendingInfraredReward;
+  assert.ok(pending);
+  const declined = context.rooms.performAction(
+    ROOM_CODE,
+    hostId,
+    {
+      type: "visitor.item.declineUnused",
+      pendingPeekId: pending.pendingPeekId,
+      actionId: "v13-decline-reward",
+    },
+  );
+  assert.equal(declined.snapshot.pendingInfraredReward, null);
+  assert.deepEqual(context.getStory().unusedVisitorItemCardIds, ["V01"]);
+  assert.deepEqual(context.getStory().visitorItemCards[hostId], ["V13"]);
+});
+
+test("P06 forced Peek can use V13 and completes one reward before ending", () => {
+  const context = createV13Room({
+    setLeft: "P06",
+    mutate: (_board, story) => {
+      story.unusedVisitorItemCardIds = ["V01"];
+    },
+  });
+  const shadowId = currentRoomShadow(context);
+  placeTile(context, "ST-DIARY-05", shadowId);
+  enterMainAction(context, "p06");
+  declarePeek(
+    context,
+    shadowId,
+    false,
+    "v13-p06-original",
+  );
+  context.rooms.performAction(
+    ROOM_CODE,
+    context.hako.session.playerId,
+    {
+      type: "power.p06.interrupt",
+      actionId: "v13-p06-interrupt",
+    },
+  );
+  const forced = context.rooms.performAction(
+    ROOM_CODE,
+    context.host.session.playerId,
+    {
+      type: "power.p06.peek",
+      shadowId,
+      useInfraredGoggles: true,
+      actionId: "v13-p06-forced-peek",
+    },
+  ).snapshot;
+  assert.equal(forced.forcedPeek?.status, "pending");
+  assert.equal(forced.infraredGoggles?.status, "facedown");
+  const pending = forced.pendingInfraredReward;
+  assert.ok(pending);
+
+  const completed = context.rooms.performAction(
+    ROOM_CODE,
+    context.host.session.playerId,
+    {
+      type: "visitor.item.takeUnused",
+      pendingPeekId: pending.pendingPeekId,
+      cardId: "V01",
+      actionId: "v13-p06-claim",
+    },
+  ).snapshot;
+  assert.equal(completed.pendingInfraredReward, null);
+  assert.equal(completed.forcedPeek?.status, "resolved");
+  assert.equal(completed.board?.mainActionUsed, true);
+});
+
+test("P07 can steal a faceup V13 before the Peek and cancels the effect", () => {
+  const context = createV13Room({
+    setLeft: "P07",
+    mutate: (_board, story) => {
+      story.unusedVisitorItemCardIds = ["V01"];
+    },
+  });
+  const hostId = context.host.session.playerId;
+  const shadowId = currentRoomShadow(context);
+  placeTile(context, "ST-DIARY-06", shadowId);
+  enterMainAction(context, "p07");
+  declarePeek(context, shadowId, true, "v13-p07-declare");
+  context.rooms.performAction(
+    ROOM_CODE,
+    context.hako.session.playerId,
+    {
+      type: "power.p07.stealVisitorItem",
+      cardId: "V13",
+      actionId: "v13-p07-steal",
+    },
+  );
+  assert.equal(
+    context.getStory().visitorItemCards[hostId]?.includes("V13"),
+    false,
+  );
+  const stolen = context.getStory().hakoStolenItem;
+  assert.equal(
+    stolen?.kind === "visitor-item" ? stolen.cardId : null,
+    "V13",
+  );
+  assert.equal(context.getStory().infraredGoggles.status, "faceup");
+  assert.deepEqual(context.getStory().diaryTiles, []);
+  const view = context.rooms.getSnapshot(
+    ROOM_CODE,
+    context.hako.session.playerId,
+  );
+  assert.equal(view.infraredGoggles?.ownerPlayerName, "箱女");
+  assert.equal(
+    context.rooms.getSnapshot(
+      ROOM_CODE,
+      context.host.session.playerId,
+    ).infraredGoggles?.status,
+    "faceup",
+  );
+  assert.equal(
+    context.rooms.getSnapshot(
+      ROOM_CODE,
+      context.second.session.playerId,
+    ).infraredGoggles,
+    null,
+  );
+  assert.equal(view.hakoStolenItem?.kind, "visitor-item");
+  if (view.hakoStolenItem?.kind === "visitor-item") {
+    assert.equal(view.hakoStolenItem.faceUp, true);
+  }
+});
+
+test("P07 preserves a facedown V13 when it is stolen", () => {
+  const context = createV13Room({
+    setLeft: "P07",
+    mutate: (_board, story) => {
+      story.infraredGoggles.status = "facedown";
+    },
+  });
+  const shadowId = currentRoomShadow(context);
+  placeTile(context, "ST-ITEM-05", shadowId);
+  enterMainAction(context, "p07-facedown");
+  declarePeek(context, shadowId, false, "v13-p07-facedown-declare");
+  context.rooms.performAction(
+    ROOM_CODE,
+    context.hako.session.playerId,
+    {
+      type: "power.p07.stealVisitorItem",
+      cardId: "V13",
+      actionId: "v13-p07-facedown-steal",
+    },
+  );
+  const view = context.rooms.getSnapshot(
+    ROOM_CODE,
+    context.hako.session.playerId,
+  );
+  assert.equal(view.infraredGoggles?.status, "facedown");
+  if (view.hakoStolenItem?.kind === "visitor-item") {
+    assert.equal(view.hakoStolenItem.faceUp, false);
+  }
+});
+
+test("Hako Onna in the Peek room kills before reveal or V13 flip", () => {
+  const context = createV13Room();
+  const board = context.getBoard();
+  const story = context.getStory();
+  moveHakoToRoom({ board, story }, "1f-hall");
+  const shadowId = currentRoomShadow(context);
+  detachTile(story, "ST-DIARY-07");
+  story.slots[shadowId] = [
+    ...(story.slots[shadowId] ?? []),
+    "ST-DIARY-07",
+  ];
+
+  const resolved = resolveGogglesPeek(
+    context,
+    shadowId,
+    "same-room",
+  );
+  assert.equal(resolved.pendingInfraredReward, null);
+  assert.deepEqual(story.diaryTiles, []);
+  assert.ok(story.slots[shadowId]?.includes("ST-HAKO-01"));
+  assert.ok(story.slots[shadowId]?.includes("ST-DIARY-07"));
+  assert.equal(
+    Object.values(story.visitorItemCards)
+      .flat()
+      .includes("V13"),
+    false,
+  );
+});
+
+test("Safe, Secret Exit, Bones, and portable Peek do not create V13 rewards", () => {
+  for (const tileId of [
+    "ST-ITEM-03",
+    "ST-ITEM-02",
+    "ST-ITEM-01",
+    "ST-ITEM-05",
+  ]) {
+    const context = createV13Room({
+      mutate: (_board, story) => {
+        story.unusedVisitorItemCardIds = ["V01"];
+      },
+    });
+    const shadowId = currentRoomShadow(context);
+    placeTile(context, tileId, shadowId);
+    if (tileId === "ST-ITEM-03") {
+      context.getStory().safeShadowId = shadowId;
+    }
+    const resolved = resolveGogglesPeek(
+      context,
+      shadowId,
+      `non-diary-${tileId}`,
+    );
+    assert.equal(resolved.pendingInfraredReward, null, tileId);
+    assert.deepEqual(
+      context.getStory().unusedVisitorItemCardIds,
+      ["V01"],
+      tileId,
+    );
+    assert.equal(
+      context.getStory().infraredGoggles.status,
+      "facedown",
+      tileId,
+    );
+  }
+});
+
+test("P10 Move-only rejects a declared V13 Peek without flipping it", () => {
+  const context = createV13Room({ setLeft: "P10" });
+  const hostId = context.host.session.playerId;
+  const shadowId = currentRoomShadow(context);
+  placeTile(context, "ST-DIARY-08", shadowId);
+  const main = enterMainAction(context, "p10");
+  const moveRoomId = main.board?.availableMoves.find(
+    (roomId) => roomId !== "living-room",
+  );
+  assert.ok(moveRoomId);
+  context.rooms.performAction(ROOM_CODE, hostId, {
+    type: "visitor.action.declare",
+    action: {
+      type: "move",
+      roomId: moveRoomId,
+    },
+    actionId: "v13-p10-move",
+  });
+  context.rooms.performAction(
+    ROOM_CODE,
+    context.hako.session.playerId,
+    {
+      type: "power.p10.interrupt",
+      actionId: "v13-p10-interrupt",
+    },
+  );
+  assert.throws(
+    () => declarePeek(context, shadowId, true, "v13-p10-peek"),
+    ruleError("P10_MOVE_ONLY"),
+  );
+  assert.equal(context.getStory().infraredGoggles.status, "faceup");
+  assert.deepEqual(context.getStory().diaryTiles, []);
+});
+
+test("the unused pool accepts only Visitor Item card IDs and stays disjoint", () => {
+  const storyTileContext = createV13Room({
+    mutate: (_board, story) => {
+      story.unusedVisitorItemCardIds = ["ST-ITEM-05"];
+    },
+  });
+  assert.throws(
+    () => assertUniqueStoryObjectState(storyTileContext.getStory()),
+    ruleError("UNKNOWN_VISITOR_ITEM_CARD"),
+  );
+
+  const powerContext = createV13Room({
+    mutate: (_board, story) => {
+      story.unusedVisitorItemCardIds = ["P06"];
+    },
+  });
+  assert.throws(
+    () => assertUniqueStoryObjectState(powerContext.getStory()),
+    ruleError("UNKNOWN_VISITOR_ITEM_CARD"),
+  );
+
+  const duplicateContext = createV13Room({
+    mutate: (_board, story) => {
+      story.unusedVisitorItemCardIds = ["V13"];
+    },
+  });
+  assert.throws(
+    () => assertUniqueStoryObjectState(duplicateContext.getStory()),
+    ruleError("DUPLICATE_VISITOR_ITEM_CARD_STATE"),
+  );
+});

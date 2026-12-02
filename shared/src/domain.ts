@@ -170,6 +170,8 @@ export type VisitorDeclaredAction =
   | {
       type: "peek";
       shadowId: string;
+      /** V13 必须在公开 Peek 声明时决定；服务端在揭示板块前再次校验。 */
+      useInfraredGoggles?: boolean | undefined;
     }
   | {
       type: "useItem";
@@ -201,6 +203,7 @@ export interface VisitorActionDeclarationView {
   itemId: DangerousItemId | null;
   visitorItemCardId: VisitorItemActionCardId | null;
   storyItemId: StoryItemActionId | null;
+  useInfraredGoggles: boolean;
   setPowerSlot: "left" | "right" | null;
   itemName: string | null;
   status: "interrupt-window" | "declared" | "resolved" | "interrupted";
@@ -223,6 +226,25 @@ export interface VisitorItemActionAvailabilityView {
   handCardCount: number;
   ouijaBoardRoomIds: string[];
   ventriloquistRoomIds: string[];
+  message: string;
+}
+
+export interface InfraredGogglesStateView {
+  cardId: "V13";
+  ownerPlayerId: string;
+  ownerPlayerName: string;
+  location: "visitor-item-area" | "hako-stolen-items";
+  status: "faceup" | "facedown";
+  usedAtTurnId: string | null;
+  message: string;
+}
+
+/** 只发送给使用 V13 并实际揭示 Diary 的访客。 */
+export interface PendingInfraredRewardView {
+  pendingPeekId: string;
+  diaryTileIds: string[];
+  diaryNumbers: number[];
+  candidates: VisitorItemCardSnapshot[];
   message: string;
 }
 
@@ -916,6 +938,10 @@ export interface RoomSnapshot {
   forcedPeek: P06ForcedPeekView | null;
   /** 仅当前查看者自己的 Visitor Item cards。 */
   yourVisitorItemCards: VisitorItemCardSnapshot[];
+  /** V13 的公开持有者与朝向；奖励候选和内部卡池不会进入这里。 */
+  infraredGoggles: InfraredGogglesStateView | null;
+  /** 只有 V13 使用者本人收到待选奖励；其他玩家固定为 null。 */
+  pendingInfraredReward: PendingInfraredRewardView | null;
   /** 仅箱女在中断窗口看到的被中断访客公开物品牌。 */
   interruptVisitorItems: VisitorItemCardSnapshot[];
   /** Hako Onna board 的 STOLEN ITEMS；仅箱女可见。 */

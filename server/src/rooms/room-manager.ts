@@ -21,9 +21,11 @@ import type {
   HakoTurnView,
   HakobitoMovePreview,
   HakobitoTurnView,
+  InfraredGogglesStateView,
   JoinRoomPayload,
   P04RoomPreview,
   P06ForcedPeekView,
+  PendingInfraredRewardView,
   P08BindingView,
   P08InterruptResultView,
   PeekResultView,
@@ -109,6 +111,7 @@ import {
   attemptSafe,
   assertVisitorCanRelinquishTile,
   bonesCandidateSlots,
+  canUseInfraredGoggles,
   carriedItems,
   carriedTiles,
   chooseSafeCombination,
@@ -125,6 +128,7 @@ import {
   createWalkieCheckIn,
   createP04RoomPreview,
   createPendingVisitorItemUse,
+  createPendingInfraredReward,
   createHakoMovePreview,
   currentFireExtinguisherResponder,
   dangerousItemTargets,
@@ -132,6 +136,7 @@ import {
   cancelFreeActionOffer,
   canVisitorRelinquishTile,
   declineP06Interrupt,
+  declineUnusedVisitorItemCard,
   declineFireExtinguisher,
   discardCarriedTiles,
   discardFreeActionTile,
@@ -145,10 +150,12 @@ import {
   isFreeActionStoryTile,
   knownTileViews,
   interruptVisitorActionWithP06,
+  infraredGogglesView,
   lastDangerousItemUse,
   lastVisitorItemUseView,
   lastV10PublicResult,
   lastPeekView,
+  markInfraredGogglesUsed,
   moveHakoOnna,
   moveHakobito,
   markP06ForcedPeekResolved,
@@ -156,6 +163,7 @@ import {
   markVisitorActionResolved,
   openFireExtinguisherResponse,
   peekShadow,
+  pendingInfraredRewardView,
   planDangerousItemUse,
   pendingPeekView,
   placeBones,
@@ -193,6 +201,7 @@ import {
   STRANGE_CHARM_TILE_ID,
   submitVisitorItemAnswer,
   suitcaseStateView,
+  takeUnusedVisitorItemCard,
   cancelWalkieCheckIn,
   respondToWalkieCheckIn,
   useFireExtinguisher,
@@ -590,9 +599,22 @@ export class RoomManager {
     }
 
     if (
+      room.story.pendingInfraredReward &&
+      action.type !== "visitor.item.takeUnused" &&
+      action.type !== "visitor.item.declineUnused"
+    ) {
+      throw new RuleError(
+        "INFRARED_REWARD_PENDING",
+        "请先取得或放弃 Infrared Goggles 的未使用 Visitor Item 奖励。",
+      );
+    }
+
+    if (
       action.type === "visitor.action.declare" ||
       action.type === "visitor.action.resolve" ||
       action.type === "visitor.item.answer" ||
+      action.type === "visitor.item.takeUnused" ||
+      action.type === "visitor.item.declineUnused" ||
       action.type === "power.p06.decline" ||
       action.type === "power.p06.interrupt" ||
       action.type === "power.p06.peek" ||
@@ -2512,6 +2534,8 @@ export class RoomManager {
           | "visitor.action.declare"
           | "visitor.action.resolve"
           | "visitor.item.answer"
+          | "visitor.item.takeUnused"
+          | "visitor.item.declineUnused"
           | "power.p06.decline"
           | "power.p06.interrupt"
           | "power.p06.peek"
@@ -2747,11 +2771,21 @@ export class RoomManager {
           signature,
         );
       }
+      case "visitor.item.takeUnused":
+      case "visitor.item.declineUnused": {
+        return this.#performInfraredReward(
+          room,
+          playerId,
+          action,
+          signature,
+        );
+      }
       case "power.p06.peek": {
         this.#performP06ForcedPeek(
           room,
           playerId,
           action.shadowId,
+          action.useInfraredGoggles === true,
           action.actionId,
           signature,
         );
@@ -2907,6 +2941,16 @@ export class RoomManager {
       throw new RuleError(
         "SHADOW_EMPTY",
         "不能对空 Shadow 执行 Peek 或物品使用。",
+      );
+    }
+    if (
+      action.type === "peek" &&
+      action.useInfraredGoggles === true &&
+      !canUseInfraredGoggles(story, playerId)
+    ) {
+      throw new RuleError(
+        "INFRARED_GOGGLES_NOT_USABLE",
+        "只能在自己当前正面朝上的 V13 上选择 Infrared Goggles。",
       );
     }
     if (action.type === "useItem") {
@@ -3597,6 +3641,75 @@ export class RoomManager {
     };
   }
 
+  #performInfraredReward(
+    room: RoomRecord,
+    playerId: string,
+    action: Extract<
+      GameActionPayload,
+      {
+        type:
+          | "visitor.item.takeUnused"
+          | "visitor.item.declineUnused";
+      }
+    >,
+    signature: string,
+  ): ActionResult {
+    if (!room.game || !room.board || !room.story) {
+      throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
+    }
+    const pending = room.story.pendingInfraredReward;
+    if (!pending || pending.playerId !== playerId) {
+      throw new RuleError(
+        "INFRARED_REWARD_NOT_PENDING",
+        "当前没有由你本人触发的待处理 V13 奖励。",
+      );
+    }
+
+    const nextStory = structuredClone(room.story);
+    const nextGame = structuredClone(room.game);
+    const nextBoard = structuredClone(room.board);
+    const resolved =
+      action.type === "visitor.item.takeUnused"
+        ? takeUnusedVisitorItemCard({
+            story: nextStory,
+            playerId,
+            pendingPeekId: action.pendingPeekId,
+            cardId: action.cardId,
+          })
+        : declineUnusedVisitorItemCard({
+            story: nextStory,
+            playerId,
+            pendingPeekId: action.pendingPeekId,
+          });
+
+    if (resolved.source === "p06-forced-peek") {
+      markP06ForcedPeekResolved(
+        nextStory,
+        resolved.sourceActionId,
+      );
+    } else {
+      markVisitorActionResolved(nextStory);
+    }
+    nextBoard.mainActionUsed = true;
+
+    Object.assign(room.board, nextBoard);
+    Object.assign(room.story, nextStory);
+    room.game = nextGame;
+    room.revision += 1;
+    room.processedActions[action.actionId] = signature;
+    this.#appendLog(
+      room,
+      action.type === "visitor.item.takeUnused"
+        ? `${this.#requirePlayer(room, playerId).displayName} 取得了一张未使用的 Visitor Item card；具体卡面只按物品公开规则发送。`
+        : `${this.#requirePlayer(room, playerId).displayName} 放弃了 Infrared Goggles 的未使用 Visitor Item 奖励。`,
+    );
+    this.#touch(room);
+    return {
+      snapshot: this.#snapshotFor(room, playerId),
+      duplicate: false,
+    };
+  }
+
   #resolveDeclaredVisitorAction(
     room: RoomRecord,
     actionId: string,
@@ -3686,13 +3799,80 @@ export class RoomManager {
     }
 
     if (action.type === "peek") {
+      const selectedInfraredGoggles =
+        action.useInfraredGoggles === true &&
+        canUseInfraredGoggles(nextStory, intent.playerId);
+      if (
+        selectedInfraredGoggles &&
+        nextBoard.hakoRoomId === currentRoomId
+      ) {
+        const hakoShadowId = nextStory.hakoShadowId;
+        if (!hakoShadowId) {
+          throw new RuleError(
+            "HAKO_POSITION_MISSING",
+            "箱女与该访客同房，但服务器缺少其真实 Shadow。",
+          );
+        }
+        markVisitorActionResolved(nextStory);
+        const death = this.#turnVisitorIntoHakobitoState(
+          nextGame,
+          nextBoard,
+          nextStory,
+          intent.playerId,
+          hakoShadowId,
+        );
+        player.role = "hakobito";
+        Object.assign(room.board, nextBoard);
+        Object.assign(room.story, nextStory);
+        room.game = death.game;
+        room.revision += 1;
+        room.processedActions[actionId] = signature;
+        this.#appendLog(
+          room,
+          `${player.displayName} 与箱女同房，在 Infrared Goggles 和 Peek 结算前死亡并成为 Hakobito。`,
+        );
+        this.#appendLogVisitorDeathDiscard(
+          room,
+          player.displayName,
+          death.discarded,
+          death.discardedVisitorItemCards,
+        );
+        this.#touch(room);
+        return;
+      }
+
+      const useInfraredGoggles =
+        selectedInfraredGoggles;
+      if (useInfraredGoggles) {
+        markInfraredGogglesUsed({
+          story: nextStory,
+          playerId: intent.playerId,
+          turnId: nextGame.visitorTurnId,
+          actionId,
+        });
+      }
       const result = peekShadow(
         nextStory,
         action.shadowId,
         intent.playerId,
       );
       nextBoard.mainActionUsed = true;
-      markVisitorActionResolved(nextStory);
+      const pendingReward =
+        useInfraredGoggles && result.outcome === "diary"
+          ? createPendingInfraredReward({
+              story: nextStory,
+              pendingPeekId: randomUUID(),
+              playerId: intent.playerId,
+              source: "visitor-peek",
+              sourceActionId: intent.actionId,
+              diaryTileIds: result.tiles
+                .filter((tile) => tile.category === "diary")
+                .map((tile) => tile.id),
+            })
+          : null;
+      if (!pendingReward) {
+        markVisitorActionResolved(nextStory);
+      }
       let deathDiscarded: StoryTileSnapshot[] = [];
       let deathDiscardedVisitorItemCards: VisitorItemCardSnapshot[] = [];
       if (result.outcome === "hazard") {
@@ -3720,6 +3900,18 @@ export class RoomManager {
         room,
         `${player.displayName} 执行已声明行动，查看了${roomName(shadow.roomId)}的一个暗格。`,
       );
+      if (useInfraredGoggles) {
+        this.#appendLog(
+          room,
+          `${player.displayName} 在查看前使用 Infrared Goggles，V13 已公开翻为背面。`,
+        );
+      }
+      if (pendingReward) {
+        this.#appendLog(
+          room,
+          `${player.displayName} 可取得一张未使用的 Visitor Item card；合法候选只向本人显示。`,
+        );
+      }
       this.#appendVisitorOutcomeLog(
         room,
         player.displayName,
@@ -4094,6 +4286,7 @@ export class RoomManager {
     room: RoomRecord,
     playerId: string,
     shadowId: string,
+    useInfraredGogglesRequested: boolean,
     actionId: string,
     signature: string,
   ): void {
@@ -4142,12 +4335,84 @@ export class RoomManager {
         "强制 Peek 只能选择被中断访客当前房间中有板块的 Shadow。",
       );
     }
+    if (
+      useInfraredGogglesRequested &&
+      !canUseInfraredGoggles(room.story, playerId)
+    ) {
+      throw new RuleError(
+        "INFRARED_GOGGLES_NOT_USABLE",
+        "只能在自己当前正面朝上的 V13 上选择 Infrared Goggles。",
+      );
+    }
 
     const nextBoard = structuredClone(room.board);
     const nextStory = structuredClone(room.story);
+    if (
+      useInfraredGogglesRequested &&
+      nextBoard.hakoRoomId === currentRoomId
+    ) {
+      const hakoShadowId = nextStory.hakoShadowId;
+      if (!hakoShadowId) {
+        throw new RuleError(
+          "HAKO_POSITION_MISSING",
+          "箱女与该访客同房，但服务器缺少其真实 Shadow。",
+        );
+      }
+      const nextGame = structuredClone(room.game);
+      const death = this.#turnVisitorIntoHakobitoState(
+        nextGame,
+        nextBoard,
+        nextStory,
+        playerId,
+        hakoShadowId,
+      );
+      markP06ForcedPeekResolved(nextStory, actionId);
+      this.#requirePlayer(room, playerId).role = "hakobito";
+      Object.assign(room.board, nextBoard);
+      Object.assign(room.story, nextStory);
+      room.game = death.game;
+      room.revision += 1;
+      room.processedActions[actionId] = signature;
+      const playerName = this.#requirePlayer(room, playerId).displayName;
+      this.#appendLog(
+        room,
+        `${playerName} 与箱女同房，在强制 Peek 结算前死亡并成为 Hakobito。`,
+      );
+      this.#appendLogVisitorDeathDiscard(
+        room,
+        playerName,
+        death.discarded,
+        death.discardedVisitorItemCards,
+      );
+      this.#touch(room);
+      return;
+    }
+    if (useInfraredGogglesRequested) {
+      markInfraredGogglesUsed({
+        story: nextStory,
+        playerId,
+        turnId: room.game.visitorTurnId,
+        actionId,
+      });
+    }
     const result = peekShadow(nextStory, shadowId, playerId);
     nextBoard.mainActionUsed = true;
-    markP06ForcedPeekResolved(nextStory, actionId);
+    const pendingReward =
+      useInfraredGogglesRequested && result.outcome === "diary"
+        ? createPendingInfraredReward({
+            story: nextStory,
+            pendingPeekId: randomUUID(),
+            playerId,
+            source: "p06-forced-peek",
+            sourceActionId: actionId,
+            diaryTileIds: result.tiles
+              .filter((tile) => tile.category === "diary")
+              .map((tile) => tile.id),
+          })
+        : null;
+    if (!pendingReward) {
+      markP06ForcedPeekResolved(nextStory, actionId);
+    }
     let nextGame = structuredClone(room.game);
     let deathDiscarded: StoryTileSnapshot[] = [];
     let deathDiscardedVisitorItemCards: VisitorItemCardSnapshot[] = [];
@@ -4177,6 +4442,18 @@ export class RoomManager {
       room,
       `${playerName} 因 Open This 强制查看了${roomName(shadow.roomId)}的一个暗格。`,
     );
+    if (useInfraredGogglesRequested) {
+      this.#appendLog(
+        room,
+        `${playerName} 在强制 Peek 查看前使用 Infrared Goggles，V13 已公开翻为背面。`,
+      );
+    }
+    if (pendingReward) {
+      this.#appendLog(
+        room,
+        `${playerName} 可取得一张未使用的 Visitor Item card；合法候选只向本人显示。`,
+      );
+    }
     this.#appendVisitorOutcomeLog(
       room,
       playerName,
@@ -4220,7 +4497,9 @@ export class RoomManager {
     if (action.type === "peek") {
       this.#appendLog(
         room,
-        `${name} 声明要查看 ${roomName(roomId)} 的 Shadow ${number}。`,
+        `${name} 声明要查看 ${roomName(roomId)} 的 Shadow ${number}${
+          action.useInfraredGoggles ? "，并使用 Infrared Goggles" : ""
+        }。`,
       );
       return;
     }
@@ -5613,6 +5892,8 @@ export class RoomManager {
     let walkieCheckIn: RoomSnapshot["walkieCheckIn"] = null;
     let forcedPeek: P06ForcedPeekView | null = null;
     let yourVisitorItemCards: RoomSnapshot["yourVisitorItemCards"] = [];
+    let infraredGoggles: InfraredGogglesStateView | null = null;
+    let pendingInfraredReward: PendingInfraredRewardView | null = null;
     let interruptVisitorItems: RoomSnapshot["interruptVisitorItems"] = [];
     let hakoStolenItem: RoomSnapshot["hakoStolenItem"] = null;
     let lastP07Interrupt: RoomSnapshot["lastP07Interrupt"] = null;
@@ -5971,6 +6252,21 @@ export class RoomManager {
       }
       forcedPeek = forcedPeekView(room.story);
       yourVisitorItemCards = visitorItemCards(room.story, viewerId);
+      infraredGoggles = infraredGogglesView(
+        room.story,
+        room.game.hakoOnnaId,
+        viewerId,
+        Object.fromEntries(
+          room.players.map((player) => [
+            player.id,
+            player.displayName,
+          ]),
+        ),
+      );
+      pendingInfraredReward = pendingInfraredRewardView(
+        room.story,
+        viewerId,
+      );
       if (
         viewer.role === "hako-onna" &&
         room.game.phase === "P06_INTERRUPT_WINDOW" &&
@@ -6023,6 +6319,15 @@ export class RoomManager {
           room.story,
           viewerId,
         );
+      }
+      if (room.story.pendingInfraredReward && game) {
+        game.allowedActions =
+          room.story.pendingInfraredReward.playerId === viewerId
+            ? [
+                "visitor.item.takeUnused",
+                "visitor.item.declineUnused",
+              ]
+            : [];
       }
     }
     if (isSetup && room.board) {
@@ -6125,6 +6430,8 @@ export class RoomManager {
       walkieCheckIn,
       forcedPeek,
       yourVisitorItemCards,
+      infraredGoggles,
+      pendingInfraredReward,
       interruptVisitorItems,
       hakoStolenItem,
       lastP07Interrupt,
@@ -6342,7 +6649,9 @@ function visitorDeclarationSignature(
     return `move:${action.roomId}`;
   }
   if (action.type === "peek") {
-    return `peek:${action.shadowId}`;
+    return `peek:${action.shadowId}:${String(
+      action.useInfraredGoggles === true,
+    )}`;
   }
   if (action.type === "useItem") {
     return `use-item:${action.itemId}:${action.shadowId}`;
@@ -6462,8 +6771,14 @@ function actionSignature(
           ? `floor:${action.answer.floor}`
           : `yes-no:${String(action.answer.value)}`
       }`;
+    case "visitor.item.takeUnused":
+      return `${action.type}:${playerId}:${action.pendingPeekId}:${action.cardId}`;
+    case "visitor.item.declineUnused":
+      return `${action.type}:${playerId}:${action.pendingPeekId}`;
     case "power.p06.peek":
-      return `${action.type}:${playerId}:${action.shadowId}`;
+      return `${action.type}:${playerId}:${action.shadowId}:${String(
+        action.useInfraredGoggles === true,
+      )}`;
     case "power.p07.stealVisitorItem":
       return `${action.type}:${playerId}:${action.cardId}`;
     case "power.p07.stealRandomTile":

@@ -5,6 +5,8 @@ import letterFromBlackDreamUrl from "../../assets/cards/exports/card-V07-1440x21
 import walkieTalkieUrl from "../../assets/cards/exports/card-V08-1440x2160.png";
 import ventriloquistDollUrl from "../../assets/cards/exports/card-V10-1440x2160.png";
 import suitcaseUrl from "../../assets/cards/exports/card-V11-1440x2160.png";
+import infraredGogglesUrl from "../../assets/cards/exports/card-V13-1440x2160.png";
+import visitorItemBackUrl from "../../assets/cards/exports/card-BACK-VISITOR-ITEM-1440x2160.png";
 import p01Url from "../../assets/cards/exports/card-P01-1440x2160.png";
 import p02Url from "../../assets/cards/exports/card-P02-1440x2160.png";
 import p03Url from "../../assets/cards/exports/card-P03-1440x2160.png";
@@ -25,6 +27,7 @@ const VISITOR_ITEM_URLS: Readonly<Record<string, string>> = Object.freeze({
   V08: walkieTalkieUrl,
   V10: ventriloquistDollUrl,
   V11: suitcaseUrl,
+  V13: infraredGogglesUrl,
 });
 
 const POWER_URLS: Readonly<Record<string, string>> = Object.freeze({
@@ -43,6 +46,10 @@ const POWER_URLS: Readonly<Record<string, string>> = Object.freeze({
 
 export function visitorItemCardAsset(cardId: string): string | undefined {
   return VISITOR_ITEM_URLS[cardId];
+}
+
+export function visitorItemCardBackAsset(): string {
+  return visitorItemBackUrl;
 }
 
 export function visiblePowerCardAsset(cardId: string): string | undefined {

@@ -179,6 +179,15 @@ test("all supported game actions require a usable actionId", () => {
     {
       type: "visitor.action.declare",
       action: {
+        type: "peek",
+        shadowId: "living-room-shadow-1",
+        useInfraredGoggles: true,
+      },
+      actionId: "action-v13-peek-declare",
+    },
+    {
+      type: "visitor.action.declare",
+      action: {
         type: "useVisitorItem",
         cardId: "V02",
         request: { kind: "dowsing-rod" },
@@ -237,8 +246,20 @@ test("all supported game actions require a usable actionId", () => {
       actionId: "action-visitor-item-answer",
     },
     {
+      type: "visitor.item.takeUnused",
+      pendingPeekId: "30ee3ef4-229a-4c86-9538-08e05b7208bc",
+      cardId: "V01",
+      actionId: "action-v13-take-unused",
+    },
+    {
+      type: "visitor.item.declineUnused",
+      pendingPeekId: "30ee3ef4-229a-4c86-9538-08e05b7208bc",
+      actionId: "action-v13-decline-unused",
+    },
+    {
       type: "power.p06.peek",
       shadowId: "living-room-shadow-1",
+      useInfraredGoggles: true,
       actionId: "action-p06-peek",
     },
     {
@@ -364,6 +385,23 @@ test("all supported game actions require a usable actionId", () => {
       slot: "left",
       actionId: "action-020",
       roomId: "1f-hall",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "visitor.item.takeUnused",
+      pendingPeekId: "30ee3ef4-229a-4c86-9538-08e05b7208bc",
+      cardId: "V14",
+      actionId: "action-v13-invalid-card",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "power.p06.peek",
+      shadowId: "living-room-shadow-1",
+      useInfraredGoggles: true,
+      forgedRewardCardId: "V01",
+      actionId: "action-v13-forged-peek",
     }),
   );
   assert.throws(() =>

@@ -12,9 +12,11 @@ import type {
   HakoTurnView,
   HakobitoMovePreview,
   HakobitoTurnView,
+  InfraredGogglesStateView,
   KnownTileView,
   MapShadowSnapshot,
   P06ForcedPeekView,
+  PendingInfraredRewardView,
   P07InterruptResultView,
   P08BindingView,
   P08InterruptResultView,
@@ -101,6 +103,21 @@ export interface PendingVisitorItemUseState {
   wasLie: boolean | null;
   answeredByActionId: string | null;
   result: VisitorItemUseResultView | null;
+}
+
+export interface VisitorItemCardStatusState {
+  status: "faceup" | "facedown";
+  usedAtTurnId: string | null;
+  usedAtActionId: string | null;
+}
+
+export interface PendingInfraredRewardState {
+  pendingPeekId: string;
+  playerId: string;
+  source: "visitor-peek" | "p06-forced-peek";
+  sourceActionId: string;
+  diaryTileIds: string[];
+  candidateCardIds: string[];
 }
 
 interface V10InspectionShadowState {
@@ -324,6 +341,12 @@ export interface StoryState {
   interruptOriginalActionCancelled: boolean;
   /** Visitor Item card 的服务器权威所有权；故事板块仍保存在 carried。 */
   visitorItemCards: Record<string, string[]>;
+  /** 当前对局中尚未被任何玩家持有的 Visitor Item card。 */
+  unusedVisitorItemCardIds: string[];
+  /** Visitor Item card 的公开朝向；目前 V13 会持久翻为背面。 */
+  infraredGoggles: VisitorItemCardStatusState;
+  /** V13 实际揭示 Diary 后、使用者选择取得或放弃前的唯一待决奖励。 */
+  pendingInfraredReward: PendingInfraredRewardState | null;
   /** Story Item tile 永久移出游戏；目前只登记已实现的 Strange Charm。 */
   outOfPlay: StoryItemOutOfPlayRecord[];
   /** 最近一次 Strange Charm 使用事实；Power 身份另按查看者裁剪。 */
@@ -671,6 +694,13 @@ export function createPendingStorySetupState(
     interruptChain: [],
     interruptOriginalActionCancelled: false,
     visitorItemCards: {},
+    unusedVisitorItemCardIds: [],
+    infraredGoggles: {
+      status: "faceup",
+      usedAtTurnId: null,
+      usedAtActionId: null,
+    },
+    pendingInfraredReward: null,
     outOfPlay: [],
     lastStoryItemUse: null,
     suitcaseShadows: [],
@@ -1149,6 +1179,9 @@ export function visitorActionView(
     itemId,
     visitorItemCardId,
     storyItemId,
+    useInfraredGoggles:
+      action.type === "peek" &&
+      action.useInfraredGoggles === true,
     setPowerSlot:
       action.type === "useStoryItem" ? action.target.slot : null,
     itemName: itemId
@@ -2023,6 +2056,198 @@ export function visitorItemCards(
   );
 }
 
+export function canUseInfraredGoggles(
+  story: StoryState,
+  playerId: string,
+): boolean {
+  return (
+    (story.visitorItemCards[playerId] ?? []).includes("V13") &&
+    story.infraredGoggles.status === "faceup"
+  );
+}
+
+export function markInfraredGogglesUsed(args: {
+  story: StoryState;
+  playerId: string;
+  turnId: string;
+  actionId: string;
+}): void {
+  if (!canUseInfraredGoggles(args.story, args.playerId)) {
+    throw new RuleError(
+      "INFRARED_GOGGLES_NOT_USABLE",
+      "只能使用自己当前正面朝上的 V13 Infrared Goggles。",
+    );
+  }
+  args.story.infraredGoggles = {
+    status: "facedown",
+    usedAtTurnId: args.turnId,
+    usedAtActionId: args.actionId,
+  };
+}
+
+export function createPendingInfraredReward(args: {
+  story: StoryState;
+  pendingPeekId: string;
+  playerId: string;
+  source: PendingInfraredRewardState["source"];
+  sourceActionId: string;
+  diaryTileIds: string[];
+}): PendingInfraredRewardState | null {
+  if (args.story.pendingInfraredReward) {
+    throw new RuleError(
+      "INFRARED_REWARD_ALREADY_PENDING",
+      "已经存在待处理的 Infrared Goggles 奖励。",
+    );
+  }
+  if (
+    args.diaryTileIds.length === 0 ||
+    args.story.unusedVisitorItemCardIds.length === 0
+  ) {
+    return null;
+  }
+  for (const cardId of args.story.unusedVisitorItemCardIds) {
+    visitorItemCardSnapshot(cardId);
+  }
+  const pending: PendingInfraredRewardState = {
+    pendingPeekId: args.pendingPeekId,
+    playerId: args.playerId,
+    source: args.source,
+    sourceActionId: args.sourceActionId,
+    diaryTileIds: [...args.diaryTileIds],
+    candidateCardIds: [...args.story.unusedVisitorItemCardIds],
+  };
+  args.story.pendingInfraredReward = pending;
+  return pending;
+}
+
+export function pendingInfraredRewardView(
+  story: StoryState,
+  playerId: string,
+): PendingInfraredRewardView | null {
+  const pending = story.pendingInfraredReward;
+  if (!pending || pending.playerId !== playerId) {
+    return null;
+  }
+  return {
+    pendingPeekId: pending.pendingPeekId,
+    diaryTileIds: [...pending.diaryTileIds],
+    diaryNumbers: pending.diaryTileIds
+      .map(diaryNumber)
+      .filter((number): number is number => number !== null),
+    candidates: pending.candidateCardIds.map(visitorItemCardSnapshot),
+    message:
+      "Infrared Goggles 实际揭示了 Diary。请选择一张未使用 Visitor Item card，或放弃取得。",
+  };
+}
+
+export function takeUnusedVisitorItemCard(args: {
+  story: StoryState;
+  playerId: string;
+  pendingPeekId: string;
+  cardId: string;
+}): PendingInfraredRewardState {
+  const pending = args.story.pendingInfraredReward;
+  if (
+    !pending ||
+    pending.playerId !== args.playerId ||
+    pending.pendingPeekId !== args.pendingPeekId
+  ) {
+    throw new RuleError(
+      "INFRARED_REWARD_NOT_PENDING",
+      "当前没有由该 V13 Peek 产生的待处理奖励。",
+    );
+  }
+  if (
+    !pending.candidateCardIds.includes(args.cardId) ||
+    !args.story.unusedVisitorItemCardIds.includes(args.cardId)
+  ) {
+    throw new RuleError(
+      "INFRARED_REWARD_CARD_NOT_AVAILABLE",
+      "所选 Visitor Item card 已不在本局的合法未使用池中。",
+    );
+  }
+  if (visitorItemCardOwner(args.story, args.cardId)) {
+    throw new RuleError(
+      "INFRARED_REWARD_CARD_OWNED",
+      "同一条 Visitor Item card 不能同时由玩家持有并留在未使用池中。",
+    );
+  }
+  visitorItemCardSnapshot(args.cardId);
+  const resolved = structuredClone(pending);
+  args.story.unusedVisitorItemCardIds = (
+    args.story.unusedVisitorItemCardIds
+  ).filter((cardId) => cardId !== args.cardId);
+  args.story.visitorItemCards[args.playerId] = [
+    ...(args.story.visitorItemCards[args.playerId] ?? []),
+    args.cardId,
+  ];
+  if (args.cardId === "V13") {
+    args.story.infraredGoggles = {
+      status: "faceup",
+      usedAtTurnId: null,
+      usedAtActionId: null,
+    };
+  }
+  args.story.pendingInfraredReward = null;
+  assertUniqueStoryObjectState(args.story);
+  return resolved;
+}
+
+export function declineUnusedVisitorItemCard(args: {
+  story: StoryState;
+  playerId: string;
+  pendingPeekId: string;
+}): PendingInfraredRewardState {
+  const pending = args.story.pendingInfraredReward;
+  if (
+    !pending ||
+    pending.playerId !== args.playerId ||
+    pending.pendingPeekId !== args.pendingPeekId
+  ) {
+    throw new RuleError(
+      "INFRARED_REWARD_NOT_PENDING",
+      "当前没有由该 V13 Peek 产生的待处理奖励。",
+    );
+  }
+  const resolved = structuredClone(pending);
+  args.story.pendingInfraredReward = null;
+  return resolved;
+}
+
+export function infraredGogglesView(
+  story: StoryState,
+  hakoPlayerId: string,
+  viewerId: string,
+  playerNames: Readonly<Record<string, string>>,
+): InfraredGogglesStateView | null {
+  const ownerId = visitorItemCardOwner(story, "V13");
+  if (!ownerId) {
+    return null;
+  }
+  const stolen = story.hakoStolenItem?.kind === "visitor-item" &&
+    story.hakoStolenItem.cardId === "V13";
+  if (
+    stolen &&
+    viewerId !== hakoPlayerId &&
+    viewerId !== story.lastP07Interrupt?.interruptedPlayerId
+  ) {
+    return null;
+  }
+  return {
+    cardId: "V13",
+    ownerPlayerId: stolen ? hakoPlayerId : ownerId,
+    ownerPlayerName:
+      playerNames[stolen ? hakoPlayerId : ownerId] ?? "未知玩家",
+    location: stolen ? "hako-stolen-items" : "visitor-item-area",
+    status: story.infraredGoggles.status,
+    usedAtTurnId: story.infraredGoggles.usedAtTurnId,
+    message:
+      story.infraredGoggles.status === "facedown"
+        ? "Infrared Goggles 已公开翻为背面，不能再次使用。"
+        : "Infrared Goggles 正面朝上，可在本人 Peek 前选择使用。",
+  };
+}
+
 export function suitcaseStateView(
   story: StoryState,
   playerNames: Readonly<Record<string, string>>,
@@ -2111,7 +2336,10 @@ export function resolveP07Steal(
     stolen = {
       kind: "visitor-item",
       cardId: selection.cardId,
-      faceUp: false,
+      faceUp:
+        selection.cardId === "V13"
+          ? story.infraredGoggles.status === "faceup"
+          : false,
     };
   } else {
     const candidates = p07RandomStoryTileCandidates(
@@ -3706,7 +3934,10 @@ export function peekShadow(
     (tile) =>
       tile.category === "hako-onna" || tile.category === "hakobito",
   );
-  const diary = tiles.find((tile) => tile.category === "diary");
+  const diaryTiles = tiles.filter(
+    (tile) => tile.category === "diary",
+  );
+  const diary = diaryTiles[0];
   const safe = tiles.find((tile) => tile.id === SAFE_TILE_ID);
   const secretExit = tiles.find((tile) => tile.id === SECRET_EXIT_TILE_ID);
   const bones = tiles.find((tile) => tile.id === BONES_TILE_ID);
@@ -3744,8 +3975,13 @@ export function peekShadow(
       ? "发现箱女：该访客死亡。"
       : "发现 Hakobito：该访客死亡。";
   } else if (diary) {
-    message = "发现日记页，已放入日记收藏。";
-    revealDiaryTile(story, shadowId, diary.id);
+    message =
+      diaryTiles.length > 1
+        ? "发现多张日记页，已逐张放入日记收藏。"
+        : "发现日记页，已放入日记收藏。";
+    for (const diaryTile of diaryTiles) {
+      revealDiaryTile(story, shadowId, diaryTile.id);
+    }
   } else if (secretExit) {
     if (hasCarried(story, playerId, KEY_RING_TILE_ID)) {
       story.faceUp[shadowId] = true;
@@ -4362,6 +4598,18 @@ export function discardVisitorItemCards(
   playerId: string,
 ): VisitorItemCardSnapshot[] {
   const discarded = visitorItemCards(story, playerId);
+  if (
+    (story.visitorItemCards[playerId] ?? []).includes("V13")
+  ) {
+    story.infraredGoggles = {
+      status: "faceup",
+      usedAtTurnId: null,
+      usedAtActionId: null,
+    };
+  }
+  if (story.pendingInfraredReward?.playerId === playerId) {
+    story.pendingInfraredReward = null;
+  }
   delete story.visitorItemCards[playerId];
   return discarded;
 }
@@ -4541,6 +4789,7 @@ export function assertUniqueStoryObjectState(story: StoryState): void {
 
   const visitorItemCardIds = [
     ...Object.values(story.visitorItemCards).flat(),
+    ...story.unusedVisitorItemCardIds,
     ...story.suitcaseShadows.map((suitcase) => suitcase.cardId),
     ...(story.hakoStolenItem?.kind === "visitor-item"
       ? [story.hakoStolenItem.cardId]
@@ -4556,6 +4805,23 @@ export function assertUniqueStoryObjectState(story: StoryState): void {
   }
   for (const cardId of visitorItemCardIds) {
     visitorItemCardSnapshot(cardId);
+  }
+  const heldOrStolenCardIds = [
+    ...Object.values(story.visitorItemCards).flat(),
+    ...story.suitcaseShadows.map((suitcase) => suitcase.cardId),
+    ...(story.hakoStolenItem?.kind === "visitor-item"
+      ? [story.hakoStolenItem.cardId]
+      : []),
+  ];
+  if (
+    story.unusedVisitorItemCardIds.some((cardId) =>
+      heldOrStolenCardIds.includes(cardId),
+    )
+  ) {
+    throw new RuleError(
+      "DUPLICATE_VISITOR_ITEM_CARD_STATE",
+      "未使用 Visitor Item card 不能同时由玩家持有或位于 STOLEN ITEMS。",
+    );
   }
   const cardCounts = visitorItemCardIds.reduce<Record<string, number>>(
     (counts, cardId) => ({
@@ -4654,6 +4920,22 @@ function findCarriedOwner(
       tileIds.includes(tileId),
     )?.[0] ?? null
   );
+}
+
+function visitorItemCardOwner(
+  story: StoryState,
+  cardId: string,
+): string | null {
+  const holder = Object.entries(story.visitorItemCards).find(
+    ([, cardIds]) => cardIds.includes(cardId),
+  )?.[0];
+  if (holder) {
+    return holder;
+  }
+  return story.hakoStolenItem?.kind === "visitor-item" &&
+    story.hakoStolenItem.cardId === cardId
+    ? "__hako-stolen-items__"
+    : null;
 }
 
 function normalizeCombination(numbers: number[]): number[] {

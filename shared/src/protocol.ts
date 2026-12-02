@@ -152,6 +152,7 @@ export const visitorDeclaredActionSchema = z.discriminatedUnion("type", [
     .object({
       type: z.literal("peek"),
       shadowId: shadowIdSchema,
+      useInfraredGoggles: z.boolean().optional(),
     })
     .strict(),
   z
@@ -453,6 +454,22 @@ export const gameActionPayloadSchema = z.discriminatedUnion("type", [
     .object({
       type: z.literal("power.p06.peek"),
       shadowId: shadowIdSchema,
+      useInfraredGoggles: z.boolean().optional(),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("visitor.item.takeUnused"),
+      pendingPeekId: z.string().uuid("待处理 V13 奖励无效。"),
+      cardId: visitorItemCardIdSchema,
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("visitor.item.declineUnused"),
+      pendingPeekId: z.string().uuid("待处理 V13 奖励无效。"),
       actionId: actionIdSchema,
     })
     .strict(),
