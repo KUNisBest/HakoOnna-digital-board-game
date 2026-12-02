@@ -120,6 +120,9 @@ export type VisitorItemActionCardId =
   | "V01"
   | "V02"
   | "V03"
+  | "V04"
+  | "V05"
+  | "V06"
   | "V07"
   | "V10"
   | "V11";
@@ -140,6 +143,17 @@ export type VisitorItemUseRequest =
   | {
       kind: "ouija-board";
       roomId: string;
+    }
+  | {
+      kind: "camera";
+      roomId: string;
+    }
+  | {
+      kind: "flashlight";
+      shadowId: string;
+    }
+  | {
+      kind: "crowbar";
     }
   | {
       kind: "letter-from-black-dream";
@@ -226,6 +240,10 @@ export interface VisitorItemActionAvailabilityView {
   handCardCount: number;
   ouijaBoardRoomIds: string[];
   ventriloquistRoomIds: string[];
+  cameraRoomIds: string[];
+  flashlightShadowIds: string[];
+  crowbarAvailable: boolean;
+  crowbarBarrier: DoorBarrierView | null;
   message: string;
 }
 
@@ -287,6 +305,37 @@ export interface VisitorItemUseResultView {
     | null;
   ventriloquistResult: V10PublicResultView | null;
   suitcaseResult: SuitcaseUseResultView | null;
+  cameraResult: CameraUseResultView | null;
+  flashlightResult: FlashlightUseResultView | null;
+  crowbarResult: CrowbarUseResultView | null;
+  message: string;
+}
+
+/** Camera 的结果只反映是否存在 Diary，不包含编号、Shadow 或数量。 */
+export interface CameraUseResultView {
+  roomId: string;
+  roomName: string;
+  hasDiary: boolean;
+  message: string;
+}
+
+export interface FlashlightInspectedTileView extends StoryTileSnapshot {
+  faceUp: boolean;
+}
+
+/** Flashlight 结果只向使用者发送，并保持 Shadow 内的真实叠放顺序。 */
+export interface FlashlightUseResultView {
+  shadowId: string;
+  roomId: string;
+  roomName: string;
+  inspectedTiles: FlashlightInspectedTileView[];
+  enemyDetected: boolean;
+  message: string;
+}
+
+/** Crowbar 只公开本来就可见的 Door Barrier 连接信息。 */
+export interface CrowbarUseResultView {
+  removedBarrier: DoorBarrierView;
   message: string;
 }
 
@@ -420,6 +469,17 @@ export type VisitorItemCardVerification =
   | "pending"
   | "conflict";
 
+/**
+ * 私人房规与官方卡文分开保存。以后取得官方资料时，两侧字段可以同时保留。
+ */
+export interface VisitorItemHouseRule {
+  houseRuleName: string;
+  houseRuleText: string;
+  houseRuleVersion: "0.1";
+  houseRuleApproval: "user-confirmed";
+  source: "private-house-rule";
+}
+
 /** Visitor Item card 与 Story tile 是两种不同对象。 */
 export interface VisitorItemCardSnapshot {
   id: string;
@@ -428,6 +488,7 @@ export interface VisitorItemCardSnapshot {
   officialText: string | null;
   group: VisitorItemCardGroup;
   verification: VisitorItemCardVerification;
+  houseRule?: VisitorItemHouseRule;
 }
 
 export type HakoStolenItemView =

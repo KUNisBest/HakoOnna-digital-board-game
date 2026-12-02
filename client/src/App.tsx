@@ -3565,17 +3565,44 @@ function visitorActionDraftLabel(
     if (action.cardId === "V02") {
       return "使用 Dowsing Rod 询问箱女所在楼层";
     }
+    if (action.cardId === "V03") {
+      const roomId =
+        action.request.kind === "ouija-board"
+          ? action.request.roomId
+          : null;
+      return `使用 Ouija Board 询问 ${
+        snapshot.board?.rooms.find((room) => room.roomId === roomId)?.name ??
+        "所选房间"
+      }`;
+    }
+    if (action.cardId === "V04") {
+      const roomId =
+        action.request.kind === "camera" ? action.request.roomId : null;
+      return `使用 Camera 检查 ${
+        snapshot.board?.rooms.find((room) => room.roomId === roomId)?.name ??
+        "所选房间"
+      }`;
+    }
+    if (action.cardId === "V05") {
+      return "使用 Flashlight 私密查看当前房间的一个 Shadow";
+    }
+    if (action.cardId === "V06") {
+      return "使用 Crowbar 移除当前房间相邻的 Door Barrier";
+    }
     if (action.cardId === "V07") {
       return "使用 Letter from the Black Dream 将 Time of Despair 移到牌堆底部";
     }
-    const roomId =
-      action.request.kind === "ouija-board"
-        ? action.request.roomId
-        : null;
-    return `使用 Ouija Board 询问 ${
-      snapshot.board?.rooms.find((room) => room.roomId === roomId)?.name ??
-      "所选房间"
-    }`;
+    if (action.cardId === "V10") {
+      const roomId =
+        action.request.kind === "ventriloquist-doll"
+          ? action.request.roomId
+          : null;
+      return `使用 Ventriloquist Doll 检查 ${
+        snapshot.board?.rooms.find((room) => room.roomId === roomId)?.name ??
+        "所选房间"
+      }`;
+    }
+    return "使用 Suitcase 在当前房间创建额外 Shadow";
   }
   if (action.type === "useStoryItem") {
     return `使用 Strange Charm 选择${
@@ -3604,6 +3631,7 @@ function visitorActionDraftLabel(
 
 function visitorItemCardName(card: VisitorItemCardSnapshot): string {
   return (
+    card.houseRule?.houseRuleName ??
     card.officialName ??
     `${card.id} · 官方内容 pending`
   );

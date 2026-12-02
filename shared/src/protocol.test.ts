@@ -198,6 +198,45 @@ test("all supported game actions require a usable actionId", () => {
       type: "visitor.action.declare",
       action: {
         type: "useVisitorItem",
+        cardId: "V01",
+        request: { kind: "smartphone-hand", position: 0 },
+      },
+      actionId: "action-v01-hand-declare",
+    },
+    {
+      type: "visitor.action.declare",
+      action: {
+        type: "useVisitorItem",
+        cardId: "V04",
+        request: { kind: "camera", roomId: "living-room" },
+      },
+      actionId: "action-v04-declare",
+    },
+    {
+      type: "visitor.action.declare",
+      action: {
+        type: "useVisitorItem",
+        cardId: "V05",
+        request: {
+          kind: "flashlight",
+          shadowId: "living-room-shadow-1",
+        },
+      },
+      actionId: "action-v05-declare",
+    },
+    {
+      type: "visitor.action.declare",
+      action: {
+        type: "useVisitorItem",
+        cardId: "V06",
+        request: { kind: "crowbar" },
+      },
+      actionId: "action-v06-declare",
+    },
+    {
+      type: "visitor.action.declare",
+      action: {
+        type: "useVisitorItem",
         cardId: "V10",
         request: {
           kind: "ventriloquist-doll",
@@ -551,6 +590,65 @@ test("all supported game actions require a usable actionId", () => {
         request: { kind: "dowsing-rod" },
       },
       actionId: "action-item-request-mismatch",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "visitor.action.declare",
+      action: {
+        type: "useVisitorItem",
+        cardId: "V04",
+        request: { kind: "flashlight", shadowId: "living-room-shadow-1" },
+      },
+      actionId: "action-v04-request-mismatch",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "visitor.action.declare",
+      action: {
+        type: "useVisitorItem",
+        cardId: "V05",
+        request: {
+          kind: "flashlight",
+          shadowId: "living-room-shadow-1",
+          hasDiary: true,
+        },
+      },
+      actionId: "action-v05-forged-result",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "visitor.action.declare",
+      action: {
+        type: "useVisitorItem",
+        cardId: "V06",
+        request: { kind: "crowbar", barrierLinkId: "door:study__red-bedroom" },
+      },
+      actionId: "action-v06-forged-target",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "visitor.action.declare",
+      action: {
+        type: "useVisitorItem",
+        cardId: "V04",
+        request: { kind: "camera", roomId: "NOT A ROOM" },
+      },
+      actionId: "action-v04-invalid-room",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "visitor.action.declare",
+      action: {
+        type: "useVisitorItem",
+        cardId: "V05",
+        request: { kind: "flashlight", shadowId: "not a shadow" },
+      },
+      actionId: "action-v05-invalid-shadow",
     }),
   );
   assert.throws(() =>

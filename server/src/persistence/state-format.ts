@@ -1,4 +1,4 @@
-export const ROOM_STATE_FORMAT_VERSION = 1;
+export const ROOM_STATE_FORMAT_VERSION = 2;
 
 export interface PersistedRoomState {
   game: unknown;

@@ -72,6 +72,9 @@ const visitorItemActionCardIdSchema = z.enum([
   "V01",
   "V02",
   "V03",
+  "V04",
+  "V05",
+  "V06",
   "V07",
   "V10",
   "V11",
@@ -126,6 +129,19 @@ const visitorItemUseRequestSchema = z.discriminatedUnion("kind", [
       roomId: roomIdSchema,
     })
     .strict(),
+  z
+    .object({
+      kind: z.literal("camera"),
+      roomId: roomIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("flashlight"),
+      shadowId: shadowIdSchema,
+    })
+    .strict(),
+  z.object({ kind: z.literal("crowbar") }).strict(),
   z.object({ kind: z.literal("letter-from-black-dream") }).strict(),
   z
     .object({
@@ -170,18 +186,17 @@ export const visitorDeclaredActionSchema = z.discriminatedUnion("type", [
     })
     .strict()
     .superRefine((action, context) => {
-      const expectedKind =
-        action.cardId === "V01"
-          ? "smartphone"
-          : action.cardId === "V02"
-            ? "dowsing-rod"
-            : action.cardId === "V03"
-              ? "ouija-board"
-              : action.cardId === "V07"
-                ? "letter-from-black-dream"
-                : action.cardId === "V10"
-                  ? "ventriloquist-doll"
-                  : "suitcase";
+      const expectedKind: string = {
+        V01: "smartphone",
+        V02: "dowsing-rod",
+        V03: "ouija-board",
+        V04: "camera",
+        V05: "flashlight",
+        V06: "crowbar",
+        V07: "letter-from-black-dream",
+        V10: "ventriloquist-doll",
+        V11: "suitcase",
+      }[action.cardId];
       if (!action.request.kind.startsWith(expectedKind)) {
         context.addIssue({
           code: "custom",
@@ -216,6 +231,36 @@ export const visitorDeclaredActionSchema = z.discriminatedUnion("type", [
         context.addIssue({
           code: "custom",
           message: "Suitcase 不需要客户端目标字段。",
+          path: ["request", "kind"],
+        });
+      }
+      if (
+        action.cardId === "V04" &&
+        action.request.kind !== "camera"
+      ) {
+        context.addIssue({
+          code: "custom",
+          message: "Camera 必须选择一个公开房间。",
+          path: ["request", "kind"],
+        });
+      }
+      if (
+        action.cardId === "V05" &&
+        action.request.kind !== "flashlight"
+      ) {
+        context.addIssue({
+          code: "custom",
+          message: "Flashlight 必须选择一个当前房间的 Shadow。",
+          path: ["request", "kind"],
+        });
+      }
+      if (
+        action.cardId === "V06" &&
+        action.request.kind !== "crowbar"
+      ) {
+        context.addIssue({
+          code: "custom",
+          message: "Crowbar 不接受额外目标字段。",
           path: ["request", "kind"],
         });
       }

@@ -2061,6 +2061,46 @@ input:focus {
   filter: drop-shadow(0 0.35rem 0.6rem rgba(0, 0, 0, 0.42));
 }
 
+.visitor-item-card-placeholder {
+  display: grid;
+  place-content: center;
+  gap: 0.35rem;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border: 1px solid rgba(214, 181, 117, 0.52);
+  padding: 0.55rem;
+  background:
+    linear-gradient(145deg, rgba(142, 32, 39, 0.16), transparent 46%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(232, 221, 200, 0.045) 0 1px,
+      transparent 1px 5px
+    ),
+    rgba(13, 11, 9, 0.92);
+  text-align: center;
+}
+
+.visitor-item-card-placeholder span {
+  color: var(--brass);
+  font-family: Georgia, serif;
+  font-size: 1.3rem;
+}
+
+.visitor-item-card-placeholder strong {
+  color: var(--paper);
+  font-family: Georgia, serif;
+  font-size: 0.54rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+}
+
+.visitor-item-card-placeholder em {
+  color: var(--muted);
+  font-size: 0.48rem;
+  font-style: normal;
+  line-height: 1.35;
+}
+
 .visitor-item-card-copy {
   display: grid;
   gap: 0.22rem;
@@ -2087,6 +2127,17 @@ input:focus {
   font-size: 0.58rem;
   font-style: normal;
   line-height: 1.45;
+}
+
+.private-house-rule-badge {
+  width: fit-content;
+  border: 1px solid rgba(190, 74, 79, 0.58);
+  padding: 0.14rem 0.28rem;
+  color: #e8b9b5;
+  background: rgba(142, 32, 39, 0.16);
+  font-size: 0.48rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
 }
 
 .visitor-item-target,
@@ -2227,6 +2278,102 @@ input:focus {
   border-color: rgba(135, 154, 113, 0.35);
   padding: 0.7rem;
   background: rgba(54, 70, 45, 0.12);
+}
+
+.visitor-item-answer.affirmative {
+  border-color: rgba(190, 74, 79, 0.62);
+  color: #f0c4be;
+  background: rgba(142, 32, 39, 0.2);
+}
+
+.flashlight-result,
+.crowbar-result {
+  display: grid;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.flashlight-result-summary,
+.crowbar-result {
+  border: 1px solid rgba(214, 181, 117, 0.28);
+  padding: 0.6rem;
+  background: rgba(8, 7, 6, 0.4);
+}
+
+.flashlight-result-summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.flashlight-result-summary span,
+.crowbar-result span {
+  color: var(--brass);
+  font-size: 0.58rem;
+  letter-spacing: 0.06em;
+}
+
+.flashlight-result-summary strong,
+.crowbar-result strong {
+  overflow-wrap: anywhere;
+  color: var(--paper);
+  font-family: Georgia, "Microsoft YaHei", serif;
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+.flashlight-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
+  gap: 0.45rem;
+}
+
+.flashlight-tile-grid article {
+  display: grid;
+  grid-template-columns: 4.2rem minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: center;
+  min-width: 0;
+  border: 1px solid rgba(216, 201, 174, 0.16);
+  padding: 0.45rem;
+  background: rgba(9, 8, 7, 0.44);
+}
+
+.flashlight-tile-grid img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
+.flashlight-tile-grid div {
+  display: grid;
+  gap: 0.14rem;
+  min-width: 0;
+}
+
+.flashlight-tile-grid small,
+.flashlight-tile-grid span {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 0.48rem;
+}
+
+.flashlight-tile-grid strong {
+  overflow-wrap: anywhere;
+  color: var(--paper);
+  font-family: Georgia, "Microsoft YaHei", serif;
+  font-size: 0.68rem;
+  font-weight: 500;
+}
+
+.flashlight-danger-note {
+  border-left: 2px solid var(--blood-bright);
+  margin: 0;
+  padding: 0.5rem 0.6rem;
+  color: #e5c4be !important;
+  background: rgba(142, 32, 39, 0.14);
 }
 
 .story-item-action,
@@ -5816,6 +5963,15 @@ input:focus {
   .visitor-item-room-grid,
   .visitor-item-answer-grid {
     grid-template-columns: 1fr;
+  }
+
+  .flashlight-tile-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .flashlight-result-summary {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .v10-inspection-heading {

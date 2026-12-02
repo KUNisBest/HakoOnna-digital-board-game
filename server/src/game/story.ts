@@ -1,8 +1,12 @@
 import type {
+  CameraUseResultView,
+  CrowbarUseResultView,
   DangerousItemId,
   DangerousItemTargetView,
   DangerousItemUseResultView,
+  DoorBarrierView,
   FireExtinguisherResultView,
+  FlashlightUseResultView,
   FreeActionEventView,
   FreeActionOfferKind,
   FreeActionOfferStatus,
@@ -38,6 +42,7 @@ import type {
   VisitorItemCardGroup,
   VisitorItemCardSnapshot,
   VisitorItemCardVerification,
+  VisitorItemHouseRule,
   VisitorItemUseRequest,
   VisitorItemUseResultView,
   V10InspectionView,
@@ -57,6 +62,7 @@ import {
   roomFloor,
   roomName,
 } from "./board.ts";
+import type { PowerState } from "./powers.ts";
 import { RuleError } from "../rules/noise.ts";
 
 interface StoryTileDefinition {
@@ -292,6 +298,15 @@ export interface StoryItemOutOfPlayRecord {
   gameRound: number;
 }
 
+export interface VisitorItemOutOfPlayRecord {
+  cardId: "V04" | "V05" | "V06";
+  ownerPlayerId: string;
+  actionId: string;
+  turnId: string;
+  gameRound: number;
+  usedAt: number;
+}
+
 export interface LastStoryItemUseState {
   itemId: "ST-ITEM-07";
   itemName: "Strange Charm";
@@ -341,6 +356,8 @@ export interface StoryState {
   interruptOriginalActionCancelled: boolean;
   /** Visitor Item card 的服务器权威所有权；故事板块仍保存在 carried。 */
   visitorItemCards: Record<string, string[]>;
+  /** 已正常使用的一次性 Visitor Item cards；不会因重连或重启回到牌区。 */
+  visitorItemsOutOfPlay: VisitorItemOutOfPlayRecord[];
   /** 当前对局中尚未被任何玩家持有的 Visitor Item card。 */
   unusedVisitorItemCardIds: string[];
   /** Visitor Item card 的公开朝向；目前 V13 会持久翻为背面。 */
@@ -447,6 +464,7 @@ interface VisitorItemCardDefinition {
   officialText: string | null;
   group: VisitorItemCardGroup;
   verification: VisitorItemCardVerification;
+  houseRule: VisitorItemHouseRule | null;
 }
 
 const VISITOR_ITEM_CARD_DEFINITIONS: readonly VisitorItemCardDefinition[] =
@@ -472,9 +490,42 @@ const VISITOR_ITEM_CARD_DEFINITIONS: readonly VisitorItemCardDefinition[] =
       'Can only be used if another Visitor is in the same room. Ask, "Are you in the ____ room?". The Hako Onna replies by shaking her head (no) or nodding (yes).',
       "basic",
     ),
-    visitorItemCard("V04", null, null, null, "basic", "pending"),
-    visitorItemCard("V05", null, null, null, "basic", "pending"),
-    visitorItemCard("V06", null, null, null, "basic", "pending"),
+    visitorItemCard(
+      "V04",
+      null,
+      null,
+      null,
+      "basic",
+      "pending",
+      houseRule(
+        "Camera / 相机",
+        "主动作，使用一次。选择任意一个公开房间，仅告知使用者该房间当前 Shadow 中是否至少存在一张 Diary tile；不提供编号、所在 Shadow、数量、叠放顺序或其他板块内容。",
+      ),
+    ),
+    visitorItemCard(
+      "V05",
+      null,
+      null,
+      null,
+      "basic",
+      "pending",
+      houseRule(
+        "Flashlight / 手电筒",
+        "主动作，使用一次。选择自己当前房间中一个有板块的 Shadow，仅向使用者返回该 Shadow 当前全部真实叠放板块；不触发板块效果，不改变板块、朝向或其他玩家可见信息。发现敌人不会使使用者死亡，但本次主行动立即结束。",
+      ),
+    ),
+    visitorItemCard(
+      "V06",
+      null,
+      null,
+      null,
+      "basic",
+      "pending",
+      houseRule(
+        "Crowbar / 撬棍",
+        "主动作，使用一次。若当前房间连接上存在 Door Barrier，则移除该 Barrier；没有合法 Barrier 时不可使用。移除 Barrier 不改变 P03 的历史激活限制。",
+      ),
+    ),
     visitorItemCard(
       "V07",
       "7",
@@ -694,6 +745,7 @@ export function createPendingStorySetupState(
     interruptChain: [],
     interruptOriginalActionCancelled: false,
     visitorItemCards: {},
+    visitorItemsOutOfPlay: [],
     unusedVisitorItemCardIds: [],
     infraredGoggles: {
       status: "faceup",
@@ -1144,6 +1196,7 @@ export function visitorActionView(
       ? action.roomId
       : action.type === "useVisitorItem"
         ? action.request.kind === "ouija-board" ||
+          action.request.kind === "camera" ||
           action.request.kind === "ventriloquist-doll"
           ? action.request.roomId
           : intent.roomId
@@ -1187,7 +1240,9 @@ export function visitorActionView(
     itemName: itemId
       ? requireTile(itemId).displayName
       : visitorItemCardId
-        ? visitorItemCardSnapshot(visitorItemCardId).officialName
+        ? visitorItemCardSnapshot(visitorItemCardId).houseRule
+            ?.houseRuleName ??
+          visitorItemCardSnapshot(visitorItemCardId).officialName
         : storyItemId
           ? requireTile(storyItemId).displayName
         : null,
@@ -1207,6 +1262,7 @@ export function validateVisitorItemUseRequest(args: {
     left: string | null;
     right: string | null;
   };
+  doorBarrier: DoorBarrierView | null;
   hasOtherVisitorInRoom: boolean;
 }): { roomId: string; currentRoomId: string } {
   const { board, story, playerId, cardId, request } = args;
@@ -1271,6 +1327,70 @@ export function validateVisitorItemUseRequest(args: {
       throw new RuleError(
         "HAKO_FLOOR_UNAVAILABLE",
         "无法从当前公开地图确定箱女所在楼层。",
+      );
+    }
+    return { roomId: currentRoomId, currentRoomId };
+  }
+
+  if (cardId === "V04") {
+    if (request.kind !== "camera") {
+      throw new RuleError(
+        "VISITOR_ITEM_REQUEST_MISMATCH",
+        "Camera 必须选择一个当前公开地图中的房间。",
+      );
+    }
+    if (
+      !publicBoardRooms().some((room) => room.roomId === request.roomId)
+    ) {
+      throw new RuleError(
+        "CAMERA_ROOM_INVALID",
+        "Camera 的目标房间必须来自当前公开地图。",
+      );
+    }
+    return { roomId: request.roomId, currentRoomId };
+  }
+
+  if (cardId === "V05") {
+    if (request.kind !== "flashlight") {
+      throw new RuleError(
+        "VISITOR_ITEM_REQUEST_MISMATCH",
+        "Flashlight 必须选择使用者当前房间中的一个 Shadow。",
+      );
+    }
+    const shadow = board.shadowSlots.find(
+      (slot) => slot.shadowId === request.shadowId,
+    );
+    if (!shadow || shadow.roomId !== currentRoomId) {
+      throw new RuleError(
+        "FLASHLIGHT_SHADOW_INVALID",
+        "Flashlight 只能检查使用者当前房间中的 Shadow。",
+      );
+    }
+    if ((story.slots[shadow.shadowId] ?? []).length === 0) {
+      throw new RuleError(
+        "FLASHLIGHT_SHADOW_EMPTY",
+        "Flashlight 不能检查空的 Shadow。",
+      );
+    }
+    return { roomId: currentRoomId, currentRoomId };
+  }
+
+  if (cardId === "V06") {
+    if (request.kind !== "crowbar") {
+      throw new RuleError(
+        "VISITOR_ITEM_REQUEST_MISMATCH",
+        "Crowbar 不接受客户端提供的目标字段。",
+      );
+    }
+    const barrier = args.doorBarrier;
+    if (
+      !barrier ||
+      (barrier.fromRoomId !== currentRoomId &&
+        barrier.toRoomId !== currentRoomId)
+    ) {
+      throw new RuleError(
+        "CROWBAR_BARRIER_UNAVAILABLE",
+        "当前房间没有可以移除的相邻 Door Barrier。",
       );
     }
     return { roomId: currentRoomId, currentRoomId };
@@ -1348,6 +1468,9 @@ export function createPendingVisitorItemUse(
   }
   if (
     intent.action.cardId === "V01" ||
+    intent.action.cardId === "V04" ||
+    intent.action.cardId === "V05" ||
+    intent.action.cardId === "V06" ||
     intent.action.cardId === "V07" ||
     intent.action.cardId === "V10" ||
     intent.action.cardId === "V11"
@@ -1403,6 +1526,9 @@ export function resolveSmartphoneVisitorItemUse(args: {
     timeOfDespairOutcome: null,
     ventriloquistResult: null,
     suitcaseResult: null,
+    cameraResult: null,
+    flashlightResult: null,
+    crowbarResult: null,
     message:
       "Smartphone 已结算。仅你收到本次查看的一张 Power；卡牌仍由你持有。",
   };
@@ -1447,6 +1573,9 @@ export function resolveLetterFromBlackDreamVisitorItemUse(args: {
     timeOfDespairOutcome: args.outcome,
     ventriloquistResult: null,
     suitcaseResult: null,
+    cameraResult: null,
+    flashlightResult: null,
+    crowbarResult: null,
     message:
       args.outcome === "moved"
         ? "Time of Despair 已从 Hako Power 牌堆移到最底部；其他 Power 的相对顺序保持不变。仅你收到本次详细结果。"
@@ -1548,6 +1677,9 @@ export function resolveSuitcaseVisitorItemUse(args: {
     timeOfDespairOutcome: null,
     ventriloquistResult: null,
     suitcaseResult,
+    cameraResult: null,
+    flashlightResult: null,
+    crowbarResult: null,
     message:
       "Suitcase 已成功创建额外 Shadow；V11 已从你的持有区移出并留在房间下方。",
   };
@@ -1564,6 +1696,300 @@ export function resolveSuitcaseVisitorItemUse(args: {
     answeredByActionId: null,
     result,
   };
+  return result;
+}
+
+/**
+ * V04 只在服务器内扫描目标房间当前 Shadow。返回结构刻意不包含 tile ID、
+ * Shadow、数量、叠放或板块类型，避免客户端从布尔结果推断秘密内容。
+ */
+export function resolveCameraVisitorItemUse(args: {
+  board: BoardState;
+  story: StoryState;
+  pendingUseId: string;
+  actionId: string;
+  turnId: string;
+  gameRound: number;
+  usedAt: number;
+}): VisitorItemUseResultView {
+  const intent = requireVisitorActionIntent(args.story);
+  if (
+    intent.action.type !== "useVisitorItem" ||
+    intent.action.cardId !== "V04" ||
+    intent.action.request.kind !== "camera"
+  ) {
+    throw new RuleError(
+      "VISITOR_ITEM_ACTION_NOT_DECLARED",
+      "当前没有可结算的 Camera 声明。",
+    );
+  }
+  const { roomId } = intent.action.request;
+  const hasDiary = args.board.shadowSlots
+    .filter((slot) => slot.roomId === roomId)
+    .flatMap((slot) => args.story.slots[slot.shadowId] ?? [])
+    .some((tileId) => requireTile(tileId).category === "diary");
+  const cameraResult: CameraUseResultView = {
+    roomId,
+    roomName: roomName(roomId),
+    hasDiary,
+    message: hasDiary
+      ? "该房间当前 Shadow 中至少存在一张 Diary tile。"
+      : "该房间当前 Shadow 中没有 Diary tile。",
+  };
+  const result = oneShotVisitorItemResult({
+    story: args.story,
+    playerId: intent.playerId,
+    cardId: "V04",
+    pendingUseId: args.pendingUseId,
+    actionId: args.actionId,
+    turnId: args.turnId,
+    gameRound: args.gameRound,
+    usedAt: args.usedAt,
+    cameraResult,
+    message:
+      "Camera 已成功使用。结果只发送给你，不包含 Diary 编号、Shadow、数量、叠放顺序或其他板块内容。",
+  });
+  args.story.pendingVisitorItemUse = {
+    pendingUseId: args.pendingUseId,
+    playerId: intent.playerId,
+    cardId: "V04",
+    declarationActionId: intent.actionId,
+    status: "resolved",
+    request: { kind: "camera", roomId },
+    trueAnswer: null,
+    submittedAnswer: null,
+    wasLie: null,
+    answeredByActionId: null,
+    result,
+  };
+  return result;
+}
+
+/**
+ * V05 返回 Shadow 当前数组的稳定顺序，并且只读检查。发现敌人不会调用
+ * Peek、死亡或 Hakobito 转换流程。
+ */
+export function resolveFlashlightVisitorItemUse(args: {
+  board: BoardState;
+  story: StoryState;
+  pendingUseId: string;
+  actionId: string;
+  turnId: string;
+  gameRound: number;
+  usedAt: number;
+}): VisitorItemUseResultView {
+  const intent = requireVisitorActionIntent(args.story);
+  if (
+    intent.action.type !== "useVisitorItem" ||
+    intent.action.cardId !== "V05" ||
+    intent.action.request.kind !== "flashlight"
+  ) {
+    throw new RuleError(
+      "VISITOR_ITEM_ACTION_NOT_DECLARED",
+      "当前没有可结算的 Flashlight 声明。",
+    );
+  }
+  const { shadowId } = intent.action.request;
+  const shadow = args.board.shadowSlots.find(
+    (slot) => slot.shadowId === shadowId,
+  );
+  const currentRoomId =
+    args.board.positions[intent.playerId] ?? null;
+  if (
+    !shadow ||
+    !currentRoomId ||
+    shadow.roomId !== currentRoomId ||
+    (args.story.slots[shadowId] ?? []).length === 0
+  ) {
+    throw new RuleError(
+      "FLASHLIGHT_SHADOW_INVALID",
+      "Flashlight 的目标 Shadow 已不在使用者当前房间，或已经为空。",
+    );
+  }
+  const inspectedTiles = (args.story.slots[shadowId] ?? []).map(
+    (tileId) => ({
+      ...publicTile(requireTile(tileId)),
+      faceUp: isTileFaceUp(args.story, tileId),
+    }),
+  );
+  const enemyDetected = inspectedTiles.some(
+    (tile) =>
+      tile.category === "hako-onna" ||
+      tile.category === "hakobito",
+  );
+  const flashlightResult: FlashlightUseResultView = {
+    shadowId,
+    roomId: shadow.roomId,
+    roomName: roomName(shadow.roomId),
+    inspectedTiles,
+    enemyDetected,
+    message: enemyDetected
+      ? "发现敌人板块。你不会死亡，不会生成 Hakobito；本次物品主行动立即结束，仍可在规则允许时执行免费行动。"
+      : "该 Shadow 的全部叠放板块已按稳定顺序返回，仅你可见。",
+  };
+  const result = oneShotVisitorItemResult({
+    story: args.story,
+    playerId: intent.playerId,
+    cardId: "V05",
+    pendingUseId: args.pendingUseId,
+    actionId: args.actionId,
+    turnId: args.turnId,
+    gameRound: args.gameRound,
+    usedAt: args.usedAt,
+    flashlightResult,
+    message:
+      "Flashlight 已成功使用；未触发板块效果，也未改变板块、Shadow、朝向或 Empty。",
+  });
+  args.story.pendingVisitorItemUse = {
+    pendingUseId: args.pendingUseId,
+    playerId: intent.playerId,
+    cardId: "V05",
+    declarationActionId: intent.actionId,
+    status: "resolved",
+    request: { kind: "flashlight", shadowId },
+    trueAnswer: null,
+    submittedAnswer: null,
+    wasLie: null,
+    answeredByActionId: null,
+    result,
+  };
+  return result;
+}
+
+/** V06 只移除当前房间相连的真实 Door Barrier，不触碰 P03 历史计数。 */
+export function resolveCrowbarVisitorItemUse(args: {
+  board: BoardState;
+  story: StoryState;
+  powers: PowerState;
+  pendingUseId: string;
+  actionId: string;
+  turnId: string;
+  gameRound: number;
+  usedAt: number;
+}): VisitorItemUseResultView {
+  const intent = requireVisitorActionIntent(args.story);
+  if (
+    intent.action.type !== "useVisitorItem" ||
+    intent.action.cardId !== "V06" ||
+    intent.action.request.kind !== "crowbar"
+  ) {
+    throw new RuleError(
+      "VISITOR_ITEM_ACTION_NOT_DECLARED",
+      "当前没有可结算的 Crowbar 声明。",
+    );
+  }
+  const currentRoomId = args.board.positions[intent.playerId];
+  const barrier = args.powers.doorBarrier;
+  if (
+    !currentRoomId ||
+    !barrier ||
+    (barrier.fromRoomId !== currentRoomId &&
+      barrier.toRoomId !== currentRoomId)
+  ) {
+    throw new RuleError(
+      "CROWBAR_BARRIER_UNAVAILABLE",
+      "当前房间连接上没有 Door Barrier；Crowbar、主动作与 Barrier 状态均未改变。",
+    );
+  }
+  const removedBarrier = structuredClone(barrier);
+  args.powers.doorBarrier = null;
+  const crowbarResult: CrowbarUseResultView = {
+    removedBarrier,
+    message: `Crowbar 已移除 ${roomName(
+      removedBarrier.fromRoomId,
+    )} ↔ ${roomName(removedBarrier.toRoomId)} 之间的 Door Barrier。`,
+  };
+  const result = oneShotVisitorItemResult({
+    story: args.story,
+    playerId: intent.playerId,
+    cardId: "V06",
+    pendingUseId: args.pendingUseId,
+    actionId: args.actionId,
+    turnId: args.turnId,
+    gameRound: args.gameRound,
+    usedAt: args.usedAt,
+    crowbarResult,
+    message:
+      "Crowbar 已成功移除相邻 Door Barrier；P03 的历史激活回合与连续回合限制保持不变。",
+  });
+  args.story.pendingVisitorItemUse = {
+    pendingUseId: args.pendingUseId,
+    playerId: intent.playerId,
+    cardId: "V06",
+    declarationActionId: intent.actionId,
+    status: "resolved",
+    request: { kind: "crowbar" },
+    trueAnswer: null,
+    submittedAnswer: null,
+    wasLie: null,
+    answeredByActionId: null,
+    result,
+  };
+  return result;
+}
+
+function oneShotVisitorItemResult(args: {
+  story: StoryState;
+  playerId: string;
+  cardId: "V04" | "V05" | "V06";
+  pendingUseId: string;
+  actionId: string;
+  turnId: string;
+  gameRound: number;
+  usedAt: number;
+  cameraResult?: CameraUseResultView;
+  flashlightResult?: FlashlightUseResultView;
+  crowbarResult?: CrowbarUseResultView;
+  message: string;
+}): VisitorItemUseResultView {
+  const cards = args.story.visitorItemCards[args.playerId] ?? [];
+  if (!cards.includes(args.cardId)) {
+    throw new RuleError(
+      "VISITOR_ITEM_NOT_OWNED",
+      "只能使用自己当前持有的一次性 Visitor Item card。",
+    );
+  }
+  if (
+    args.story.visitorItemsOutOfPlay.some(
+      (record) => record.cardId === args.cardId,
+    )
+  ) {
+    throw new RuleError(
+      "VISITOR_ITEM_ALREADY_OUT_OF_PLAY",
+      "该一次性 Visitor Item card 已经移出游戏。",
+    );
+  }
+  args.story.visitorItemCards[args.playerId] = cards.filter(
+    (cardId) => cardId !== args.cardId,
+  );
+  args.story.visitorItemsOutOfPlay.push({
+    cardId: args.cardId,
+    ownerPlayerId: args.playerId,
+    actionId: args.actionId,
+    turnId: args.turnId,
+    gameRound: args.gameRound,
+    usedAt: args.usedAt,
+  });
+  const card = visitorItemCardSnapshot(args.cardId);
+  const result: VisitorItemUseResultView = {
+    pendingUseId: args.pendingUseId,
+    cardId: args.cardId,
+    cardName:
+      card.houseRule?.houseRuleName ??
+      card.officialName ??
+      args.cardId,
+    status: "resolved",
+    viewedPower: null,
+    answer: null,
+    timeOfDespairOutcome: null,
+    ventriloquistResult: null,
+    suitcaseResult: null,
+    cameraResult: args.cameraResult ?? null,
+    flashlightResult: args.flashlightResult ?? null,
+    crowbarResult: args.crowbarResult ?? null,
+    message: args.message,
+  };
+  assertUniqueStoryObjectState(args.story);
   return result;
 }
 
@@ -1682,6 +2108,9 @@ export function resolveVentriloquistDollInspection(args: {
     timeOfDespairOutcome: null,
     ventriloquistResult: publicResult,
     suitcaseResult: null,
+    cameraResult: null,
+    flashlightResult: null,
+    crowbarResult: null,
     message: publicResult.message,
   };
   args.story.pendingVisitorItemUse = {
@@ -1770,6 +2199,9 @@ export function submitVisitorItemAnswer(args: {
   }
   if (
     pending.cardId === "V01" ||
+    pending.cardId === "V04" ||
+    pending.cardId === "V05" ||
+    pending.cardId === "V06" ||
     pending.cardId === "V07" ||
     pending.cardId === "V10" ||
     args.answer.kind !== expectedAnswerKind(pending.cardId)
@@ -1797,6 +2229,9 @@ export function submitVisitorItemAnswer(args: {
     timeOfDespairOutcome: null,
     ventriloquistResult: null,
     suitcaseResult: null,
+    cameraResult: null,
+    flashlightResult: null,
+    crowbarResult: null,
     message:
       pending.cardId === "V02"
         ? "Dowsing Rod 问答已结算。楼层回答只发送给使用者。"
@@ -1824,6 +2259,9 @@ export function visitorItemQuestionView(args: {
     !pending ||
     pending.status !== "awaiting_hako_answer" ||
     pending.cardId === "V01" ||
+    pending.cardId === "V04" ||
+    pending.cardId === "V05" ||
+    pending.cardId === "V06" ||
     pending.cardId === "V07" ||
     pending.cardId === "V10" ||
     args.viewerId !== args.hakoPlayerId
@@ -2288,6 +2726,9 @@ export function visitorItemCardSnapshot(
     officialText: card.officialText,
     group: card.group,
     verification: card.verification,
+    ...(card.houseRule
+      ? { houseRule: structuredClone(card.houseRule) }
+      : {}),
   };
 }
 
@@ -4791,6 +5232,7 @@ export function assertUniqueStoryObjectState(story: StoryState): void {
     ...Object.values(story.visitorItemCards).flat(),
     ...story.unusedVisitorItemCardIds,
     ...story.suitcaseShadows.map((suitcase) => suitcase.cardId),
+    ...story.visitorItemsOutOfPlay.map((record) => record.cardId),
     ...(story.hakoStolenItem?.kind === "visitor-item"
       ? [story.hakoStolenItem.cardId]
       : []),
@@ -4806,9 +5248,26 @@ export function assertUniqueStoryObjectState(story: StoryState): void {
   for (const cardId of visitorItemCardIds) {
     visitorItemCardSnapshot(cardId);
   }
+  if (
+    new Set(
+      story.visitorItemsOutOfPlay.map((record) => record.cardId),
+    ).size !== story.visitorItemsOutOfPlay.length ||
+    story.visitorItemsOutOfPlay.some(
+      (record) =>
+        record.cardId !== "V04" &&
+        record.cardId !== "V05" &&
+        record.cardId !== "V06",
+    )
+  ) {
+    throw new RuleError(
+      "DUPLICATE_VISITOR_ITEM_OUT_OF_PLAY_STATE",
+      "一次性 Visitor Item card 只能登记一次，且仅限 V04–V06。",
+    );
+  }
   const heldOrStolenCardIds = [
     ...Object.values(story.visitorItemCards).flat(),
     ...story.suitcaseShadows.map((suitcase) => suitcase.cardId),
+    ...story.visitorItemsOutOfPlay.map((record) => record.cardId),
     ...(story.hakoStolenItem?.kind === "visitor-item"
       ? [story.hakoStolenItem.cardId]
       : []),
@@ -5002,6 +5461,7 @@ function visitorItemCard(
   officialText: string | null,
   group: VisitorItemCardGroup,
   verification: VisitorItemCardVerification = "confirmed",
+  privateHouseRule: VisitorItemHouseRule | null = null,
 ): VisitorItemCardDefinition {
   return {
     id,
@@ -5010,6 +5470,20 @@ function visitorItemCard(
     officialText,
     group,
     verification,
+    houseRule: privateHouseRule,
+  };
+}
+
+function houseRule(
+  houseRuleName: string,
+  houseRuleText: string,
+): VisitorItemHouseRule {
+  return {
+    houseRuleName,
+    houseRuleText,
+    houseRuleVersion: "0.1",
+    houseRuleApproval: "user-confirmed",
+    source: "private-house-rule",
   };
 }
 

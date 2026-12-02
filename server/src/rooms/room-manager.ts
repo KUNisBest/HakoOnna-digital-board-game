@@ -181,6 +181,9 @@ import {
   recordStrangeCharmOutOfPlay,
   resolveP08MyDearMary,
   resolveLetterFromBlackDreamVisitorItemUse,
+  resolveCameraVisitorItemUse,
+  resolveCrowbarVisitorItemUse,
+  resolveFlashlightVisitorItemUse,
   respondToFreeActionOffer,
   resolvePendingPeek,
   resolveP07Steal,
@@ -205,6 +208,7 @@ import {
   useFireExtinguisher,
   validateVisitorItemUseRequest,
   visitorActionView,
+  visitorItemCardSnapshot,
   visitorItemCards,
   visitorItemQuestionView,
   v10InspectionView,
@@ -2912,6 +2916,7 @@ export class RoomManager {
         request: action.request,
         hand: powers.hand,
         setPowers: powers.setPowers,
+        doorBarrier: powers.doorBarrier,
         hasOtherVisitorInRoom: this.#hasOtherVisitorInRoom(
           board,
           playerId,
@@ -3370,6 +3375,7 @@ export class RoomManager {
       request: intent.action.request,
       hand: nextPowers.hand,
       setPowers: nextPowers.setPowers,
+      doorBarrier: nextPowers.doorBarrier,
       hasOtherVisitorInRoom: this.#hasOtherVisitorInRoom(
         nextBoard,
         playerId,
@@ -3420,7 +3426,70 @@ export class RoomManager {
     }
 
     const pendingUseId = randomUUID();
-    if (intent.action.cardId === "V11") {
+    if (intent.action.cardId === "V04") {
+      resolveCameraVisitorItemUse({
+        board: nextBoard,
+        story: nextStory,
+        pendingUseId,
+        actionId,
+        turnId: nextGame.visitorTurnId,
+        gameRound: nextGame.round,
+        usedAt: this.#now(),
+      });
+      markVisitorActionResolved(nextStory);
+      nextBoard.mainActionUsed = true;
+      nextGame.phase = "VISITOR_MAIN_ACTION";
+      this.#appendLog(
+        room,
+        `${player.displayName} 使用了私人房规 Camera；房间扫描结果只发送给使用者。`,
+      );
+    } else if (intent.action.cardId === "V05") {
+      const result = resolveFlashlightVisitorItemUse({
+        board: nextBoard,
+        story: nextStory,
+        pendingUseId,
+        actionId,
+        turnId: nextGame.visitorTurnId,
+        gameRound: nextGame.round,
+        usedAt: this.#now(),
+      });
+      markVisitorActionResolved(nextStory);
+      nextBoard.mainActionUsed = true;
+      nextGame.phase = "VISITOR_MAIN_ACTION";
+      this.#appendLog(
+        room,
+        `${player.displayName} 使用了私人房规 Flashlight，私密查看了当前房间的一个 Shadow。`,
+      );
+    } else if (intent.action.cardId === "V06") {
+      const result = resolveCrowbarVisitorItemUse({
+        board: nextBoard,
+        story: nextStory,
+        powers: nextPowers,
+        pendingUseId,
+        actionId,
+        turnId: nextGame.visitorTurnId,
+        gameRound: nextGame.round,
+        usedAt: this.#now(),
+      });
+      markVisitorActionResolved(nextStory);
+      nextBoard.mainActionUsed = true;
+      nextGame.phase = "VISITOR_MAIN_ACTION";
+      const removed = result.crowbarResult?.removedBarrier;
+      this.#appendLog(
+        room,
+        `${player.displayName} 使用私人房规 Crowbar 移除了 ${
+          removed
+            ? `${roomName(removed.fromRoomId)} ↔ ${roomName(
+                removed.toRoomId,
+              )} 之间的 `
+            : ""
+        }Door Barrier。`,
+      );
+      this.#appendLog(
+        room,
+        "Door Barrier 已从公开地图移除；P03 的历史激活回合和连续回合限制没有改变。",
+      );
+    } else if (intent.action.cardId === "V11") {
       const result = resolveSuitcaseVisitorItemUse({
         board: nextBoard,
         story: nextStory,
@@ -4529,22 +4598,45 @@ export class RoomManager {
     >,
   ): void {
     const name = this.#requirePlayer(room, playerId).displayName;
+    const card = visitorItemCardSnapshot(action.cardId);
     const cardName =
-      action.cardId === "V01"
-        ? "Smartphone"
-        : action.cardId === "V02"
-          ? "Dowsing Rod"
-          : action.cardId === "V03"
-            ? "Ouija Board"
-            : action.cardId === "V07"
-              ? "Letter from the Black Dream"
-              : action.cardId === "V10"
-                ? "Ventriloquist Doll"
-                : "Suitcase";
+      card.houseRule?.houseRuleName ??
+      card.officialName ??
+      action.cardId;
+    const privateHouseRule = card.houseRule ? "（私人房规）" : "";
     if (action.request.kind === "ouija-board") {
       this.#appendLog(
         room,
         `${name} 声明使用 Ouija Board 并询问 ${roomName(action.request.roomId)}。`,
+      );
+      return;
+    }
+    if (action.request.kind === "camera") {
+      this.#appendLog(
+        room,
+        `${name} 声明使用 ${cardName}${privateHouseRule} 检查 ${roomName(
+          action.request.roomId,
+        )}；扫描结果只发送给使用者。`,
+      );
+      return;
+    }
+    if (action.request.kind === "flashlight") {
+      const roomId = room.board?.positions[playerId] ?? "";
+      this.#appendLog(
+        room,
+        `${name} 声明使用 ${cardName}${privateHouseRule} 检查 ${
+          roomId ? roomName(roomId) : "当前房间"
+        } 的一个 Shadow；具体板块内容只发送给使用者。`,
+      );
+      return;
+    }
+    if (action.request.kind === "crowbar") {
+      const roomId = room.board?.positions[playerId] ?? "";
+      this.#appendLog(
+        room,
+        `${name} 声明使用 ${cardName}${privateHouseRule} 移除 ${
+          roomId ? roomName(roomId) : "当前房间"
+        } 相邻的 Door Barrier。`,
       );
       return;
     }
@@ -4610,6 +4702,7 @@ export class RoomManager {
     if (!room.game || !room.board || !room.story || !room.powers) {
       return null;
     }
+    const story = room.story;
     const viewer = this.#requirePlayer(room, viewerId);
     if (
       viewer.role !== "visitor" ||
@@ -4641,6 +4734,24 @@ export class RoomManager {
       room.story.emptyTileIds.length > 0 &&
       room.story.suitcaseShadows.length === 0;
     const v10RoomIds = publicBoardRooms().map((entry) => entry.roomId);
+    const cameraRoomIds = owns("V04") ? [...v10RoomIds] : [];
+    const currentRoomId = room.board.positions[viewerId] ?? null;
+    const flashlightShadowIds = owns("V05")
+      ? room.board.shadowSlots
+          .filter(
+            (slot) =>
+              slot.roomId === currentRoomId &&
+              (story.slots[slot.shadowId] ?? []).length > 0,
+          )
+          .map((slot) => slot.shadowId)
+      : [];
+    const crowbarBarrier = room.powers.doorBarrier;
+    const crowbarAvailable =
+      owns("V06") &&
+      currentRoomId !== null &&
+      crowbarBarrier !== null &&
+      (crowbarBarrier.fromRoomId === currentRoomId ||
+        crowbarBarrier.toRoomId === currentRoomId);
     return {
       cards: [
         {
@@ -4675,6 +4786,32 @@ export class RoomManager {
                 : "必须至少有一名其他存活访客与你同房。",
         },
         {
+          cardId: "V04",
+          canUse: owns("V04") && cameraRoomIds.length > 0,
+          reason: !owns("V04")
+            ? "你没有 Camera。"
+            : "选择一个公开房间，仅返回该房间当前是否有 Diary。",
+        },
+        {
+          cardId: "V05",
+          canUse:
+            owns("V05") && flashlightShadowIds.length > 0,
+          reason: !owns("V05")
+            ? "你没有 Flashlight。"
+            : flashlightShadowIds.length > 0
+              ? "选择当前房间中一个有板块的 Shadow，私密查看完整叠放。"
+              : "当前房间没有可检查的有板块 Shadow。",
+        },
+        {
+          cardId: "V06",
+          canUse: crowbarAvailable,
+          reason: !owns("V06")
+            ? "你没有 Crowbar。"
+            : crowbarAvailable
+              ? "移除与当前房间相连的 Door Barrier。"
+              : "当前房间连接上没有 Door Barrier。",
+        },
+        {
           cardId: "V07",
           canUse: owns("V07"),
           reason: !owns("V07")
@@ -4707,8 +4844,14 @@ export class RoomManager {
         ? publicBoardRooms().map((entry) => entry.roomId)
         : [],
       ventriloquistRoomIds: owns("V10") ? v10RoomIds : [],
+      cameraRoomIds,
+      flashlightShadowIds,
+      crowbarAvailable,
+      crowbarBarrier: crowbarAvailable
+        ? structuredClone(crowbarBarrier)
+        : null,
       message:
-        "V01–V03、V07、V10 与 V11 使用会先公开声明；箱女可在中断链结束后重新校验。",
+        "V01–V07、V10 与 V11 使用会先公开声明；V04–V06 为私人房规。箱女可在中断链结束后重新校验。",
     };
   }
 
@@ -6796,20 +6939,30 @@ function visitorDeclarationSignature(
   if (action.type === "useStoryItem") {
     return `use-story-item:${action.itemId}:${action.target.slot}`;
   }
-  const request =
-    action.request.kind === "smartphone-set-power"
-      ? `set-power:${action.request.slot}`
-      : action.request.kind === "smartphone-hand"
-        ? `hand:${action.request.position}`
-        : action.request.kind === "ouija-board"
-          ? `ouija:${action.request.roomId}`
-          : action.request.kind === "dowsing-rod"
-            ? "dowsing-rod"
-            : action.request.kind === "letter-from-black-dream"
-              ? "letter-from-black-dream"
-              : action.request.kind === "ventriloquist-doll"
-                ? `ventriloquist:${action.request.roomId}`
-                : "suitcase";
+  const request = (() => {
+    switch (action.request.kind) {
+      case "smartphone-set-power":
+        return `set-power:${action.request.slot}`;
+      case "smartphone-hand":
+        return `hand:${action.request.position}`;
+      case "ouija-board":
+        return `ouija:${action.request.roomId}`;
+      case "camera":
+        return `camera:${action.request.roomId}`;
+      case "flashlight":
+        return `flashlight:${action.request.shadowId}`;
+      case "crowbar":
+        return "crowbar";
+      case "dowsing-rod":
+        return "dowsing-rod";
+      case "letter-from-black-dream":
+        return "letter-from-black-dream";
+      case "ventriloquist-doll":
+        return `ventriloquist:${action.request.roomId}`;
+      case "suitcase":
+        return "suitcase";
+    }
+  })();
   return `use-visitor-item:${action.cardId}:${request}`;
 }
 

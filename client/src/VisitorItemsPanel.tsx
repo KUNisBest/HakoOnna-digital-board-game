@@ -36,6 +36,10 @@ export function VisitorItemsPanel({
     "set-left" | "set-right" | `hand-${number}` | null
   >(null);
   const [ouijaRoomId, setOuijaRoomId] = useState<string | null>(null);
+  const [cameraRoomId, setCameraRoomId] = useState<string | null>(null);
+  const [flashlightShadowId, setFlashlightShadowId] = useState<string | null>(
+    null,
+  );
   const [v10RoomId, setV10RoomId] = useState<string | null>(null);
   const [strangeCharmSlot, setStrangeCharmSlot] = useState<
     "left" | "right" | null
@@ -48,6 +52,8 @@ export function VisitorItemsPanel({
     setSelectedCardId(null);
     setSmartphoneSource(null);
     setOuijaRoomId(null);
+    setCameraRoomId(null);
+    setFlashlightShadowId(null);
     setV10RoomId(null);
     setStrangeCharmSlot(null);
   }, [snapshot.revision]);
@@ -59,6 +65,9 @@ export function VisitorItemsPanel({
           card.id === "V01" ||
           card.id === "V02" ||
           card.id === "V03" ||
+          card.id === "V04" ||
+          card.id === "V05" ||
+          card.id === "V06" ||
           card.id === "V07" ||
           card.id === "V10" ||
           card.id === "V11",
@@ -78,6 +87,20 @@ export function VisitorItemsPanel({
         availability?.ventriloquistRoomIds.includes(room.roomId),
       ) ?? [],
     [availability?.ventriloquistRoomIds, snapshot.board?.rooms],
+  );
+  const cameraRooms = useMemo(
+    () =>
+      snapshot.board?.rooms.filter((room) =>
+        availability?.cameraRoomIds.includes(room.roomId),
+      ) ?? [],
+    [availability?.cameraRoomIds, snapshot.board?.rooms],
+  );
+  const flashlightShadows = useMemo(
+    () =>
+      snapshot.board?.shadows.filter((shadow) =>
+        availability?.flashlightShadowIds.includes(shadow.shadowId),
+      ) ?? [],
+    [availability?.flashlightShadowIds, snapshot.board?.shadows],
   );
   const inspection = snapshot.v10Inspection;
   const publicV10Result = snapshot.lastV10Result;
@@ -102,6 +125,8 @@ export function VisitorItemsPanel({
     selectedCardId,
     smartphoneSource,
     ouijaRoomId,
+    cameraRoomId,
+    flashlightShadowId,
     v10RoomId,
   });
 
@@ -139,19 +164,53 @@ export function VisitorItemsPanel({
                     );
                     setSmartphoneSource(null);
                     setOuijaRoomId(null);
+                    setCameraRoomId(null);
+                    setFlashlightShadowId(null);
                     setV10RoomId(null);
                   }}
                 >
-                  <img
-                    src={visitorItemCardAsset(card.id)}
-                    alt={`${card.officialName ?? card.id} 正面`}
-                  />
+                  {visitorItemCardAsset(card.id) ? (
+                    <img
+                      src={visitorItemCardAsset(card.id)}
+                      alt={`${
+                        card.houseRule?.houseRuleName ??
+                        card.officialName ??
+                        card.id
+                      } 正面`}
+                    />
+                  ) : (
+                    <div
+                      className="visitor-item-card-placeholder"
+                      role="img"
+                      aria-label={`${
+                        card.houseRule?.houseRuleName ?? card.id
+                      } 私人房规占位卡`}
+                    >
+                      <span>{card.id}</span>
+                      <strong>PRIVATE HOUSE RULE</strong>
+                      <em>美术待制作 · CSS 占位</em>
+                    </div>
+                  )}
                   <span className="visitor-item-card-copy">
                     <small>
                       {card.id} · VISITOR ITEM
-                      {card.id === "V11" ? " · ONCE ONLY" : ""}
+                      {card.id === "V11" ||
+                      card.id === "V04" ||
+                      card.id === "V05" ||
+                      card.id === "V06"
+                        ? " · ONCE ONLY"
+                        : ""}
                     </small>
-                    <strong>{card.officialName ?? card.id}</strong>
+                    {card.houseRule ? (
+                      <b className="private-house-rule-badge">
+                        私人房规 · v{card.houseRule.houseRuleVersion}
+                      </b>
+                    ) : null}
+                    <strong>
+                      {card.houseRule?.houseRuleName ??
+                        card.officialName ??
+                        card.id}
+                    </strong>
                     <em>{option?.reason ?? "当前不可使用。"}</em>
                   </span>
                 </button>
@@ -242,6 +301,99 @@ export function VisitorItemsPanel({
             </div>
           ) : null}
 
+          {selectedCardId === "V04" ? (
+            <div className="visitor-item-target">
+              <p className="eyebrow">CAMERA · 选择一个公开房间</p>
+              <p className="visitor-item-v10-boundary">
+                服务器只返回该房间当前是否至少有一张 Diary；不会返回编号、
+                Shadow、数量、叠放顺序或其他板块类型。
+              </p>
+              <div className="visitor-item-room-grid">
+                {cameraRooms.map((room) => (
+                  <button
+                    key={room.roomId}
+                    type="button"
+                    className={
+                      cameraRoomId === room.roomId ? "selected" : ""
+                    }
+                    aria-pressed={cameraRoomId === room.roomId}
+                    onClick={() => setCameraRoomId(room.roomId)}
+                  >
+                    <strong>{room.name}</strong>
+                    <span>{room.subtitle}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {selectedCardId === "V05" ? (
+            <div className="visitor-item-target">
+              <p className="eyebrow">FLASHLIGHT · 当前房间 Shadow</p>
+              <p className="visitor-item-v10-boundary">
+                返回该 Shadow 当前全部叠放板块，保持真实顺序。不会触发板块效果、
+                改变朝向或让其他玩家获知内容。发现敌人不会死亡，但本次主行动结束。
+              </p>
+              <div className="visitor-item-target-grid">
+                {flashlightShadows.map((shadow, index) => (
+                  <button
+                    key={shadow.shadowId}
+                    type="button"
+                    className={
+                      flashlightShadowId === shadow.shadowId
+                        ? "selected"
+                        : ""
+                    }
+                    aria-pressed={
+                      flashlightShadowId === shadow.shadowId
+                    }
+                    onClick={() =>
+                      setFlashlightShadowId(shadow.shadowId)
+                    }
+                  >
+                    <strong>
+                      {shadow.label ?? `Shadow ${index + 1}`}
+                    </strong>
+                    <span>包含板块 · 点击选择私密查看</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {selectedCardId === "V06" ? (
+            <div className="visitor-item-target">
+              <p className="eyebrow">CROWBAR · 相邻 Door Barrier</p>
+              {availability?.crowbarBarrier ? (
+                <p className="visitor-item-question-preview">
+                  即将移除：
+                  <strong>
+                    {
+                      snapshot.board?.rooms.find(
+                        (room) =>
+                          room.roomId ===
+                          availability.crowbarBarrier?.fromRoomId,
+                      )?.name
+                    }{" "}
+                    ↔{" "}
+                    {
+                      snapshot.board?.rooms.find(
+                        (room) =>
+                          room.roomId ===
+                          availability.crowbarBarrier?.toRoomId,
+                      )?.name
+                    }
+                  </strong>
+                  。不需要、也不允许客户端提交 linkId。
+                </p>
+              ) : (
+                <p className="visitor-item-question-preview">
+                  当前房间连接上没有 Door Barrier，V06 不能使用。
+                </p>
+              )}
+            </div>
+          ) : null}
+
           {selectedCardId === "V07" ? (
             <p className="visitor-item-question-preview">
               官方效果：
@@ -301,6 +453,14 @@ export function VisitorItemsPanel({
                   ? "先选择 Set Power 位置或一张不公开的手牌位置。"
                   : selectedCardId === "V03" && !ouijaRoomId
                     ? "先选择一个公开房间。"
+                    : selectedCardId === "V04" && !cameraRoomId
+                      ? "先选择一个公开房间。"
+                      : selectedCardId === "V05" &&
+                          !flashlightShadowId
+                        ? "先选择当前房间中一个有板块的 Shadow。"
+                        : selectedCardId === "V06" &&
+                            !availability?.crowbarAvailable
+                          ? "当前房间连接上没有可移除的 Door Barrier。"
                     : selectedCardId === "V10" && !v10RoomId
                       ? "先选择一个公开房间。"
                       : "确认后只进入公开声明；箱女结束中断链后，服务器重新校验并结算。"}
@@ -466,7 +626,86 @@ export function VisitorItemsPanel({
             <p className="eyebrow">VISITOR ITEM RESULT · 仅你可见</p>
             <h3>{result.cardName}</h3>
             <p>{result.message}</p>
-            {result.answer ? (
+            {result.cameraResult ? (
+              <strong
+                className={`visitor-item-answer${
+                  result.cameraResult.hasDiary ? " affirmative" : ""
+                }`}
+              >
+                {result.cameraResult.hasDiary ? "有 Diary" : "没有 Diary"}
+              </strong>
+            ) : null}
+            {result.flashlightResult ? (
+              <div className="flashlight-result">
+                <div className="flashlight-result-summary">
+                  <span>
+                    {result.flashlightResult.roomName} ·{" "}
+                    {result.flashlightResult.shadowId}
+                  </span>
+                  <strong>
+                    {result.flashlightResult.enemyDetected
+                      ? "发现敌人 · 你不会死亡"
+                      : `检查到 ${result.flashlightResult.inspectedTiles.length} 张板块`}
+                  </strong>
+                </div>
+                <div className="flashlight-tile-grid">
+                  {result.flashlightResult.inspectedTiles.map(
+                    (tile, index) => (
+                      <article key={`${tile.id}-${index}`}>
+                        {storyTileFrontAsset(tile.id) ? (
+                          <img
+                            src={storyTileFrontAsset(tile.id) ?? undefined}
+                            alt={`${tile.displayName} 正面`}
+                          />
+                        ) : null}
+                        <div>
+                          <small>
+                            STACK {index + 1} ·{" "}
+                            {tile.faceUp ? "正面" : "背面"}
+                          </small>
+                          <strong>{tile.displayName}</strong>
+                          <span>
+                            {tile.category} · {tile.id}
+                          </span>
+                        </div>
+                      </article>
+                    ),
+                  )}
+                </div>
+                {result.flashlightResult.enemyDetected ? (
+                  <p className="flashlight-danger-note">
+                    发现敌人不会死亡、不会生成 Hakobito；本次物品主行动立即结束，
+                    仍可在规则允许时执行免费行动。
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+            {result.crowbarResult ? (
+              <div className="crowbar-result">
+                <span>已移除 Door Barrier</span>
+                <strong>
+                  {
+                    snapshot.board?.rooms.find(
+                      (room) =>
+                        room.roomId ===
+                        result.crowbarResult?.removedBarrier.fromRoomId,
+                    )?.name
+                  }{" "}
+                  ↔{" "}
+                  {
+                    snapshot.board?.rooms.find(
+                      (room) =>
+                        room.roomId ===
+                        result.crowbarResult?.removedBarrier.toRoomId,
+                    )?.name
+                  }
+                </strong>
+              </div>
+            ) : null}
+            {result.answer &&
+            !result.cameraResult &&
+            !result.flashlightResult &&
+            !result.crowbarResult ? (
               <strong className="visitor-item-answer">
                 {answerLabel(result.answer)}
               </strong>
@@ -589,6 +828,8 @@ function buildRequest(args: {
     | `hand-${number}`
     | null;
   ouijaRoomId: string | null;
+  cameraRoomId: string | null;
+  flashlightShadowId: string | null;
   v10RoomId: string | null;
 }): VisitorItemUseRequest | null {
   if (args.selectedCardId === "V01") {
@@ -611,6 +852,18 @@ function buildRequest(args: {
   }
   if (args.selectedCardId === "V03" && args.ouijaRoomId) {
     return { kind: "ouija-board", roomId: args.ouijaRoomId };
+  }
+  if (args.selectedCardId === "V04" && args.cameraRoomId) {
+    return { kind: "camera", roomId: args.cameraRoomId };
+  }
+  if (args.selectedCardId === "V05" && args.flashlightShadowId) {
+    return {
+      kind: "flashlight",
+      shadowId: args.flashlightShadowId,
+    };
+  }
+  if (args.selectedCardId === "V06") {
+    return { kind: "crowbar" };
   }
   if (args.selectedCardId === "V07") {
     return { kind: "letter-from-black-dream" };
