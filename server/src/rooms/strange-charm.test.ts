@@ -112,6 +112,7 @@ function createStrangeCharmRoom(options: {
         ? STRANGE_CHARM_TILE_ID
         : (tileIds[0] ?? ""),
     autoCompleteHakoStartSetup: true,
+    autoCompleteVisitorItemSetup: true,
     storyStateFactory: (board) => {
       const story = createStoryState(board, {
         shuffle: (values) => [...values],
@@ -132,7 +133,10 @@ function createStrangeCharmRoom(options: {
     },
     now: () => 1_800_001_100_000,
   });
-  const host = rooms.createRoom({ displayName: "护符访客" }, "str-a");
+  const host = rooms.createRoom(
+    { displayName: "护符访客", visitorItemPoolMode: "standard" },
+    "str-a",
+  );
   const second = rooms.joinRoom(
     { roomCode: ROOM_CODE, displayName: "旁观访客" },
     "str-b",
@@ -150,6 +154,9 @@ function createStrangeCharmRoom(options: {
   const story = storyState as unknown as StoryState;
   const powers = powerState as unknown as PowerState;
   const game = gameState as unknown as NoiseGameState;
+  delete story.visitorItemCards[host.session.playerId];
+  delete story.visitorItemCards[second.session.playerId];
+  delete story.visitorItemCards[third.session.playerId];
   detachStoryTile(story, STRANGE_CHARM_TILE_ID);
   story.carried[host.session.playerId] = [STRANGE_CHARM_TILE_ID];
   if (options.setLeft) {

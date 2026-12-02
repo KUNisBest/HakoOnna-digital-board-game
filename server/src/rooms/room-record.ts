@@ -1,4 +1,8 @@
-import type { PlayerRole, RoomStatus } from "@hako/shared";
+import type {
+  PlayerRole,
+  RoomStatus,
+  VisitorItemPoolMode,
+} from "@hako/shared";
 
 import type { BoardState } from "../game/board.ts";
 import type { PowerState } from "../game/powers.ts";
@@ -26,6 +30,7 @@ export interface RoomRecord {
   hostPlayerId: string;
   status: RoomStatus;
   revision: number;
+  visitorItemPoolMode: VisitorItemPoolMode;
   players: PlayerRecord[];
   game: NoiseGameState | null;
   board: BoardState | null;

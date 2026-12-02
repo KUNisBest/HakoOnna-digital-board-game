@@ -12,9 +12,14 @@ export const roomCodeSchema = z
   .toUpperCase()
   .regex(/^[A-Z2-9]{6}$/, "房间码必须是 6 位大写字母或数字。");
 
-export const createRoomPayloadSchema = z.object({
-  displayName: displayNameSchema,
-});
+export const createRoomPayloadSchema = z
+  .object({
+    displayName: displayNameSchema,
+    visitorItemPoolMode: z
+      .enum(["standard", "house-unused-pool"])
+      .default("house-unused-pool"),
+  })
+  .strict();
 
 export const joinRoomPayloadSchema = z.object({
   roomCode: roomCodeSchema,
@@ -68,6 +73,14 @@ const visitorItemCardIdSchema = z
   .string()
   .trim()
   .regex(/^V(?:0[1-9]|1[0-3])$/, "目标 Visitor Item card 无效。");
+const basicVisitorItemCardIdSchema = z.enum([
+  "V01",
+  "V02",
+  "V03",
+  "V04",
+  "V05",
+  "V06",
+]);
 const visitorItemActionCardIdSchema = z.enum([
   "V01",
   "V02",
@@ -280,6 +293,13 @@ export const visitorDeclaredActionSchema = z.discriminatedUnion("type", [
 ]);
 
 export const gameActionPayloadSchema = z.discriminatedUnion("type", [
+  z
+    .object({
+      type: z.literal("setup.visitorItem.choose"),
+      cardId: basicVisitorItemCardIdSchema,
+      actionId: actionIdSchema,
+    })
+    .strict(),
   z
     .object({
       type: z.literal("setup.safeCombination"),
@@ -674,7 +694,7 @@ export const gameActionPayloadSchema = z.discriminatedUnion("type", [
     .strict(),
 ]);
 
-export type CreateRoomPayload = z.infer<typeof createRoomPayloadSchema>;
+export type CreateRoomPayload = z.input<typeof createRoomPayloadSchema>;
 export type JoinRoomPayload = z.infer<typeof joinRoomPayloadSchema>;
 export type ReconnectPayload = z.infer<typeof reconnectPayloadSchema>;
 export type HakoMovePreviewPayload = z.infer<

@@ -42,6 +42,7 @@ function createVisitorItemRoom(options: {
     shufflePowers: <T>(values: T[]) => [...values],
     selectHakoOnna: (playerIds) => playerIds[2] ?? playerIds[0] ?? "",
     autoCompleteHakoStartSetup: true,
+    autoCompleteVisitorItemSetup: true,
     storyStateFactory: (board) => {
       const story = createStoryState(board, {
         shuffle: (values) => [...values],
@@ -59,7 +60,10 @@ function createVisitorItemRoom(options: {
     },
     now: () => 1_800_000_300_000,
   });
-  const host = rooms.createRoom({ displayName: "物品访客" }, "item-a");
+  const host = rooms.createRoom(
+    { displayName: "物品访客", visitorItemPoolMode: "standard" },
+    "item-a",
+  );
   const second = rooms.joinRoom(
     { roomCode: "ITEMS2", displayName: "同房访客" },
     "item-b",
@@ -72,6 +76,8 @@ function createVisitorItemRoom(options: {
   assert.ok(boardState);
   const story = storyState as unknown as StoryState;
   const powers = powerState as unknown as PowerState;
+  delete story.visitorItemCards[host.session.playerId];
+  delete story.visitorItemCards[second.session.playerId];
   story.visitorItemCards[host.session.playerId] = [
     ...(options.cards ?? ["V01", "V02", "V03"]),
   ];

@@ -85,6 +85,7 @@ test("Socket.IO room flow assigns roles, hides values, and resumes a seat", asyn
     shuffleStoryTiles: <T>(values: T[]) => [...values],
     selectHakoOnna: (playerIds) => playerIds[2] ?? playerIds[0] ?? "",
     autoCompleteHakoStartSetup: true,
+    autoCompleteVisitorItemSetup: true,
     allowLegacyUnannouncedVisitorActions: true,
     serveClient: false,
   });
@@ -110,7 +111,7 @@ test("Socket.IO room flow assigns roles, hides values, and resumes a seat", asyn
     const hostCreated = await emitAck<SessionResponse>(
       host,
       "room.create",
-      { displayName: "房主" },
+      { displayName: "房主", visitorItemPoolMode: "standard" },
     );
     assert.equal(hostCreated.ok, true);
     assert.ok(hostCreated.data);

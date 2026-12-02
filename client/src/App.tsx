@@ -46,6 +46,9 @@ import type {
   StoryTileSnapshot,
   VisitorDeclaredAction,
   VisitorItemCardSnapshot,
+  VisitorItemPoolMode,
+  VisitorItemSetupView,
+  VisitorItemTableEntryView,
 } from "@hako/shared";
 
 import { mapTileAsset } from "./mapAssets.ts";
@@ -76,6 +79,8 @@ export function App() {
   const [snapshot, setSnapshot] = useState<RoomSnapshot | null>(null);
   const [displayName, setDisplayName] = useState("");
   const [roomCode, setRoomCode] = useState("");
+  const [visitorItemPoolMode, setVisitorItemPoolMode] =
+    useState<VisitorItemPoolMode>("house-unused-pool");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [connectionNotice, setConnectionNotice] = useState("");
@@ -232,7 +237,7 @@ export function App() {
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     await withBusy(async () => {
-      const result = await createRoom(displayName);
+      const result = await createRoom(displayName, visitorItemPoolMode);
       adoptSession(result.session, result.snapshot);
     });
   }
@@ -410,6 +415,47 @@ export function App() {
           {error ? <p className="error-banner">{error}</p> : null}
 
           <form onSubmit={handleCreate}>
+            <fieldset className="setup-mode-picker">
+              <legend>未选 Visitor Item 处理</legend>
+              <label
+                className={
+                  visitorItemPoolMode === "house-unused-pool"
+                    ? "setup-mode-option selected"
+                    : "setup-mode-option"
+                }
+              >
+                <input
+                  type="radio"
+                  name="visitor-item-pool-mode"
+                  value="house-unused-pool"
+                  checked={visitorItemPoolMode === "house-unused-pool"}
+                  onChange={() => setVisitorItemPoolMode("house-unused-pool")}
+                />
+                <span>
+                  <strong>私人房规模式（默认）</strong>
+                  <small>未选 Visitor Item 保留为 V13 未使用牌池</small>
+                </span>
+              </label>
+              <label
+                className={
+                  visitorItemPoolMode === "standard"
+                    ? "setup-mode-option selected"
+                    : "setup-mode-option"
+                }
+              >
+                <input
+                  type="radio"
+                  name="visitor-item-pool-mode"
+                  value="standard"
+                  checked={visitorItemPoolMode === "standard"}
+                  onChange={() => setVisitorItemPoolMode("standard")}
+                />
+                <span>
+                  <strong>标准模式</strong>
+                  <small>未选 Visitor Item 移出游戏</small>
+                </span>
+              </label>
+            </fieldset>
             <button
               className="primary-button"
               type="submit"
@@ -747,6 +793,11 @@ export function App() {
               snapshot={snapshot}
               busy={busy}
               onAction={(action) => void handleAction(action)}
+            />
+
+            <VisitorItemTablePanel
+              entries={snapshot.visitorItemTable}
+              poolMode={snapshot.visitorItemPoolMode}
             />
 
             {snapshot.infraredGoggles ? (
@@ -1546,22 +1597,30 @@ function HakoSetupStage({
   const board = snapshot.board;
   const setup = snapshot.setup;
   const isHako = snapshot.you.role === "hako-onna";
+  const visitorSetup =
+    setup?.status === "visitor-items" ? setup : null;
   return (
     <section className="setup-stage">
       <div className="setup-heading">
         <p className="eyebrow">
           SETUP
-          {isHako && setup?.status === "hako"
+          {visitorSetup
+            ? ` · STEP ${visitorSetup.stepNumber} / ${visitorSetup.totalSteps}`
+            : isHako && setup?.status === "hako"
             ? ` · STEP ${setup.stepNumber} / ${setup.totalSteps}`
             : ""}
         </p>
         <h2>
-          {isHako && setup?.status === "hako"
+          {visitorSetup
+            ? "访客初始物品"
+            : isHako && setup?.status === "hako"
             ? setupStepLabel(setup.step)
             : "箱女正在秘密布置"}
         </h2>
         <p>
-          {isHako && setup?.status === "hako"
+          {visitorSetup
+            ? visitorSetup.message
+            : isHako && setup?.status === "hako"
             ? "设置只由服务器按顺序推进。当前步骤完成后才会出现下一步；所有选择都会在断线重连后恢复。"
             : "所有访客保持闭眼。这里只显示公开房间、GRUDGE、Shadow 位置名称和楼梯标记。"}
         </p>
@@ -1590,7 +1649,14 @@ function HakoSetupStage({
         </aside>
 
         <div className="setup-table">
-          {isHako && setup?.status === "hako" ? (
+          {visitorSetup ? (
+            <VisitorItemSetupPanel
+              key={visitorSetup.currentChooserPlayerId ?? "visitor-items"}
+              setup={visitorSetup}
+              busy={busy}
+              onAction={onAction}
+            />
+          ) : isHako && setup?.status === "hako" ? (
             <>
               <HakoSetupProgress current={setup.step} />
               <HakoSetupStepPanel
@@ -1646,8 +1712,165 @@ function HakoSetupStage({
   );
 }
 
+function VisitorItemSetupPanel({
+  setup,
+  busy,
+  onAction,
+}: {
+  setup: VisitorItemSetupView;
+  busy: boolean;
+  onAction: (action: GameActionPayload) => void;
+}) {
+  const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
+  const selectedCard =
+    setup.remainingCards.find((card) => card.id === selectedCardId) ?? null;
+  const poolModeLabel =
+    setup.poolMode === "house-unused-pool"
+      ? "私人房规：未选卡保留为 V13 未使用牌池"
+      : "标准：未选卡移出游戏";
+  const renderCard = (card: VisitorItemCardSnapshot) => {
+    const asset = visitorItemCardAsset(card.id);
+    return (
+      <>
+        {asset ? (
+          <img
+            src={asset}
+            alt={`${visitorItemCardName(card)} 正面`}
+            loading="lazy"
+          />
+        ) : (
+          <span className="visitor-item-setup-placeholder" aria-hidden="true">
+            {card.id}
+          </span>
+        )}
+        <span className="visitor-item-setup-card-copy">
+          <strong>{visitorItemCardName(card)}</strong>
+          <small>{card.id} · 基础 Visitor Item</small>
+          {card.houseRule ? (
+            <em className="house-rule-badge">私人房规</em>
+          ) : null}
+        </span>
+      </>
+    );
+  };
+
+  return (
+    <section className="visitor-item-setup" aria-live="polite">
+      <div className="visitor-item-setup-heading">
+        <p className="eyebrow">VISITOR ITEMS · PUBLIC SELECTION</p>
+        <h3>每名访客依次公开选择一张基础物品</h3>
+        <p>
+          本节只使用 V01–V06。V07–V13 留在一边，不进入正式初始发牌。
+          完成全部选择后，才会开始箱女秘密设置。
+        </p>
+        <div className="visitor-item-setup-meta">
+          <span>{poolModeLabel}</span>
+          {setup.currentChooserPosition ? (
+            <strong>
+              当前第 {setup.currentChooserPosition} / {setup.order.length} 名访客
+            </strong>
+          ) : null}
+        </div>
+      </div>
+
+      <ol className="visitor-item-order" aria-label="公开选择顺序">
+        {setup.order.map((entry, index) => (
+          <li
+            key={entry.playerId}
+            className={
+              entry.status === "choosing"
+                ? "choosing"
+                : entry.status === "completed"
+                  ? "completed"
+                  : "waiting"
+            }
+          >
+            <span>{index + 1}</span>
+            <div>
+              <strong>{entry.playerName}</strong>
+              <small>
+                {entry.selectedCard
+                  ? `已选择 ${visitorItemCardName(entry.selectedCard)}`
+                  : entry.status === "choosing"
+                    ? setup.currentChooserConnected
+                      ? "正在选择"
+                      : "等待重连"
+                    : "等待"}
+              </small>
+            </div>
+            {entry.selectedCard?.houseRule ? (
+              <em className="house-rule-badge">私人房规</em>
+            ) : null}
+          </li>
+        ))}
+      </ol>
+
+      <div className="visitor-item-remaining-heading">
+        <h4>剩余基础 Visitor Item cards</h4>
+        <span>{setup.remainingCards.length} 张</span>
+      </div>
+      <div className="visitor-item-setup-grid">
+        {setup.remainingCards.map((card) =>
+          setup.canChoose ? (
+            <button
+              key={card.id}
+              type="button"
+              className={selectedCardId === card.id ? "selected" : ""}
+              aria-pressed={selectedCardId === card.id}
+              disabled={busy}
+              onClick={() => setSelectedCardId(card.id)}
+            >
+              {renderCard(card)}
+            </button>
+          ) : (
+            <div className="visitor-item-setup-card" key={card.id}>
+              {renderCard(card)}
+            </div>
+          ),
+        )}
+      </div>
+
+      {setup.canChoose ? (
+        <div className="setup-step-actions">
+          <span>
+            {selectedCard
+              ? `已选择 ${visitorItemCardName(selectedCard)}。`
+              : "选择一张卡，再单独确认。"}
+          </span>
+          <button
+            className="danger-button compact"
+            type="button"
+            disabled={busy || !selectedCard}
+            onClick={() =>
+              selectedCard &&
+              onAction({
+                type: "setup.visitorItem.choose",
+                cardId:
+                  selectedCard.id as Extract<
+                    GameActionPayload,
+                    { type: "setup.visitorItem.choose" }
+                  >["cardId"],
+                actionId: newActionId(),
+              })
+            }
+          >
+            {busy ? "服务器发牌中…" : "确认选择"}
+          </button>
+        </div>
+      ) : (
+        <p className="visitor-item-waiting">
+          {setup.currentChooserConnected
+            ? `等待 ${setup.currentChooserPlayerName ?? "当前访客"} 选择。`
+            : `等待 ${setup.currentChooserPlayerName ?? "当前访客"} 重连后继续选择。`}
+        </p>
+      )}
+    </section>
+  );
+}
+
 function HakoSetupProgress({ current }: { current: SetupSubPhase }) {
   const steps: SetupSubPhase[] = [
+    "VISITOR_ITEMS",
     "SAFE_COMBINATION",
     "WEAKNESS",
     "BONES",
@@ -3637,6 +3860,63 @@ function visitorItemCardName(card: VisitorItemCardSnapshot): string {
   );
 }
 
+function VisitorItemTablePanel({
+  entries,
+  poolMode,
+}: {
+  entries: VisitorItemTableEntryView[];
+  poolMode: VisitorItemPoolMode;
+}) {
+  return (
+    <section
+      className="visitor-item-public-table"
+      aria-label="公开 Visitor Item card 归属"
+    >
+      <div className="visitor-item-public-heading">
+        <div>
+          <p className="eyebrow">PUBLIC TABLE</p>
+          <h3>Visitor Item cards 公开归属</h3>
+        </div>
+        <span>
+          {poolMode === "house-unused-pool"
+            ? "私人房规未使用池"
+            : "标准模式"}
+        </span>
+      </div>
+      <p>
+        卡名、卡牌 ID、私人房规标记与正反面状态公开；每张卡未来产生的结果仍按
+        各自规则只发送给合法查看者。
+      </p>
+      {entries.length > 0 ? (
+        <div className="visitor-item-public-grid">
+          {entries.map((entry) => (
+            <article
+              key={`${entry.location}:${entry.playerId}:${entry.card.id}`}
+            >
+              <span>
+                {entry.location === "hako-stolen-items"
+                  ? `${entry.playerName} · STOLEN ITEMS`
+                  : entry.playerName}
+              </span>
+              <strong>{visitorItemCardName(entry.card)}</strong>
+              <small>
+                {entry.card.id} · {entry.faceUp ? "正面" : "背面"}
+              </small>
+              {entry.card.houseRule ? (
+                <em className="house-rule-badge">私人房规</em>
+              ) : null}
+            </article>
+          ))}
+        </div>
+      ) : (
+        <p className="visitor-item-public-empty">
+          当前没有公开的访客持卡。
+        </p>
+      )}
+    </section>
+  );
+}
+
 function stolenItemLabel(
   item: NonNullable<RoomSnapshot["hakoStolenItem"]>,
 ): string {
@@ -5169,6 +5449,11 @@ function Lobby({
       </div>
 
       <div className="lobby-action">
+        <span className="lobby-setting">
+          {snapshot.visitorItemPoolMode === "house-unused-pool"
+            ? "未选 Visitor Item：保留为私人房规未使用池"
+            : "未选 Visitor Item：移出游戏"}
+        </span>
         <p>
           {missing > 0
             ? `至少还需要 ${missing} 名玩家。`
@@ -5279,6 +5564,8 @@ function hakoSubPhaseLabel(phase: HakoTurnSubPhase): string {
 
 function setupStepLabel(phase: SetupSubPhase): string {
   switch (phase) {
+    case "VISITOR_ITEMS":
+      return "访客初始物品";
     case "SAFE_COMBINATION":
       return "秘密选择 Safe 三数字";
     case "WEAKNESS":
@@ -5294,6 +5581,8 @@ function setupStepLabel(phase: SetupSubPhase): string {
 
 function setupStepShortLabel(phase: SetupSubPhase): string {
   switch (phase) {
+    case "VISITOR_ITEMS":
+      return "物品";
     case "SAFE_COMBINATION":
       return "Safe";
     case "WEAKNESS":

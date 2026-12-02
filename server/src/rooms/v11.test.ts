@@ -54,6 +54,7 @@ function createV11Room(options: {
     shufflePowers: <T>(values: T[]) => [...values],
     selectHakoOnna: (playerIds) => playerIds.at(-1) ?? "",
     autoCompleteHakoStartSetup: true,
+    autoCompleteVisitorItemSetup: true,
     storyStateFactory: (board) => {
       const story = createStoryState(board, {
         shuffle: (values) => [...values],
@@ -71,7 +72,10 @@ function createV11Room(options: {
     },
     now: () => 1_800_000_700_000,
   });
-  const host = rooms.createRoom({ displayName: "手提箱访客" }, "v11-a");
+  const host = rooms.createRoom(
+    { displayName: "手提箱访客", visitorItemPoolMode: "standard" },
+    "v11-a",
+  );
   const second = rooms.joinRoom(
     { roomCode: ROOM_CODE, displayName: "旁观摩仿" },
     "v11-b",

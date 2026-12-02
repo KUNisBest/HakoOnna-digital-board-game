@@ -46,7 +46,10 @@ import type {
   VisitorDeclaredAction,
   VisitorItemActionAvailabilityView,
   VisitorItemAnswer,
+  VisitorItemPoolMode,
   VisitorItemQuestionView,
+  VisitorItemSetupView,
+  VisitorItemTableEntryView,
   VisitorItemUseResultView,
   VisitorItemCardSnapshot,
   V10InspectionView,
@@ -109,11 +112,13 @@ import {
   attemptSafe,
   assertVisitorCanRelinquishTile,
   bonesCandidateSlots,
+  BASIC_VISITOR_ITEM_CARD_IDS,
   canUseInfraredGoggles,
   carriedItems,
   carriedTiles,
   chooseSafeCombination,
   chooseWeakness,
+  chooseVisitorItemCard,
   clearVisitorItemUseForPlayer,
   clearVisitorActionState,
   clearHakobitoPreview,
@@ -149,6 +154,7 @@ import {
   knownTileViews,
   interruptVisitorActionWithP06,
   infraredGogglesView,
+  initializeVisitorItemSelection,
   lastDangerousItemUse,
   lastVisitorItemUseView,
   lastV10PublicResult,
@@ -262,6 +268,10 @@ export interface RoomManagerOptions {
   shufflePowers?: <T>(values: T[]) => T[];
   /** 仅测试可跳过人工起点设置；生产默认 false。 */
   autoCompleteHakoStartSetup?: boolean;
+  /** 仅测试/夹具可自动完成访客初始物品选择；生产默认 false。 */
+  autoCompleteVisitorItemSetup?: boolean;
+  /** 测试可注入稳定的访客选择顺序；生产使用加密随机洗牌。 */
+  selectVisitorItemOrder?: (visitorIds: string[]) => string[];
   /** 测试可注入确定性的故事状态；生产环境始终使用 createStoryState。 */
   storyStateFactory?: (board: BoardState) => StoryState;
   /** 测试可注入确定性的 Power 手牌与牌堆。 */
@@ -309,6 +319,8 @@ export class RoomManager {
   readonly #gameStateFixture: RoomManagerOptions["gameStateFixture"];
   readonly #allowLegacyUnannouncedVisitorActions: boolean;
   readonly #autoCompleteHakoStartSetup: boolean;
+  readonly #autoCompleteVisitorItemSetup: boolean;
+  readonly #selectVisitorItemOrder: ((visitorIds: string[]) => string[]) | undefined;
   readonly #repository: RoomRepository | undefined;
   readonly #now: () => number;
 
@@ -328,6 +340,9 @@ export class RoomManager {
       options.allowLegacyUnannouncedVisitorActions ?? false;
     this.#autoCompleteHakoStartSetup =
       options.autoCompleteHakoStartSetup ?? false;
+    this.#autoCompleteVisitorItemSetup =
+      options.autoCompleteVisitorItemSetup ?? false;
+    this.#selectVisitorItemOrder = options.selectVisitorItemOrder;
     this.#repository = options.repository;
     this.#now = options.now ?? Date.now;
     if (this.#repository) {
@@ -350,6 +365,8 @@ export class RoomManager {
     return this.#createAndPersistRoom((room) => {
       const player = this.#createPlayer(payload.displayName, socketId);
       room.hostPlayerId = player.id;
+      room.visitorItemPoolMode =
+        payload.visitorItemPoolMode ?? "house-unused-pool";
       room.players.push(player);
       this.#touch(room);
       return {
@@ -471,6 +488,11 @@ export class RoomManager {
     room.story = this.#storyStateFactory
       ? this.#storyStateFactory(board)
       : createPendingStorySetupState(board);
+    initializeVisitorItemSelection({
+      story: room.story,
+      order: this.#visitorItemSelectionOrder(visitorOrder),
+      poolMode: room.visitorItemPoolMode,
+    });
     room.powers = this.#powerStateFactory
       ? this.#powerStateFactory()
       : createPowerState(
@@ -483,6 +505,9 @@ export class RoomManager {
         );
     room.revision = 0;
     room.processedActions = {};
+    if (this.#autoCompleteVisitorItemSetup) {
+      this.#completeVisitorItemSetupForTests(room);
+    }
     if (this.#autoCompleteHakoStartSetup) {
       this.#completeSetupForTests(room);
     }
@@ -498,9 +523,11 @@ export class RoomManager {
       : "playing";
     this.#appendLog(
       room,
-      this.#autoCompleteHakoStartSetup
-        ? "游戏开始，杂音牌已按 3×2 面朝下排列。"
-        : "游戏开始：所有访客闭眼，箱女正在秘密布置。",
+      this.#autoCompleteVisitorItemSetup
+        ? this.#autoCompleteHakoStartSetup
+          ? "游戏开始，杂音牌已按 3×2 面朝下排列。"
+          : "访客初始物品已由测试夹具分配，箱女开始秘密布置。"
+        : "游戏开始：访客依次公开选择初始 Visitor Item card。",
     );
     this.#touch(room);
     return this.#snapshotFor(room, playerId);
@@ -5196,17 +5223,54 @@ export class RoomManager {
     if (!room.game || !room.board || !room.story || !room.powers) {
       throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
     }
-    if (room.game.hakoOnnaId !== playerId) {
-      throw new RuleError(
-        "NOT_HAKO_ONNA",
-        "只有箱女本人可以完成秘密布置。",
-      );
-    }
     const currentPhase = determineSetupPhase(room.story, room.powers);
     if (!currentPhase) {
       throw new RuleError(
         "SETUP_ALREADY_COMPLETED",
         "箱女已经完成开局秘密设置。",
+      );
+    }
+
+    if (currentPhase === "VISITOR_ITEMS") {
+      if (action.type !== "setup.visitorItem.choose") {
+        throw new RuleError(
+          "SETUP_ACTION_PENDING",
+          "请先完成访客初始 Visitor Item card 发牌。",
+        );
+      }
+      const nextStory = structuredClone(room.story);
+      chooseVisitorItemCard({
+        story: nextStory,
+        playerId,
+        cardId: action.cardId,
+        actionId: action.actionId,
+      });
+      Object.assign(room.story, nextStory);
+      room.revision += 1;
+      room.processedActions[action.actionId] = signature;
+      const player = this.#requirePlayer(room, playerId);
+      const card = visitorItemCardSnapshot(action.cardId);
+      this.#appendLog(
+        room,
+        `${player.displayName} 公开选择了 ${visitorItemCardDisplayName(card)}。`,
+      );
+      if (room.story.visitorItemSelection?.completed) {
+        this.#appendLog(
+          room,
+          "所有访客已完成初始 Visitor Item card 选择，箱女开始秘密布置。",
+        );
+      }
+      this.#touch(room);
+      return {
+        snapshot: this.#snapshotFor(room, playerId),
+        duplicate: false,
+      };
+    }
+
+    if (room.game.hakoOnnaId !== playerId) {
+      throw new RuleError(
+        "NOT_HAKO_ONNA",
+        "只有箱女本人可以完成秘密布置。",
       );
     }
 
@@ -5718,6 +5782,96 @@ export class RoomManager {
   }
 
   /**
+   * 测试夹具按稳定访客顺序依次领取 V01–V06，并复用生产选择函数完成
+   * 真实持有区、选卡审计和未使用池处理。
+   */
+  #completeVisitorItemSetupForTests(room: RoomRecord): void {
+    if (!room.story) {
+      throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
+    }
+    let guard = 0;
+    while (!room.story.visitorItemSelection?.completed) {
+      const selection = room.story.visitorItemSelection;
+      if (!selection) {
+        throw new RuleError(
+          "VISITOR_ITEM_SELECTION_NOT_PENDING",
+          "测试夹具缺少访客初始物品选择状态。",
+        );
+      }
+      const playerId = selection.order[selection.currentIndex];
+      if (!playerId) {
+        throw new RuleError(
+          "INVALID_VISITOR_ITEM_ORDER",
+          "测试夹具无法确定当前访客。",
+        );
+      }
+      const alreadyAssignedCardIds = new Set(
+        selection.selectedAssignments.map(
+          (assignment) => assignment.cardId,
+        ),
+      );
+      const preferredCardId = (
+        [
+          "V01",
+          "V03",
+          "V05",
+          "V06",
+        ] as const
+      )[selection.currentIndex];
+      const ownedCardIds = room.story.visitorItemCards[playerId] ?? [];
+      const cardId =
+        preferredCardId &&
+        (selection.remainingCardIds.includes(preferredCardId) ||
+          ownedCardIds.includes(preferredCardId))
+          ? preferredCardId
+          : BASIC_VISITOR_ITEM_CARD_IDS.find(
+              (candidate) =>
+                (selection.remainingCardIds.includes(candidate) ||
+                  ownedCardIds.includes(candidate)) &&
+                !alreadyAssignedCardIds.has(candidate),
+            );
+      if (!cardId) {
+        throw new RuleError(
+          "INVALID_VISITOR_ITEM_ORDER",
+          "测试夹具无法为当前访客分配基础 Visitor Item card。",
+        );
+      }
+      chooseVisitorItemCard({
+        story: room.story,
+        playerId,
+        cardId,
+        actionId: `test-visitor-item-${String(selection.currentIndex + 1).padStart(2, "0")}`,
+      });
+      guard += 1;
+      if (guard > BASIC_VISITOR_ITEM_CARD_IDS.length) {
+        throw new RuleError(
+          "INVALID_VISITOR_ITEM_SELECTION_STATE",
+          "测试夹具的访客选择顺序无法完成。",
+        );
+      }
+    }
+  }
+
+  #visitorItemSelectionOrder(visitorIds: string[]): string[] {
+    const proposed = this.#selectVisitorItemOrder
+      ? this.#selectVisitorItemOrder([...visitorIds])
+      : this.#autoCompleteVisitorItemSetup
+        ? [...visitorIds]
+        : shuffledCopy(visitorIds);
+    if (
+      proposed.length !== visitorIds.length ||
+      new Set(proposed).size !== proposed.length ||
+      proposed.some((playerId) => !visitorIds.includes(playerId))
+    ) {
+      throw new RoomError(
+        "INVALID_VISITOR_ITEM_ORDER",
+        "访客初始物品选择顺序必须是全部存活访客的唯一排列。",
+      );
+    }
+    return [...proposed];
+  }
+
+  /**
    * 仅供既有测试夹具使用。生产房间始终逐步等待箱女提交 actionId。
    */
   #completeSetupForTests(room: RoomRecord): void {
@@ -5939,6 +6093,7 @@ export class RoomManager {
           hostPlayerId: "",
           status: "lobby",
           revision: 0,
+          visitorItemPoolMode: "house-unused-pool",
           players: [],
           game: null,
           board: null,
@@ -6009,7 +6164,9 @@ export class RoomManager {
       !Number.isInteger(room.revision) ||
       room.revision < 0 ||
       !Number.isFinite(room.createdAt) ||
-      !Number.isFinite(room.updatedAt)
+      !Number.isFinite(room.updatedAt) ||
+      (room.visitorItemPoolMode !== "standard" &&
+        room.visitorItemPoolMode !== "house-unused-pool")
     ) {
       throw new RoomError(
         "INVALID_PERSISTED_ROOM",
@@ -6138,8 +6295,19 @@ export class RoomManager {
       room.story && room.game?.phase === "FIRE_EXTINGUISHER_RESPONSE"
         ? currentFireExtinguisherResponder(room.story)
         : null;
+    const currentVisitorItemChooserId =
+      isSetup &&
+      setupPhase === "VISITOR_ITEMS" &&
+      room.story?.visitorItemSelection
+        ? (room.story.visitorItemSelection.order[
+            room.story.visitorItemSelection.currentIndex
+          ] ?? null)
+        : null;
     const canAct = isSetup
-      ? viewer.role === "hako-onna" && setupPhase !== null
+      ? setupPhase === "VISITOR_ITEMS"
+        ? viewer.connected &&
+          currentVisitorItemChooserId === viewerId
+        : viewer.role === "hako-onna" && setupPhase !== null
       : game?.phase !== "GAME_OVER" &&
         (game?.actorId === viewerId ||
           fireResponderId === viewerId ||
@@ -6630,31 +6798,28 @@ export class RoomManager {
           : [],
       };
     }
-    if (
-      isSetup &&
-      setupPhase &&
-      room.board &&
-      room.story &&
-      room.powers
-    ) {
+    if (isSetup && setupPhase && room.story) {
       setup =
-        viewer.role === "hako-onna"
-          ? hakoSetupView(
-              setupPhase,
-              room.board,
-              room.story,
-              room.powers,
-            )
-          : {
-              status: "waiting",
-              message: "箱女正在秘密布置。",
-            };
+        setupPhase === "VISITOR_ITEMS"
+          ? visitorItemSetupView(room.story, room.players, viewerId)
+          : viewer.role === "hako-onna" && room.board && room.powers
+            ? hakoSetupView(
+                setupPhase,
+                room.board,
+                room.story,
+                room.powers,
+              )
+            : {
+                status: "waiting",
+                message: "箱女正在秘密布置。",
+              };
     }
 
     return {
       roomCode: room.code,
       status: room.status,
       revision: room.revision,
+      visitorItemPoolMode: room.visitorItemPoolMode,
       players: room.players.map((player) => ({
         playerId: player.id,
         displayName: player.displayName,
@@ -6710,6 +6875,7 @@ export class RoomManager {
       walkieCheckIn,
       forcedPeek,
       yourVisitorItemCards,
+      visitorItemTable: visitorItemTableView(room, viewerId),
       infraredGoggles,
       pendingInfraredReward,
       interruptVisitorItems,
@@ -6798,10 +6964,131 @@ export class RoomManager {
   }
 }
 
+function visitorItemSetupView(
+  story: StoryState,
+  players: PlayerRecord[],
+  viewerId: string,
+): VisitorItemSetupView {
+  const selection = story.visitorItemSelection;
+  if (!selection || selection.completed) {
+    throw new RuleError(
+      "VISITOR_ITEM_SELECTION_NOT_PENDING",
+      "当前没有等待处理的访客初始物品选择。",
+    );
+  }
+  const currentChooserPlayerId =
+    selection.order[selection.currentIndex] ?? null;
+  const currentChooser = currentChooserPlayerId
+    ? players.find((player) => player.id === currentChooserPlayerId) ?? null
+    : null;
+  const currentChooserConnected = currentChooser?.connected ?? false;
+  const message = currentChooser
+    ? !currentChooserConnected
+      ? `等待 ${currentChooser.displayName} 重连后继续选择。`
+      : currentChooserPlayerId === viewerId
+        ? "轮到你选择一张基础 Visitor Item card。"
+        : `等待 ${currentChooser.displayName} 选择一张基础 Visitor Item card。`
+    : "正在等待下一位访客选择。";
+  return {
+    status: "visitor-items",
+    step: "VISITOR_ITEMS",
+    stepNumber: 1,
+    totalSteps: 6,
+    poolMode: selection.poolMode,
+    order: selection.order.map((playerId, index) => {
+      const player = players.find((candidate) => candidate.id === playerId);
+      const assignment = selection.selectedAssignments.find(
+        (candidate) => candidate.playerId === playerId,
+      );
+      return {
+        playerId,
+        playerName: player?.displayName ?? "未知访客",
+        selectedCard: assignment
+          ? visitorItemCardSnapshot(assignment.cardId)
+          : null,
+        status: assignment
+          ? "completed"
+          : index === selection.currentIndex
+            ? "choosing"
+            : "waiting",
+      };
+    }),
+    currentChooserPlayerId,
+    currentChooserPlayerName: currentChooser?.displayName ?? null,
+    currentChooserPosition:
+      currentChooserPlayerId === null ? null : selection.currentIndex + 1,
+    currentChooserConnected,
+    remainingCards: selection.remainingCardIds.map(
+      visitorItemCardSnapshot,
+    ),
+    canChoose:
+      currentChooserPlayerId === viewerId && currentChooserConnected,
+    message,
+  };
+}
+
+function visitorItemCardDisplayName(card: VisitorItemCardSnapshot): string {
+  return (
+    card.houseRule?.houseRuleName ??
+    card.officialName ??
+    `Visitor Item ${card.id}`
+  );
+}
+
+function visitorItemTableView(
+  room: RoomRecord,
+  viewerId: string,
+): VisitorItemTableEntryView[] {
+  if (!room.story || !room.game) {
+    return [];
+  }
+  const entries: VisitorItemTableEntryView[] = [];
+  for (const player of room.players) {
+    if (player.role !== "visitor") {
+      continue;
+    }
+    for (const cardId of room.story.visitorItemCards[player.id] ?? []) {
+      entries.push({
+        playerId: player.id,
+        playerName: player.displayName,
+        card: visitorItemCardSnapshot(cardId),
+        faceUp:
+          cardId === "V13"
+            ? room.story.infraredGoggles.status === "faceup"
+            : true,
+        location: "visitor-item-area",
+      });
+    }
+  }
+
+  const stolen = room.story.hakoStolenItem;
+  const interruptedPlayerId = room.story.lastP07Interrupt?.interruptedPlayerId;
+  if (
+    stolen?.kind === "visitor-item" &&
+    (viewerId === room.game.hakoOnnaId ||
+      viewerId === interruptedPlayerId)
+  ) {
+    const hako = room.players.find(
+      (player) => player.id === room.game?.hakoOnnaId,
+    );
+    entries.push({
+      playerId: room.game.hakoOnnaId,
+      playerName: hako?.displayName ?? "箱女",
+      card: visitorItemCardSnapshot(stolen.cardId),
+      faceUp: stolen.faceUp,
+      location: "hako-stolen-items",
+    });
+  }
+  return entries;
+}
+
 function determineSetupPhase(
   story: StoryState,
   powers: PowerState,
 ): SetupSubPhase | null {
+  if (!story.visitorItemSelection?.completed) {
+    return "VISITOR_ITEMS";
+  }
   if (story.safeCombination.length !== 3) {
     return "SAFE_COMBINATION";
   }
@@ -6839,17 +7126,18 @@ function hakoSetupView(
   powers: PowerState,
 ): HakoSetupView {
   const stepNumbers: Record<SetupSubPhase, number> = {
-    SAFE_COMBINATION: 1,
-    WEAKNESS: 2,
-    BONES: 3,
-    HAKO_START: 4,
-    INITIAL_POWER: 5,
+    VISITOR_ITEMS: 1,
+    SAFE_COMBINATION: 2,
+    WEAKNESS: 3,
+    BONES: 4,
+    HAKO_START: 5,
+    INITIAL_POWER: 6,
   };
   return {
     status: "hako",
     step,
     stepNumber: stepNumbers[step],
-    totalSteps: 5,
+    totalSteps: 6,
     safeCombinationOptions: [1, 2, 3, 4, 5, 6],
     weaknessOptions: weaknessTileOptions(),
     bonesCandidates: bonesCandidateSlots(board, story).map((slot) => ({
@@ -6893,6 +7181,7 @@ function publicSetupBoard(board: BoardState): PublicBoardView {
 
 function isSetupAction(actionType: GameActionPayload["type"]): boolean {
   return (
+    actionType === "setup.visitorItem.choose" ||
     actionType === "setup.safeCombination" ||
     actionType === "setup.weakness" ||
     actionType === "setup.bones" ||
@@ -7013,6 +7302,8 @@ function actionSignature(
   playerId: string,
 ): string {
   switch (action.type) {
+    case "setup.visitorItem.choose":
+      return `${action.type}:${playerId}:${action.cardId}`;
     case "setup.safeCombination":
       return `${action.type}:${playerId}:${[...action.numbers].sort().join(",")}`;
     case "setup.weakness":
@@ -7133,6 +7424,18 @@ function randomItem<T>(items: T[]): T {
     throw new RoomError("EMPTY_SELECTION", "无法从空列表中分配角色。");
   }
   return item;
+}
+
+function shuffledCopy<T>(items: readonly T[]): T[] {
+  const shuffled = [...items];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swapIndex = randomInt(index + 1);
+    [shuffled[index], shuffled[swapIndex]] = [
+      shuffled[swapIndex]!,
+      shuffled[index]!,
+    ];
+  }
+  return shuffled;
 }
 
 export function isRuleError(error: unknown): error is RuleError {

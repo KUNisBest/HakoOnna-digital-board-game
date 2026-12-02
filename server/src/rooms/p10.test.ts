@@ -54,6 +54,7 @@ function createP10Room(options: {
     shufflePowers: <T>(values: T[]) => [...values],
     selectHakoOnna: (playerIds) => playerIds.at(-1) ?? "",
     autoCompleteHakoStartSetup: true,
+    autoCompleteVisitorItemSetup: true,
     storyStateFactory: (board) => {
       const story = createStoryState(board, {
         shuffle: (values) => [...values],
@@ -78,7 +79,10 @@ function createP10Room(options: {
     },
     now: () => 1_800_000_000_000,
   });
-  const host = rooms.createRoom({ displayName: "访客甲" }, "p10-a");
+  const host = rooms.createRoom(
+    { displayName: "访客甲", visitorItemPoolMode: "standard" },
+    "p10-a",
+  );
   const second = rooms.joinRoom(
     { roomCode: "PTEN24", displayName: "访客乙" },
     "p10-b",

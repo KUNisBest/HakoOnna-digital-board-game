@@ -25,11 +25,13 @@ export type HakoTurnSubPhase =
   | "MOVE"
   | "HAKO_TURN_END";
 export type SetupSubPhase =
+  | "VISITOR_ITEMS"
   | "SAFE_COMBINATION"
   | "WEAKNESS"
   | "BONES"
   | "HAKO_START"
   | "INITIAL_POWER";
+export type VisitorItemPoolMode = "standard" | "house-unused-pool";
 export type DangerousItemId =
   | "ST-ITEM-08"
   | "ST-ITEM-09"
@@ -491,6 +493,15 @@ export interface VisitorItemCardSnapshot {
   houseRule?: VisitorItemHouseRule;
 }
 
+/** 全桌公开的 Visitor Item card 归属；具体查看内容仍由各卡规则裁剪。 */
+export interface VisitorItemTableEntryView {
+  playerId: string;
+  playerName: string;
+  card: VisitorItemCardSnapshot;
+  faceUp: boolean;
+  location: "visitor-item-area" | "hako-stolen-items";
+}
+
 export type HakoStolenItemView =
   | {
       kind: "visitor-item";
@@ -803,12 +814,36 @@ export interface WaitingSetupView {
   message: "箱女正在秘密布置。";
 }
 
+export interface VisitorItemSetupOrderEntry {
+  playerId: string;
+  playerName: string;
+  selectedCard: VisitorItemCardSnapshot | null;
+  status: "waiting" | "choosing" | "completed";
+}
+
+/** 访客初始物品选择阶段的全桌公开视图。 */
+export interface VisitorItemSetupView {
+  status: "visitor-items";
+  step: "VISITOR_ITEMS";
+  stepNumber: 1;
+  totalSteps: 6;
+  poolMode: VisitorItemPoolMode;
+  order: VisitorItemSetupOrderEntry[];
+  currentChooserPlayerId: string | null;
+  currentChooserPlayerName: string | null;
+  currentChooserPosition: number | null;
+  currentChooserConnected: boolean;
+  remainingCards: VisitorItemCardSnapshot[];
+  canChoose: boolean;
+  message: string;
+}
+
 /** 当前设置步骤及其私有候选只发送给箱女本人。 */
 export interface HakoSetupView {
   status: "hako";
   step: SetupSubPhase;
   stepNumber: number;
-  totalSteps: 5;
+  totalSteps: 6;
   safeCombinationOptions: number[];
   weaknessOptions: StoryTileSnapshot[];
   bonesCandidates: SetupBonesCandidate[];
@@ -816,7 +851,10 @@ export interface HakoSetupView {
   initialPowerDisabledCardIds: string[];
 }
 
-export type SetupView = WaitingSetupView | HakoSetupView;
+export type SetupView =
+  | VisitorItemSetupView
+  | WaitingSetupView
+  | HakoSetupView;
 
 export type PowerCardGroup = "basic" | "advanced";
 export type PowerVerification = "confirmed" | "pending" | "conflict";
@@ -941,6 +979,7 @@ export interface RoomSnapshot {
   roomCode: string;
   status: RoomStatus;
   revision: number;
+  visitorItemPoolMode: VisitorItemPoolMode;
   players: PlayerSnapshot[];
   you: {
     playerId: string;
@@ -999,6 +1038,8 @@ export interface RoomSnapshot {
   forcedPeek: P06ForcedPeekView | null;
   /** 仅当前查看者自己的 Visitor Item cards。 */
   yourVisitorItemCards: VisitorItemCardSnapshot[];
+  /** 全桌公开的 Visitor Item card 归属；不含未使用池或查看结果。 */
+  visitorItemTable: VisitorItemTableEntryView[];
   /** V13 的公开持有者与朝向；奖励候选和内部卡池不会进入这里。 */
   infraredGoggles: InfraredGogglesStateView | null;
   /** 只有 V13 使用者本人收到待选奖励；其他玩家固定为 null。 */

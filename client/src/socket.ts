@@ -14,6 +14,7 @@ import type {
   ServerToClientEvents,
   SessionResponse,
   SocketAck,
+  VisitorItemPoolMode,
 } from "@hako/shared";
 
 export const socket = io({
@@ -71,10 +72,15 @@ export async function ensureConnected(): Promise<void> {
 
 export async function createRoom(
   displayName: string,
+  visitorItemPoolMode: VisitorItemPoolMode,
 ): Promise<SessionResponse> {
   await ensureConnected();
   return emitAck((respond) => {
-    socket.emit("room.create", { displayName }, respond);
+    socket.emit(
+      "room.create",
+      { displayName, visitorItemPoolMode },
+      respond,
+    );
   });
 }
 

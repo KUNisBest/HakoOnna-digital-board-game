@@ -72,6 +72,7 @@ function createP08Room(options: {
       ? { selectRandomStoryTile: options.selectRandomStoryTile }
       : {}),
     autoCompleteHakoStartSetup: true,
+    autoCompleteVisitorItemSetup: true,
     storyStateFactory: (board) => {
       const story = createStoryState(board, {
         shuffle: (values) => [...values],
@@ -100,7 +101,10 @@ function createP08Room(options: {
     },
     now: () => 1_800_000_000_000,
   });
-  const host = rooms.createRoom({ displayName: "访客甲" }, "p08-a");
+  const host = rooms.createRoom(
+    { displayName: "访客甲", visitorItemPoolMode: "standard" },
+    "p08-a",
+  );
   const second = rooms.joinRoom(
     { roomCode: "PEIGHT", displayName: "访客乙" },
     "p08-b",
@@ -114,6 +118,10 @@ function createP08Room(options: {
     "p08-d",
   );
   rooms.startGame("PEIGHT", host.session.playerId);
+  const story = storyState as unknown as StoryState;
+  delete story.visitorItemCards[host.session.playerId];
+  delete story.visitorItemCards[second.session.playerId];
+  delete story.visitorItemCards[third.session.playerId];
   const getBoard = (): BoardState => {
     assert.ok(boardState);
     return boardState;

@@ -50,6 +50,7 @@ function deterministicOptions(
     shufflePowers: <T>(values: T[]) => [...values],
     selectHakoOnna: (playerIds) => playerIds.at(-1) ?? "",
     autoCompleteHakoStartSetup: true,
+    autoCompleteVisitorItemSetup: true,
     now: () => 1_800_000_600_000,
     ...overrides,
   };
@@ -84,7 +85,10 @@ function createV04V06Room(
     }),
     ...(options.repository ? { repository: options.repository } : {}),
   });
-  const host = rooms.createRoom({ displayName: "相机访客" }, "v456-a");
+  const host = rooms.createRoom(
+    { displayName: "相机访客", visitorItemPoolMode: "standard" },
+    "v456-a",
+  );
   const second = rooms.joinRoom(
     { roomCode: ROOM_CODE, displayName: "手电访客" },
     "v456-b",
@@ -101,6 +105,9 @@ function createV04V06Room(
   const board = boardState as unknown as BoardState;
   const story = storyState as unknown as StoryState;
   const powers = powerState as unknown as PowerState;
+  delete story.visitorItemCards[host.session.playerId];
+  delete story.visitorItemCards[second.session.playerId];
+  delete story.visitorItemCards[third.session.playerId];
   story.visitorItemCards[host.session.playerId] = [
     ...(options.cards ?? ["V04", "V05", "V06"]),
   ];
@@ -322,6 +329,19 @@ test("V04 Camera returns only a private boolean for any public room and is consu
   assert.deepEqual(
     resolved.snapshot.yourVisitorItemCards.map((card) => card.id),
     [],
+  );
+  assert.equal(
+    resolved.snapshot.visitorItemTable.some(
+      (entry) => entry.card.id === "V04",
+    ),
+    false,
+  );
+  assert.equal(
+    withDiary.rooms.getSnapshot(
+      ROOM_CODE,
+      withDiary.second.session.playerId,
+    ).visitorItemTable.some((entry) => entry.card.id === "V04"),
+    false,
   );
   assert.equal(withDiary.getStory().visitorItemsOutOfPlay.length, 1);
   assert.equal(

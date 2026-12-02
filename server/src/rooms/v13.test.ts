@@ -40,6 +40,7 @@ function createV13Room(options: {
     shufflePowers: <T>(values: T[]) => [...values],
     selectHakoOnna: (playerIds) => playerIds.at(-1) ?? "",
     autoCompleteHakoStartSetup: true,
+    autoCompleteVisitorItemSetup: true,
     storyStateFactory: (board) => {
       const story = createStoryState(board, {
         shuffle: (values) => [...values],
@@ -64,7 +65,7 @@ function createV13Room(options: {
     now: () => 1_800_001_300_000,
   });
   const host = rooms.createRoom(
-    { displayName: "眼镜访客" },
+    { displayName: "眼镜访客", visitorItemPoolMode: "standard" },
     "v13-a",
   );
   const second = rooms.joinRoom(

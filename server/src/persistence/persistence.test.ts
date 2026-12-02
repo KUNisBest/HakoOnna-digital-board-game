@@ -58,6 +58,7 @@ function deterministicOptions(
     shuffleStoryTiles: <T>(values: T[]) => [...values],
     shufflePowers: <T>(values: T[]) => [...values],
     selectHakoOnna: (playerIds) => playerIds[2] ?? playerIds[0] ?? "",
+    autoCompleteVisitorItemSetup: true,
     now: () => 1_800_000_000_000,
     ...overrides,
   };
@@ -81,7 +82,10 @@ function createThreePlayers(rooms: RoomManager): {
   second: SessionResponse;
   hako: SessionResponse;
 } {
-  const host = rooms.createRoom({ displayName: "访客甲" }, "socket-a");
+  const host = rooms.createRoom(
+    { displayName: "访客甲", visitorItemPoolMode: "standard" },
+    "socket-a",
+  );
   const second = rooms.joinRoom(
     { roomCode: "PERS26", displayName: "访客乙" },
     "socket-b",
@@ -427,7 +431,20 @@ test("active turn, noise, secret area, private items, private peek, and logs sur
     assert.equal(thirdJson.includes("weaknessTileId"), false);
     assert.equal(thirdJson.includes("hakoShadowId"), false);
     assert.equal(thirdJson.includes("ST-ITEM-07"), false);
-    assert.equal(thirdJson.includes("V01"), false);
+    assert.equal(thirdJson.includes("V01"), true);
+    assert.deepEqual(
+      thirdView.yourVisitorItemCards.map((card) => card.id),
+      ["V03"],
+    );
+    assert.equal(
+      thirdView.visitorItemTable.some(
+        (entry) =>
+          entry.playerId === players.host.session.playerId &&
+          entry.card.id === "V01",
+      ),
+      true,
+    );
+    assert.equal(thirdJson.includes("unusedVisitorItemCardIds"), false);
   } finally {
     first?.rooms.close();
     second?.rooms.close();

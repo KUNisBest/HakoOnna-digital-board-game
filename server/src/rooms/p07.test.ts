@@ -39,6 +39,7 @@ function createP07Room(options: {
     shufflePowers: <T>(values: T[]) => [...values],
     selectHakoOnna: (playerIds) => playerIds[2] ?? playerIds[0] ?? "",
     autoCompleteHakoStartSetup: true,
+    autoCompleteVisitorItemSetup: true,
     storyStateFactory: (board) => {
       const story = createStoryState(board, {
         shuffle: (values) => [...values],
@@ -69,7 +70,10 @@ function createP07Room(options: {
       : {}),
     now: () => 1_800_000_000_000,
   });
-  const host = rooms.createRoom({ displayName: "访客甲" }, "socket-a");
+  const host = rooms.createRoom(
+    { displayName: "访客甲", visitorItemPoolMode: "standard" },
+    "socket-a",
+  );
   const second = rooms.joinRoom(
     { roomCode: "PSEVEN", displayName: "访客乙" },
     "socket-b",
@@ -877,6 +881,26 @@ test("P07 privacy and reconnect restore ownership without leaking STOLEN ITEMS",
   assert.equal(other.hakoStolenItem, null);
   assert.equal(other.lastP07Interrupt?.stolenItem, null);
   assert.deepEqual(other.interruptVisitorItems, []);
+  assert.equal(
+    other.visitorItemTable.some((entry) => entry.card.id === "V01"),
+    false,
+  );
+  assert.equal(
+    victim.visitorItemTable.some(
+      (entry) =>
+        entry.card.id === "V01" &&
+        entry.location === "hako-stolen-items",
+    ),
+    true,
+  );
+  assert.equal(
+    hako.visitorItemTable.some(
+      (entry) =>
+        entry.card.id === "V01" &&
+        entry.location === "hako-stolen-items",
+    ),
+    true,
+  );
   assert.equal(JSON.stringify(other).includes("Smartphone"), false);
   assert.deepEqual(
     other.interruptChain.map((entry) => entry.cardId),

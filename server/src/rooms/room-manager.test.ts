@@ -28,6 +28,7 @@ function createManager() {
     shuffleStoryTiles: <T>(values: T[]) => [...values],
     selectHakoOnna: (playerIds) => playerIds[2] ?? playerIds[0] ?? "",
     autoCompleteHakoStartSetup: true,
+    autoCompleteVisitorItemSetup: true,
     allowLegacyUnannouncedVisitorActions: true,
     now: () => 1_800_000_000_000,
   });
@@ -42,6 +43,7 @@ function createManualSetupManager() {
     shuffleRooms: (tileIds) => [...tileIds],
     shuffleStoryTiles: <T>(values: T[]) => [...values],
     selectHakoOnna: (playerIds) => playerIds[2] ?? playerIds[0] ?? "",
+    autoCompleteVisitorItemSetup: true,
     storyStateFactory: (board) => {
       const story = createStoryState(board, {
         shuffle: (values) => [...values],
@@ -74,6 +76,7 @@ function createManagerWithHallTile(tileId: string) {
     shuffleStoryTiles: <T>(values: T[]) => [...values],
     selectHakoOnna: (playerIds) => playerIds[2] ?? playerIds[0] ?? "",
     autoCompleteHakoStartSetup: true,
+    autoCompleteVisitorItemSetup: true,
     allowLegacyUnannouncedVisitorActions: true,
     storyStateFactory: (board) => {
       const story = createStoryState(board, {
@@ -104,6 +107,7 @@ function createManagerWithStoryState(
     shuffleStoryTiles: <T>(values: T[]) => [...values],
     selectHakoOnna: (playerIds) => playerIds[2] ?? playerIds[0] ?? "",
     autoCompleteHakoStartSetup: true,
+    autoCompleteVisitorItemSetup: true,
     allowLegacyUnannouncedVisitorActions: true,
     storyStateFactory: (board) => {
       const story = createStoryState(board, {
@@ -155,7 +159,10 @@ function createManagerWithPowers(
 }
 
 function createThreePlayerRoom(rooms = createManager()) {
-  const host = rooms.createRoom({ displayName: "房主" }, "socket-1");
+  const host = rooms.createRoom(
+    { displayName: "房主", visitorItemPoolMode: "standard" },
+    "socket-1",
+  );
   const second = rooms.joinRoom(
     { roomCode: "TEST24", displayName: "二号" },
     "socket-2",

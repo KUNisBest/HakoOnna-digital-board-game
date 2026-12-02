@@ -28,9 +28,13 @@ function createSetupRoom(
     shuffleStoryTiles: <T>(values: T[]) => [...values],
     shufflePowers,
     selectHakoOnna: (playerIds) => playerIds[2] ?? playerIds[0] ?? "",
+    autoCompleteVisitorItemSetup: true,
     now: () => 1_800_000_000_000,
   });
-  const host = rooms.createRoom({ displayName: "访客甲" }, "socket-a");
+  const host = rooms.createRoom(
+    { displayName: "访客甲", visitorItemPoolMode: "standard" },
+    "socket-a",
+  );
   const second = rooms.joinRoom(
     { roomCode: "SETUP2", displayName: "访客乙" },
     "socket-b",

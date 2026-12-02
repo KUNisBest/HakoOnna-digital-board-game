@@ -52,6 +52,11 @@ npm run db:generate --workspace server
 - 房间与会话变更在返回确认和广播前落盘；写库失败会回滚本次内存动作并返回 `ROOM_PERSISTENCE_FAILED`。
 - 重启恢复把玩家显示为离线；只有正确 `reconnectToken` 才能重新绑定席位。
 - `processedActions` 的 actionId 与签名持久化，重启后继续返回 `duplicate` 或 `ACTION_ID_CONFLICT`。
+- 当前房间状态格式版本为 `3`；版本 `2` 及更早记录会明确拒载并保留原文件，升级前应结束或放弃旧测试局。
+- 生产开局先进入 `SETUP / VISITOR_ITEMS`，服务器随机排列访客并由当前访客选择 V01–V06；选卡完成前不会进入 Safe 或执行箱女秘密设置。
+- 创建房间严格接受 `visitorItemPoolMode: "standard" | "house-unused-pool"`，默认私人房规模式。标准模式移出未选卡；私人房规模式将稳定顺序的未选基础卡写入 `unusedVisitorItemCardIds`。
+- 当前选择者掉线时阶段保持不动，无计时、自动随机或代选；原 `reconnectToken` 重连后继续。
+- `autoCompleteVisitorItemSetup` 与 `autoCompleteHakoStartSetup` 只供测试/夹具启用；生产入口不自动完成。
 - 当前仅支持单进程访问一个数据库；Docker Compose 和 Caddy 尚未接入。
 
 ## 持久化测试
@@ -65,6 +70,7 @@ npm run db:generate --workspace server
 - 重启后的 actionId 幂等与冲突。
 - 写库失败时的内存回滚和 Socket 成功/广播抑制。
 - 损坏 JSON、未知状态版本和原文件保留。
+- 访客初始物品选择的顺序、当前选择者、已选卡和剩余卡在 SQLite 重启后恢复。
 - 真实 Socket.IO 创建、加入、开局、操作、关闭服务、重建服务、重连并继续操作。
 
 ## 启动

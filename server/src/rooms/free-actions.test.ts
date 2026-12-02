@@ -30,6 +30,7 @@ function createFreeActionRoom(
     shufflePowers: <T>(values: T[]) => [...values],
     selectHakoOnna: (playerIds) => playerIds[2] ?? playerIds[0] ?? "",
     autoCompleteHakoStartSetup: true,
+    autoCompleteVisitorItemSetup: true,
     storyStateFactory: (board) => {
       const story = createStoryState(board, {
         shuffle: (values) => [...values],
@@ -50,7 +51,10 @@ function createFreeActionRoom(
       : {}),
     now: () => 1_800_000_100_000,
   });
-  const host = rooms.createRoom({ displayName: "当前访客" }, "socket-free-1");
+  const host = rooms.createRoom(
+    { displayName: "当前访客", visitorItemPoolMode: "standard" },
+    "socket-free-1",
+  );
   const second = rooms.joinRoom(
     { roomCode: "FREE24", displayName: "同房访客" },
     "socket-free-2",

@@ -43,6 +43,7 @@ import type {
   VisitorItemCardSnapshot,
   VisitorItemCardVerification,
   VisitorItemHouseRule,
+  VisitorItemPoolMode,
   VisitorItemUseRequest,
   VisitorItemUseResultView,
   V10InspectionView,
@@ -307,6 +308,19 @@ export interface VisitorItemOutOfPlayRecord {
   usedAt: number;
 }
 
+export interface VisitorItemSelectionState {
+  poolMode: VisitorItemPoolMode;
+  order: string[];
+  currentIndex: number;
+  remainingCardIds: string[];
+  selectedAssignments: Array<{
+    playerId: string;
+    cardId: string;
+    actionId: string;
+  }>;
+  completed: boolean;
+}
+
 export interface LastStoryItemUseState {
   itemId: "ST-ITEM-07";
   itemName: "Strange Charm";
@@ -360,6 +374,8 @@ export interface StoryState {
   visitorItemsOutOfPlay: VisitorItemOutOfPlayRecord[];
   /** 当前对局中尚未被任何玩家持有的 Visitor Item card。 */
   unusedVisitorItemCardIds: string[];
+  /** 开局访客初始物品选择；完成后保留公开选卡审计，不保存未使用牌堆副本。 */
+  visitorItemSelection: VisitorItemSelectionState | null;
   /** Visitor Item card 的公开朝向；目前 V13 会持久翻为背面。 */
   infraredGoggles: VisitorItemCardStatusState;
   /** V13 实际揭示 Diary 后、使用者选择取得或放弃前的唯一待决奖励。 */
@@ -576,6 +592,15 @@ const VISITOR_ITEM_CARD_BY_ID = new Map(
   VISITOR_ITEM_CARD_DEFINITIONS.map((card) => [card.id, card]),
 );
 
+export const BASIC_VISITOR_ITEM_CARD_IDS = Object.freeze([
+  "V01",
+  "V02",
+  "V03",
+  "V04",
+  "V05",
+  "V06",
+] as const);
+
 const DANGEROUS_ITEM_TO_WEAKNESS: Readonly<
   Record<DangerousItemId, string>
 > = Object.freeze({
@@ -747,6 +772,7 @@ export function createPendingStorySetupState(
     visitorItemCards: {},
     visitorItemsOutOfPlay: [],
     unusedVisitorItemCardIds: [],
+    visitorItemSelection: null,
     infraredGoggles: {
       status: "faceup",
       usedAtTurnId: null,
@@ -765,6 +791,141 @@ export function createPendingStorySetupState(
     freeActionOffers: [],
     lastFreeAction: null,
   };
+}
+
+export function initializeVisitorItemSelection(args: {
+  story: StoryState;
+  order: readonly string[];
+  poolMode: VisitorItemPoolMode;
+}): VisitorItemSelectionState {
+  const order = [...args.order];
+  if (
+    order.length < 2 ||
+    order.length > 4 ||
+    new Set(order).size !== order.length
+  ) {
+    throw new RuleError(
+      "INVALID_VISITOR_ITEM_ORDER",
+      "访客初始物品选择顺序必须包含 2 至 4 名唯一访客。",
+    );
+  }
+  if (args.story.visitorItemSelection) {
+    throw new RuleError(
+      "VISITOR_ITEM_SELECTION_ALREADY_INITIALIZED",
+      "访客初始物品选择顺序已经建立。",
+    );
+  }
+  const selection: VisitorItemSelectionState = {
+    poolMode: args.poolMode,
+    order,
+    currentIndex: 0,
+    remainingCardIds: [...BASIC_VISITOR_ITEM_CARD_IDS].filter(
+      (cardId) =>
+        !Object.values(args.story.visitorItemCards)
+          .flat()
+          .includes(cardId) &&
+        !args.story.unusedVisitorItemCardIds.includes(cardId) &&
+        !(
+          args.story.hakoStolenItem?.kind === "visitor-item" &&
+          args.story.hakoStolenItem.cardId === cardId
+        ) &&
+        !args.story.visitorItemsOutOfPlay.some(
+          (record) => record.cardId === cardId,
+        ),
+    ),
+    selectedAssignments: [],
+    completed: false,
+  };
+  args.story.visitorItemSelection = selection;
+  args.story.unusedVisitorItemCardIds = [];
+  return selection;
+}
+
+export function chooseVisitorItemCard(args: {
+  story: StoryState;
+  playerId: string;
+  cardId: string;
+  actionId: string;
+}): VisitorItemSelectionState {
+  const selection = args.story.visitorItemSelection;
+  if (!selection) {
+    throw new RuleError(
+      "VISITOR_ITEM_SELECTION_NOT_PENDING",
+      "当前没有等待处理的访客初始物品选择。",
+    );
+  }
+  if (selection.completed) {
+    throw new RuleError(
+      "VISITOR_ITEM_SELECTION_COMPLETED",
+      "所有访客已经完成初始物品选择。",
+    );
+  }
+  const currentPlayerId = selection.order[selection.currentIndex];
+  if (args.playerId !== currentPlayerId) {
+    throw new RuleError(
+      "NOT_CURRENT_VISITOR_ITEM_CHOOSER",
+      "只有当前选择顺序中的访客可以选择 Visitor Item card。",
+    );
+  }
+  if (
+    !BASIC_VISITOR_ITEM_CARD_IDS.includes(
+      args.cardId as (typeof BASIC_VISITOR_ITEM_CARD_IDS)[number],
+    )
+  ) {
+    throw new RuleError(
+      "VISITOR_ITEM_CARD_NOT_IN_BASIC_POOL",
+      "正式初始发牌只能使用基础 Visitor Item cards V01–V06。",
+    );
+  }
+  const alreadyOwned = (
+    args.story.visitorItemCards[args.playerId] ?? []
+  ).includes(args.cardId);
+  if (
+    !selection.remainingCardIds.includes(args.cardId) &&
+    !alreadyOwned
+  ) {
+    throw new RuleError(
+      "VISITOR_ITEM_CARD_ALREADY_SELECTED",
+      "该 Visitor Item card 已经被本阶段选择。",
+    );
+  }
+  if (
+    selection.selectedAssignments.some(
+      (assignment) => assignment.playerId === args.playerId,
+    )
+  ) {
+    throw new RuleError(
+      "VISITOR_ITEM_ALREADY_SELECTED",
+      "每名访客在本次初始发牌中只能选择一次。",
+    );
+  }
+
+  selection.remainingCardIds = selection.remainingCardIds.filter(
+    (cardId) => cardId !== args.cardId,
+  );
+  selection.selectedAssignments.push({
+    playerId: args.playerId,
+    cardId: args.cardId,
+    actionId: args.actionId,
+  });
+  if (!alreadyOwned) {
+    args.story.visitorItemCards[args.playerId] = [
+      ...(args.story.visitorItemCards[args.playerId] ?? []),
+      args.cardId,
+    ];
+  }
+  selection.currentIndex += 1;
+  if (selection.currentIndex >= selection.order.length) {
+    selection.completed = true;
+    selection.currentIndex = selection.order.length;
+    args.story.unusedVisitorItemCardIds =
+      selection.poolMode === "house-unused-pool"
+        ? [...selection.remainingCardIds]
+        : [];
+    // 未选卡已经按模式处理；完成后的公开视图不再需要内部剩余牌序。
+    selection.remainingCardIds = [];
+  }
+  return selection;
 }
 
 /**
@@ -5237,6 +5398,48 @@ export function assertUniqueStoryObjectState(story: StoryState): void {
       ? [story.hakoStolenItem.cardId]
       : []),
   ];
+  if (story.visitorItemSelection) {
+    const selection = story.visitorItemSelection;
+    if (
+      selection.order.length < 2 ||
+      selection.order.length > 4 ||
+      new Set(selection.order).size !== selection.order.length ||
+      selection.currentIndex < 0 ||
+      selection.currentIndex > selection.order.length ||
+      new Set(
+        selection.selectedAssignments.map(
+          (assignment) => assignment.playerId,
+        ),
+      ).size !== selection.selectedAssignments.length ||
+      new Set(
+        selection.selectedAssignments.map(
+          (assignment) => assignment.cardId,
+        ),
+      ).size !== selection.selectedAssignments.length ||
+      selection.selectedAssignments.some(
+        (assignment) =>
+          !selection.order.includes(assignment.playerId) ||
+          !BASIC_VISITOR_ITEM_CARD_IDS.includes(
+            assignment.cardId as (typeof BASIC_VISITOR_ITEM_CARD_IDS)[number],
+          ),
+      ) ||
+      (!selection.completed &&
+        selection.currentIndex !== selection.selectedAssignments.length) ||
+      (selection.completed &&
+        selection.currentIndex !== selection.order.length) ||
+      (!selection.completed &&
+        selection.remainingCardIds.some((cardId) =>
+          !BASIC_VISITOR_ITEM_CARD_IDS.includes(
+            cardId as (typeof BASIC_VISITOR_ITEM_CARD_IDS)[number],
+          ),
+        ))
+    ) {
+      throw new RuleError(
+        "INVALID_VISITOR_ITEM_SELECTION_STATE",
+        "访客初始物品选择顺序、当前选择者或已完成选择不一致。",
+      );
+    }
+  }
   for (const cardIds of Object.values(story.visitorItemCards)) {
     if (new Set(cardIds).size !== cardIds.length) {
       throw new RuleError(

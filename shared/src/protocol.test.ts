@@ -21,7 +21,27 @@ test("room codes are normalized and restricted to six safe characters", () => {
 test("display names are trimmed and payloads reject invalid values", () => {
   assert.deepEqual(
     createRoomPayloadSchema.parse({ displayName: "  小夜  " }),
-    { displayName: "小夜" },
+    {
+      displayName: "小夜",
+      visitorItemPoolMode: "house-unused-pool",
+    },
+  );
+  assert.deepEqual(
+    createRoomPayloadSchema.parse({
+      displayName: "标准访客",
+      visitorItemPoolMode: "standard",
+    }),
+    {
+      displayName: "标准访客",
+      visitorItemPoolMode: "standard",
+    },
+  );
+  assert.throws(() =>
+    createRoomPayloadSchema.parse({
+      displayName: "额外字段",
+      visitorItemPoolMode: "standard",
+      unrestrictedPool: true,
+    }),
   );
   assert.throws(() =>
     joinRoomPayloadSchema.parse({
@@ -33,6 +53,11 @@ test("display names are trimmed and payloads reject invalid values", () => {
 
 test("all supported game actions require a usable actionId", () => {
   const actions = [
+    {
+      type: "setup.visitorItem.choose",
+      cardId: "V04",
+      actionId: "action-visitor-item",
+    },
     {
       type: "setup.safeCombination",
       numbers: [1, 3, 6],
@@ -377,6 +402,21 @@ test("all supported game actions require a usable actionId", () => {
       type: "noise.flip",
       cardPosition: 6,
       actionId: "action-009",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "setup.visitorItem.choose",
+      cardId: "V07",
+      actionId: "action-v07-initial",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "setup.visitorItem.choose",
+      cardId: "V01",
+      playerId: "30ee3ef4-229a-4c86-9538-08e05b7208bc",
+      actionId: "action-forged-player",
     }),
   );
   assert.throws(() =>

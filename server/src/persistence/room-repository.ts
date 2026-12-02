@@ -150,6 +150,7 @@ export class SqliteRoomRepository implements RoomRepository {
         hostPlayerId: row.hostPlayerId,
         status: row.status,
         revision: row.revision,
+        visitorItemPoolMode: parsed.visitorItemPoolMode,
         players: roomPlayers
           .sort((left, right) => left.seatOrder - right.seatOrder)
           .map((player) => ({
@@ -184,6 +185,7 @@ export class SqliteRoomRepository implements RoomRepository {
     this.#assertOpen();
     try {
       const state: PersistedRoomState = {
+        visitorItemPoolMode: room.visitorItemPoolMode,
         game: room.game,
         board: room.board,
         story: room.story,
@@ -354,12 +356,25 @@ function parseState(
   if (!isRecord(parsed)) {
     throw corrupt(roomCode, "状态 JSON 根节点无效");
   }
-  for (const key of ["game", "board", "story", "powers"] as const) {
+  for (const key of [
+    "visitorItemPoolMode",
+    "game",
+    "board",
+    "story",
+    "powers",
+  ] as const) {
     if (!(key in parsed)) {
       throw corrupt(roomCode, `状态 JSON 缺少 ${key}`);
     }
   }
+  if (
+    parsed.visitorItemPoolMode !== "standard" &&
+    parsed.visitorItemPoolMode !== "house-unused-pool"
+  ) {
+    throw corrupt(roomCode, "Visitor Item card 未选牌模式无效");
+  }
   return {
+    visitorItemPoolMode: parsed.visitorItemPoolMode,
     game: parsed.game,
     board: parsed.board,
     story: parsed.story,
