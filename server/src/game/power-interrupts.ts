@@ -166,7 +166,9 @@ export function createP05Plan(
   }
   const hakoRoomId = board.hakoRoomId;
   const hakoShadowId = story.hakoShadowId;
-  const hakobitoRecords = Object.values(story.hakobitoByPlayer);
+  const hakobitoRecords = Object.values(story.hakobitoByPlayer).filter(
+    (record) => record.status === "active",
+  );
   const victimPlans: VictimPlan[] = [];
 
   for (const playerId of game.visitorOrder) {

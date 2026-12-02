@@ -4228,6 +4228,25 @@ input:focus {
     0 1rem 2.4rem rgba(0, 0, 0, 0.38);
 }
 
+.hakobito-eliminated-panel {
+  border-color: rgba(216, 201, 174, 0.3);
+  background:
+    linear-gradient(150deg, rgba(34, 31, 29, 0.97), rgba(15, 14, 13, 0.99));
+}
+
+.hakobito-eliminated-panel h3 {
+  margin: 0.25rem 0 0.65rem;
+  color: var(--paper);
+  font-family: Georgia, "Microsoft YaHei", serif;
+  font-weight: 500;
+}
+
+.hakobito-eliminated-panel > p:not(.eyebrow) {
+  color: var(--paper-deep);
+  font-size: 0.76rem;
+  line-height: 1.7;
+}
+
 .hako-console-head,
 .hako-preview-head {
   display: flex;

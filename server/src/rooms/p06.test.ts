@@ -554,7 +554,7 @@ test("forced Peek into Hako Onna reuses death, Hakobito, and next-visitor flow",
   assert.deepEqual(context.getPowers().hand, ["P06"]);
 });
 
-test("same-room dangerous item use cannot be interrupted and kills before item resolution", () => {
+test("same-room dangerous item enters the interrupt chain and resolves against the Shadow", () => {
   const context = createP06Room({
     mutateStory: (board, story) => {
       const hall = board.shadowSlots.find(
@@ -570,7 +570,7 @@ test("same-room dangerous item use cannot be interrupted and kills before item r
       story.slots[hall.shadowId] = ["ST-HAKO-01"];
       story.hakoShadowId = hall.shadowId;
       board.hakoRoomId = "1f-hall";
-      story.weaknessTileId = "ST-WEAKNESS-01";
+      story.weaknessTileId = "ST-WEAKNESS-02";
     },
   });
   // The story factory runs before player ids exist; assign the item after start.
@@ -592,7 +592,7 @@ test("same-room dangerous item use cannot be interrupted and kills before item r
       "PXSIXT",
       context.hako.session.playerId,
     ).game?.allowedActions,
-    ["power.p06.decline"],
+    ["power.p06.interrupt", "power.p06.decline"],
   );
   decline(context, "same-room-item-decline");
   const resolved = context.rooms.performAction(
@@ -606,7 +606,7 @@ test("same-room dangerous item use cannot be interrupted and kills before item r
   assert.equal(resolved.snapshot.you.role, "hakobito");
   assert.equal(
     resolved.snapshot.lastDangerousItemUse?.outcome,
-    "same-room-death",
+    "wrong-weakness",
   );
   assert.equal(resolved.snapshot.game?.winner, null);
   assert.deepEqual(context.getPowers().hand, []);

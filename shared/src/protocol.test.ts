@@ -10,6 +10,7 @@ import {
   joinRoomPayloadSchema,
   reconnectPayloadSchema,
   roomCodeSchema,
+  visitorDeclaredActionSchema,
 } from "./protocol.ts";
 
 test("room codes are normalized and restricted to six safe characters", () => {
@@ -47,6 +48,43 @@ test("display names are trimmed and payloads reject invalid values", () => {
     joinRoomPayloadSchema.parse({
       roomCode: "ABC234",
       displayName: "",
+    }),
+  );
+});
+
+test("dangerous item declarations cannot forge stack or result fields", () => {
+  assert.deepEqual(
+    visitorDeclaredActionSchema.parse({
+      type: "useItem",
+      itemId: "ST-ITEM-08",
+      shadowId: "living-room-shadow-1",
+    }),
+    {
+      type: "useItem",
+      itemId: "ST-ITEM-08",
+      shadowId: "living-room-shadow-1",
+    },
+  );
+  for (const forged of [
+    { hakobitoPlayerIds: ["forged"] },
+    { hakoPresent: false },
+    { weaknessResult: "correct" },
+    { winner: "visitors" },
+  ]) {
+    assert.throws(() =>
+      visitorDeclaredActionSchema.parse({
+        type: "useItem",
+        itemId: "ST-ITEM-08",
+        shadowId: "living-room-shadow-1",
+        ...forged,
+      }),
+    );
+  }
+  assert.throws(() =>
+    visitorDeclaredActionSchema.parse({
+      type: "useItem",
+      itemId: "ST-WEAKNESS-01",
+      shadowId: "living-room-shadow-1",
     }),
   );
 });

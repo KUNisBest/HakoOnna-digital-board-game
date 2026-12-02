@@ -762,6 +762,20 @@ export function App() {
               </p>
             </div>
 
+            {snapshot.hakobitoState?.status === "eliminated" &&
+            snapshot.board ? (
+              <HakobitoTurnPanel
+                state={snapshot.hakobitoState}
+                board={snapshot.board}
+                subPhase={snapshot.powerTable?.currentSubPhase ?? null}
+                busy={busy}
+                onPreview={() => undefined}
+                onCancelPreview={() => undefined}
+                onMove={() => undefined}
+                onFinish={() => undefined}
+              />
+            ) : null}
+
             {snapshot.p08Binding ? (
               <P08StatusPanel
                 binding={snapshot.p08Binding}
@@ -1051,7 +1065,7 @@ export function App() {
                     }
                   />
                 ) : null}
-                {snapshot.hakobitoState ? (
+                {snapshot.hakobitoState?.status === "active" ? (
                   <HakobitoTurnPanel
                     state={snapshot.hakobitoState}
                     board={snapshot.board}
@@ -3984,6 +3998,23 @@ function HakobitoTurnPanel({
   ) => void;
   onFinish: () => void;
 }) {
+  if (state.status === "eliminated") {
+    return (
+      <section
+        className="hako-console hakobito-eliminated-panel"
+        aria-label="Hakobito 已被危险物品消除"
+      >
+        <p className="eyebrow">HAKOBITO ELIMINATED · 永久旁观</p>
+        <h3>你的 Hakobito 已被危险物品消除</h3>
+        <p>{state.message}</p>
+        <p className="hako-waiting-note">
+          你不再拥有移动、预览或结束行动权限，也不会阻塞箱女结束回合。
+          你仍然跟随箱女阵营的最终胜负。
+        </p>
+      </section>
+    );
+  }
+
   return (
     <SecretMovePanel
       roleLabel="HAKOBITO ONLY"
@@ -5111,7 +5142,8 @@ function DangerousItemUseSheet({
             <h3 id="dangerous-use-title">对当前房间的 Shadow 使用 {itemName}</h3>
             <p>
               先选择目标并加入公开行动声明。箱女结束中断窗口后，
-              服务器才会按物品 ID 与真实位置判定。
+              服务器才会按物品 ID 与真实位置判定。目标 Shadow 可能包含多个板块，
+              使用后可能一次移出多个目标，且不会补 Empty。
             </p>
           </div>
           <button

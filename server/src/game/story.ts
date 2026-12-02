@@ -273,6 +273,11 @@ export interface LocationTileEntry {
 export interface HakobitoState {
   playerId: string;
   tileId: string;
+  status: "active" | "eliminated";
+  eliminatedAt: number | null;
+  eliminatedAtRound: number | null;
+  eliminatedByActionId: string | null;
+  eliminatedByItemId: DangerousItemId | null;
   roomId: string;
   shadowId: string;
   locationTiles: LocationTileEntry[];
@@ -441,6 +446,11 @@ export interface DangerousItemUsePlan {
   targetShadowId: string;
   targetTileIds: string[];
   targetTileNames: string[];
+  removedTileIds: string[];
+  removedTileNames: string[];
+  removedHakobitoPlayerIds: string[];
+  remainingHakoTileId: string | null;
+  userDies: boolean;
   outcome: DangerousItemUseResultView["outcome"];
 }
 
@@ -1277,6 +1287,9 @@ export function createHakobitoFromDeath(
   const occupiedTileIds = new Set([
     ...Object.values(story.slots).flat(),
     ...story.locationTiles.map((tile) => tile.tileId),
+    ...Object.values(story.hakobitoByPlayer).map(
+      (record) => record.tileId,
+    ),
   ]);
   const tileId = HAKOBITO_TILE_IDS.find(
     (candidate) => !occupiedTileIds.has(candidate),
@@ -1296,6 +1309,11 @@ export function createHakobitoFromDeath(
   const record: HakobitoState = {
     playerId,
     tileId,
+    status: "active",
+    eliminatedAt: null,
+    eliminatedAtRound: null,
+    eliminatedByActionId: null,
+    eliminatedByItemId: null,
     roomId: deathSlot.roomId,
     shadowId,
     locationTiles: [],
@@ -4026,8 +4044,9 @@ export function applyP04Rearrange(
       "P04 重排后的 Hako Onna 位置不在当前地图上。",
     );
   }
-  const hakobitoPositions = Object.values(story.hakobitoByPlayer).map(
-    (record) => {
+  const hakobitoPositions = Object.values(story.hakobitoByPlayer)
+    .filter((record) => record.status === "active")
+    .map((record) => {
       const shadowId = findInNextSlots(record.tileId);
       const slot = board.shadowSlots.find(
         (candidate) => candidate.shadowId === shadowId,
@@ -4039,8 +4058,7 @@ export function applyP04Rearrange(
         );
       }
       return { record, slot };
-    },
-  );
+    });
 
   const nextFaceUp = { ...story.faceUp };
   const nextTileFaceUp = { ...story.tileFaceUp };
@@ -4073,6 +4091,7 @@ export function createHakobitoMovePreview(
   roomId: string,
 ): HakobitoMovePreview {
   const record = requireHakobito(story, playerId);
+  assertHakobitoActive(record);
   const currentSlot = board.shadowSlots.find(
     (slot) => slot.shadowId === record.shadowId,
   );
@@ -4196,6 +4215,27 @@ export function hakobitoTurnView(
   if (!record) {
     return null;
   }
+  if (record.status === "eliminated") {
+    return {
+      playerId,
+      tileId: record.tileId,
+      status: "eliminated",
+      eliminatedAt: record.eliminatedAt,
+      eliminatedAtRound: record.eliminatedAtRound,
+      eliminatedByActionId: record.eliminatedByActionId,
+      eliminatedByItemId: record.eliminatedByItemId,
+      message:
+        "你的 Hakobito 已被危险物品消除。本轮无可用动作；你仍然跟随箱女阵营胜负。",
+      currentRoomId: record.roomId,
+      currentShadowId: record.shadowId,
+      legalRoomIds: [],
+      canMove: false,
+      moveUsed: true,
+      ready: true,
+      allowedActions: [],
+      preview: null,
+    };
+  }
   const currentRoomId = record.roomId;
   const currentShadowId = record.shadowId;
   const canMove = movementOpen && !record.moveUsed && !record.ready;
@@ -4210,6 +4250,12 @@ export function hakobitoTurnView(
   return {
     playerId,
     tileId: record.tileId,
+    status: "active",
+    eliminatedAt: null,
+    eliminatedAtRound: null,
+    eliminatedByActionId: null,
+    eliminatedByItemId: null,
+    message: "",
     currentRoomId,
     currentShadowId,
     legalRoomIds: connectedRoomIds(board, currentRoomId),
@@ -4229,7 +4275,7 @@ export function hakobitoTurnView(
 
 export function isAllHakobitoReady(story: StoryState): boolean {
   return Object.values(story.hakobitoByPlayer).every(
-    (record) => record.ready,
+    (record) => record.status === "eliminated" || record.ready,
   );
 }
 
@@ -4284,6 +4330,7 @@ export function moveHakobito(
   selection: HakobitoMoveSelection,
 ): void {
   const record = requireHakobito(story, playerId);
+  assertHakobitoActive(record);
   if (record.moveUsed || record.ready) {
     throw new RuleError(
       "HAKOBITO_ACTION_COMPLETE",
@@ -4316,6 +4363,7 @@ export function finishHakobitoTurn(
   playerId: string,
 ): void {
   const record = requireHakobito(story, playerId);
+  assertHakobitoActive(record);
   if (record.ready) {
     return;
   }
@@ -4336,14 +4384,18 @@ export function setHakobitoPreviewRoom(
   playerId: string,
   roomId: string,
 ): void {
-  requireHakobito(story, playerId).previewRoomId = roomId;
+  const record = requireHakobito(story, playerId);
+  assertHakobitoActive(record);
+  record.previewRoomId = roomId;
 }
 
 export function clearHakobitoPreview(
   story: StoryState,
   playerId: string,
 ): void {
-  requireHakobito(story, playerId).previewRoomId = null;
+  const record = requireHakobito(story, playerId);
+  assertHakobitoActive(record);
+  record.previewRoomId = null;
 }
 
 export function resetHakoMoveState(story: StoryState): void {
@@ -4352,6 +4404,9 @@ export function resetHakoMoveState(story: StoryState): void {
   story.hakoMoveFinished = false;
   story.hakoPreviewRoomId = null;
   for (const record of Object.values(story.hakobitoByPlayer)) {
+    if (record.status === "eliminated") {
+      continue;
+    }
     record.moveUsed = false;
     record.ready = false;
     record.previewRoomId = null;
@@ -4853,11 +4908,7 @@ export function dangerousItemTargets(
   );
 }
 
-/**
- * 危险物品直接攻击当前房间的一个 Shadow。
- * Hako/Hakobito 可在同一 Shadow 叠放；规则书未说明 Hakobito 板块被移出后
- * 其玩家如何继续行动，因此这类组合在取得实体资料裁决前保持 pending。
- */
+/** 危险物品直接攻击当前房间的一个 Shadow，并一次处理该 Shadow 的全部叠放。 */
 export function planDangerousItemUse(
   board: BoardState,
   story: StoryState,
@@ -4901,16 +4952,56 @@ export function planDangerousItemUse(
       "不能对空 Shadow 使用危险物品。",
     );
   }
-  if (targetTileIds.length > 1) {
+
+  const targetTiles = targetTileIds.map((tileId) => requireTile(tileId));
+  const item = requireTile(itemId);
+  const hakoTiles = targetTiles.filter(
+    (tile) => tile.category === "hako-onna",
+  );
+  if (hakoTiles.length > 1) {
     throw new RuleError(
-      "DANGEROUS_STACK_PENDING",
-      "该 Shadow 含多个叠放板块；规则书未明确此叠放边界的后续处理，暂不结算。",
+      "DANGEROUS_HAKO_STATE_INCONSISTENT",
+      "目标 Shadow 包含多个 Hako Onna 板块，服务器状态不一致。",
     );
   }
-
-  const targetTile = requireTile(targetTileIds[0] ?? "");
-  const item = requireTile(itemId);
-  if (targetTile.category === "hako-onna") {
+  const hakobitoTiles = targetTiles.filter(
+    (tile) => tile.category === "hakobito",
+  );
+  const removedHakobitoPlayerIds: string[] = [];
+  for (const hakobitoTile of hakobitoTiles) {
+    const record = Object.values(story.hakobitoByPlayer).find(
+      (candidate) => candidate.tileId === hakobitoTile.id,
+    );
+    if (!record || record.status !== "active") {
+      throw new RuleError(
+        "DANGEROUS_HAKOBITO_STATE_INCONSISTENT",
+        "目标 Shadow 的 Hakobito 板块没有对应的活动玩家记录。",
+      );
+    }
+    removedHakobitoPlayerIds.push(record.playerId);
+  }
+  const hakoTile = hakoTiles[0] ?? null;
+  if (hakoTile) {
+    if (story.weaknessTileId === weaknessTileId) {
+      return {
+        playerId,
+        itemId,
+        itemName: item.displayName,
+        targetRoomId: targetSlot.roomId,
+        targetShadowId: shadowId,
+        targetTileIds,
+        targetTileNames: targetTiles.map((tile) => tile.displayName),
+        removedTileIds: [],
+        removedTileNames: [],
+        removedHakobitoPlayerIds: [],
+        remainingHakoTileId: hakoTile.id,
+        userDies: false,
+        outcome: "hako-defeated",
+      };
+    }
+    const removedTargetTiles = targetTiles.filter(
+      (tile) => tile.category !== "hako-onna",
+    );
     return {
       playerId,
       itemId,
@@ -4918,20 +5009,16 @@ export function planDangerousItemUse(
       targetRoomId: targetSlot.roomId,
       targetShadowId: shadowId,
       targetTileIds,
-      targetTileNames: targetTileIds.map(
-        (tileId) => requireTile(tileId).displayName,
+      targetTileNames: targetTiles.map((tile) => tile.displayName),
+      removedTileIds: removedTargetTiles.map((tile) => tile.id),
+      removedTileNames: removedTargetTiles.map(
+        (tile) => tile.displayName,
       ),
-      outcome:
-        story.weaknessTileId === weaknessTileId
-          ? "hako-defeated"
-          : "wrong-weakness",
+      removedHakobitoPlayerIds,
+      remainingHakoTileId: hakoTile.id,
+      userDies: true,
+      outcome: "wrong-weakness",
     };
-  }
-  if (targetTile.category === "hakobito") {
-    throw new RuleError(
-      "DANGEROUS_HAKOBITO_TARGET_PENDING",
-      "目标为 Hakobito；其板块移出后该死亡玩家如何继续行动尚无明确裁决，暂不结算。",
-    );
   }
   return {
     playerId,
@@ -4940,10 +5027,18 @@ export function planDangerousItemUse(
     targetRoomId: targetSlot.roomId,
     targetShadowId: shadowId,
     targetTileIds,
-    targetTileNames: targetTileIds.map(
-      (tileId) => requireTile(tileId).displayName,
-    ),
-    outcome: "not-hako",
+    targetTileNames: targetTiles.map((tile) => tile.displayName),
+    removedTileIds: targetTileIds,
+    removedTileNames: targetTiles.map((tile) => tile.displayName),
+    removedHakobitoPlayerIds,
+    remainingHakoTileId: null,
+    userDies: false,
+    outcome:
+      removedHakobitoPlayerIds.length === 0
+        ? "not-hako"
+        : hakobitoTiles.length < targetTiles.length
+          ? "mixed-target-removed"
+          : "hakobito-removed",
   };
 }
 
@@ -4954,6 +5049,11 @@ export function planDangerousItemUse(
 export function applyDangerousItemUse(
   story: StoryState,
   plan: DangerousItemUsePlan,
+  context: {
+    eliminatedAt: number;
+    round: number;
+    actionId: string;
+  },
 ): DangerousItemUseResultView {
   const carried = [...(story.carried[plan.playerId] ?? [])];
   const itemIndex = carried.indexOf(plan.itemId);
@@ -4966,16 +5066,39 @@ export function applyDangerousItemUse(
   carried.splice(itemIndex, 1);
   story.carried[plan.playerId] = carried;
 
-  if (plan.outcome === "not-hako") {
-    const removed = new Set(plan.targetTileIds);
+  for (const eliminatedPlayerId of plan.removedHakobitoPlayerIds) {
+    const record = story.hakobitoByPlayer[eliminatedPlayerId];
+    if (!record || record.status !== "active") {
+      throw new RuleError(
+        "DANGEROUS_HAKOBITO_STATE_INCONSISTENT",
+        "无法消除目标 Hakobito：玩家记录缺失或已经失效。",
+      );
+    }
+    record.status = "eliminated";
+    record.eliminatedAt = context.eliminatedAt;
+    record.eliminatedAtRound = context.round;
+    record.eliminatedByActionId = context.actionId;
+    record.eliminatedByItemId = plan.itemId;
+    record.moveUsed = true;
+    record.ready = true;
+    record.previewRoomId = null;
+  }
+
+  if (plan.removedTileIds.length > 0) {
+    const removed = new Set(plan.removedTileIds);
     story.slots[plan.targetShadowId] = (
       story.slots[plan.targetShadowId] ?? []
     ).filter((tileId) => !removed.has(tileId));
-    story.faceUp[plan.targetShadowId] = false;
+    for (const tileId of removed) {
+      delete story.tileFaceUp[tileId];
+    }
+    story.faceUp[plan.targetShadowId] =
+      (story.slots[plan.targetShadowId] ?? []).some((tileId) =>
+        isTileFaceUp(story, tileId),
+      );
     story.safeShadowId = findTileShadow(story, SAFE_TILE_ID);
   } else {
-    story.faceUp[plan.targetShadowId] =
-      plan.outcome === "hako-defeated";
+    story.faceUp[plan.targetShadowId] = true;
   }
 
   const result: DangerousItemUseResultView = {
@@ -4984,38 +5107,23 @@ export function applyDangerousItemUse(
     targetShadowId: plan.targetShadowId,
     targetRoomId: plan.targetRoomId,
     outcome: plan.outcome,
+    removedTileIds: [...plan.removedTileIds],
+    removedTileNames: [...plan.removedTileNames],
+    removedHakobitoPlayerIds: [...plan.removedHakobitoPlayerIds],
+    remainingHakoTileId: plan.remainingHakoTileId,
+    userDied: plan.userDies,
     message:
       plan.outcome === "hako-defeated"
         ? "命中箱女的真实弱点：箱女死亡，访客阵营获胜。"
         : plan.outcome === "wrong-weakness"
-          ? "危险物品不是箱女的真实弱点：使用该物品的访客死亡并转为 Hakobito。"
-          : "目标不是箱女：危险物品与目标板块移出游戏，不补 Empty。",
+          ? "危险物品不是箱女的真实弱点：目标 Shadow 的非 Hako Onna 板块移出游戏，箱女翻回背面；使用者死亡并转为 Hakobito。"
+          : plan.outcome === "hakobito-removed"
+            ? "目标 Shadow 没有箱女：所有 Hakobito 与危险物品永久移出游戏，使用者存活。"
+            : plan.outcome === "mixed-target-removed"
+              ? "目标 Shadow 没有箱女：普通板块与 Hakobito 全部永久移出游戏，使用者存活。"
+              : "目标不是箱女：危险物品与目标 Shadow 中所有板块移出游戏，不补 Empty，使用者存活。",
   };
   story.dangerousItemUseByPlayer[plan.playerId] = result;
-  return result;
-}
-
-/**
- * 规则书第 14 页：箱女与物品使用者同房时先杀死使用者，物品不结算。
- * 携带物由统一死亡流程随后公开并移出；这里只记录私有结果。
- */
-export function recordSameRoomDangerousUse(
-  story: StoryState,
-  playerId: string,
-  itemId: DangerousItemId,
-  targetShadowId: string,
-  targetRoomId: string,
-): DangerousItemUseResultView {
-  const result: DangerousItemUseResultView = {
-    itemId,
-    itemName: requireTile(itemId).displayName,
-    targetShadowId,
-    targetRoomId,
-    outcome: "same-room-death",
-    message:
-      "箱女与该访客同房：物品在结算前被打断，该访客立即死亡并转为 Hakobito。",
-  };
-  story.dangerousItemUseByPlayer[playerId] = result;
   return result;
 }
 
@@ -5366,6 +5474,9 @@ export function assertUniqueStoryObjectState(story: StoryState): void {
     ...Object.values(story.hakobitoByPlayer).flatMap((record) =>
       record.locationTiles.map((entry) => entry.tileId),
     ),
+    ...Object.values(story.hakobitoByPlayer)
+      .filter((record) => record.status === "eliminated")
+      .map((record) => record.tileId),
     ...(story.hakoStolenItem?.kind === "story-tile"
       ? [story.hakoStolenItem.tileId]
       : []),
@@ -5627,6 +5738,17 @@ function requireHakobito(
     );
   }
   return record;
+}
+
+function assertHakobitoActive(
+  record: HakobitoState,
+): asserts record is HakobitoState & { status: "active" } {
+  if (record.status !== "active") {
+    throw new RuleError(
+      "HAKOBITO_ELIMINATED",
+      "该 Hakobito 已被危险物品移出游戏，本轮没有可用动作。",
+    );
+  }
 }
 
 function isEnemyTile(tileId: string): boolean {

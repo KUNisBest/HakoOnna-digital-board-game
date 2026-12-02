@@ -686,7 +686,13 @@ export interface DangerousItemUseResultView {
     | "hako-defeated"
     | "wrong-weakness"
     | "not-hako"
-    | "same-room-death";
+    | "hakobito-removed"
+    | "mixed-target-removed";
+  removedTileIds: string[];
+  removedTileNames: string[];
+  removedHakobitoPlayerIds: string[];
+  remainingHakoTileId: string | null;
+  userDied: boolean;
   message: string;
 }
 
@@ -965,6 +971,12 @@ export type HakobitoMovePreview = HakoMovePreview;
 export interface HakobitoTurnView {
   playerId: string;
   tileId: string;
+  status: "active" | "eliminated";
+  eliminatedAt: number | null;
+  eliminatedAtRound: number | null;
+  eliminatedByActionId: string | null;
+  eliminatedByItemId: DangerousItemId | null;
+  message: string;
   currentRoomId: string;
   currentShadowId: string;
   legalRoomIds: string[];

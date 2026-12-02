@@ -197,7 +197,6 @@ import {
   resolveSuitcaseVisitorItemUse,
   resolveVentriloquistDollInspection,
   recordFireExtinguisherResult,
-  recordSameRoomDangerousUse,
   safeAttemptView,
   sendWalkieMessage,
   setHakoPreviewRoom,
@@ -283,6 +282,7 @@ export interface RoomManagerOptions {
     hakoOnnaId: string;
     visitorIds: string[];
     game: NoiseGameState;
+    players: PlayerRecord[];
   }) => void;
   /** 测试可注入确定性 P07 随机故事板块选择；返回值必须来自候选列表。 */
   selectRandomStoryTile?: (tileIds: readonly string[]) => string;
@@ -517,6 +517,7 @@ export class RoomManager {
       hakoOnnaId,
       visitorIds: [...visitorOrder],
       game: room.game,
+      players: room.players,
     });
     room.status = determineSetupPhase(room.story, room.powers)
       ? "setup"
@@ -723,9 +724,13 @@ export class RoomManager {
         action.itemId,
         action.shadowId,
       );
-      const result = applyDangerousItemUse(nextStory, plan);
-      nextBoard.mainActionUsed = true;
       let nextGame = room.game;
+      const result = applyDangerousItemUse(nextStory, plan, {
+        eliminatedAt: this.#now(),
+        round: nextGame.round,
+        actionId: action.actionId,
+      });
+      nextBoard.mainActionUsed = true;
       let deathDiscarded: StoryTileSnapshot[] = [];
       let deathDiscardedVisitorItemCards: VisitorItemCardSnapshot[] = [];
 
@@ -764,10 +769,23 @@ export class RoomManager {
         `${actorName} 对 ${roomName(plan.targetRoomId)} 的 Shadow ${targetNumber} 使用了 ${plan.itemName}。`,
       );
       this.#appendLog(room, result.message);
-      if (result.outcome === "not-hako") {
+      if (result.removedTileNames.length > 0) {
         this.#appendLog(
           room,
-          `${plan.targetTileNames.join("、")} 与 ${plan.itemName} 已移出游戏，目标 Shadow 不补 Empty。`,
+          `${result.removedTileNames.join("、")} 与 ${plan.itemName} 已移出游戏，目标 Shadow 不补 Empty。`,
+        );
+      }
+      if (result.removedHakobitoPlayerIds.length > 0) {
+        this.#appendLog(
+          room,
+          `${result.removedHakobitoPlayerIds
+            .map(
+              (eliminatedPlayerId) =>
+                room.players.find(
+                  (candidate) => candidate.id === eliminatedPlayerId,
+                )?.displayName ?? eliminatedPlayerId,
+            )
+            .join("、")} 的 Hakobito 已被永久移出游戏。`,
         );
       }
       if (result.outcome === "wrong-weakness") {
@@ -2980,6 +2998,19 @@ export class RoomManager {
         "声明的 Shadow 必须位于访客当前房间。",
       );
     }
+    if (action.type === "useItem") {
+      planDangerousItemUse(
+        board,
+        story,
+        playerId,
+        action.itemId,
+        action.shadowId,
+      );
+      return {
+        roomId: currentRoomId,
+        currentRoomId,
+      };
+    }
     if ((story.slots[shadow.shadowId] ?? []).length === 0) {
       throw new RuleError(
         "SHADOW_EMPTY",
@@ -2994,15 +3025,6 @@ export class RoomManager {
       throw new RuleError(
         "INFRARED_GOGGLES_NOT_USABLE",
         "只能在自己当前正面朝上的 V13 上选择 Infrared Goggles。",
-      );
-    }
-    if (action.type === "useItem") {
-      planDangerousItemUse(
-        board,
-        story,
-        playerId,
-        action.itemId,
-        action.shadowId,
       );
     }
     return {
@@ -4030,35 +4052,25 @@ export class RoomManager {
       return;
     }
 
-    const hakoInRoom = nextBoard.hakoRoomId === currentRoomId;
-    const plan = hakoInRoom
-      ? null
-      : planDangerousItemUse(
-          nextBoard,
-          nextStory,
-          intent.playerId,
-          action.itemId,
-          action.shadowId,
-        );
-    const result = plan
-      ? applyDangerousItemUse(nextStory, plan)
-      : recordSameRoomDangerousUse(
-          nextStory,
-          intent.playerId,
-          action.itemId,
-          action.shadowId,
-          currentRoomId,
-        );
+    const plan = planDangerousItemUse(
+      nextBoard,
+      nextStory,
+      intent.playerId,
+      action.itemId,
+      action.shadowId,
+    );
+    const result = applyDangerousItemUse(nextStory, plan, {
+      eliminatedAt: this.#now(),
+      round: nextGame.round,
+      actionId,
+    });
     nextBoard.mainActionUsed = true;
     markVisitorActionResolved(nextStory);
     let deathDiscarded: StoryTileSnapshot[] = [];
     let deathDiscardedVisitorItemCards: VisitorItemCardSnapshot[] = [];
     if (result.outcome === "hako-defeated") {
       nextGame = visitorsWin(nextGame);
-    } else if (
-      result.outcome === "wrong-weakness" ||
-      result.outcome === "same-room-death"
-    ) {
+    } else if (result.outcome === "wrong-weakness") {
       const death = this.#turnVisitorIntoHakobitoState(
         nextGame,
         nextBoard,
@@ -4084,16 +4096,26 @@ export class RoomManager {
       `${player.displayName} 执行已声明行动，对 ${roomName(result.targetRoomId)} 的 Shadow ${targetNumber} 使用了 ${result.itemName}。`,
     );
     this.#appendLog(room, result.message);
-    if (result.outcome === "not-hako") {
+    if (result.removedTileNames.length > 0) {
       this.#appendLog(
         room,
-        `${plan?.targetTileNames.join("、") ?? action.shadowId} 与 ${result.itemName} 已移出游戏，目标 Shadow 不补 Empty。`,
+        `${result.removedTileNames.join("、")} 与 ${result.itemName} 已移出游戏，目标 Shadow 不补 Empty。`,
       );
     }
-    if (
-      result.outcome === "wrong-weakness" ||
-      result.outcome === "same-room-death"
-    ) {
+    if (result.removedHakobitoPlayerIds.length > 0) {
+      this.#appendLog(
+        room,
+        `${result.removedHakobitoPlayerIds
+          .map(
+            (eliminatedPlayerId) =>
+              room.players.find(
+                (candidate) => candidate.id === eliminatedPlayerId,
+              )?.displayName ?? eliminatedPlayerId,
+          )
+          .join("、")} 的 Hakobito 已被永久移出游戏。`,
+      );
+    }
+    if (result.outcome === "wrong-weakness") {
       this.#appendLogVisitorDeathDiscard(
         room,
         player.displayName,
@@ -4102,9 +4124,7 @@ export class RoomManager {
       );
       this.#appendLog(
         room,
-        result.outcome === "wrong-weakness"
-          ? `${player.displayName} 因错误使用弱点物品死亡，成为 Hakobito。`
-          : `${player.displayName} 因箱女同房而死亡，成为 Hakobito。`,
+        `${player.displayName} 因错误使用弱点物品死亡，成为 Hakobito。`,
       );
     }
     this.#touch(room);
@@ -4154,16 +4174,6 @@ export class RoomManager {
         "I Want Her 未设置，或当前没有可中断的访客主动作。",
       );
     }
-    if (
-      intent.action.type === "useItem" &&
-      room.board.hakoRoomId === intent.roomId
-    ) {
-      throw new RuleError(
-        "P07_NOT_AVAILABLE",
-        "箱女与危险物品使用者同房时，按规则先令使用者死亡，不能以 P07 改写该结果。",
-      );
-    }
-
     let selection;
     if (action.type === "power.p07.stealVisitorItem") {
       if (
@@ -4989,12 +4999,6 @@ export class RoomManager {
       return false;
     }
     const intent = room.story.visitorActionIntent;
-    if (
-      intent.action.type === "useItem" &&
-      room.board.hakoRoomId === intent.roomId
-    ) {
-      return false;
-    }
     return shadowSlotsForRoom(room.board, intent.roomId).some(
       (slot) => (room.story?.slots[slot.shadowId]?.length ?? 0) > 0,
     );
@@ -5016,12 +5020,6 @@ export class RoomManager {
       return false;
     }
     const intent = room.story.visitorActionIntent;
-    if (
-      intent.action.type === "useItem" &&
-      room.board.hakoRoomId === intent.roomId
-    ) {
-      return false;
-    }
     return mode === "visitor-item"
       ? (room.story.visitorItemCards[intent.playerId]?.length ?? 0) > 0
       : p07RandomStoryTileCandidates(
@@ -5043,12 +5041,7 @@ export class RoomManager {
     ) {
       return false;
     }
-    const intent = room.story.visitorActionIntent;
-    // 第 14、20 页：箱女同房时物品使用先杀死使用者，不能中断。
-    return !(
-      intent.action.type === "useItem" &&
-      room.board.hakoRoomId === intent.roomId
-    );
+    return true;
   }
 
   #canUseP10Interrupt(room: RoomRecord): boolean {
@@ -5065,11 +5058,7 @@ export class RoomManager {
     ) {
       return false;
     }
-    return !(
-      room.story.visitorActionIntent.action.type === "useItem" &&
-      room.board.hakoRoomId ===
-        room.story.visitorActionIntent.roomId
-    );
+    return true;
   }
 
   #visitorAlreadyInLivingRoom(room: RoomRecord): boolean {
@@ -5526,6 +5515,13 @@ export class RoomManager {
     return this.#commitRoomMutation(room, () => {
       this.#requirePlayer(room, playerId);
       const { game, board, story, powers } = this.#requireStoryGame(room);
+      const record = story.hakobitoByPlayer[playerId];
+      if (record?.status === "eliminated") {
+        throw new RuleError(
+          "HAKOBITO_ELIMINATED",
+          "你的 Hakobito 已被危险物品移出游戏，本轮没有可用动作。",
+        );
+      }
       if (game.phase !== "HAKO_TURN") {
         throw new RuleError(
           "INVALID_PHASE",
@@ -5538,6 +5534,12 @@ export class RoomManager {
           "只有对应死亡玩家本人可以查看 Hakobito 的预览。",
         );
       }
+      if (!record) {
+        throw new RuleError(
+          "NOT_HAKOBITO",
+          "该玩家没有可控制的 Hakobito。",
+        );
+      }
       if (
         !powers.currentTurn ||
         powers.currentTurn.currentSubPhase !== "MOVE"
@@ -5545,13 +5547,6 @@ export class RoomManager {
         throw new RuleError(
           "INVALID_HAKO_SUB_PHASE",
           "Hakobito 只能在 MOVE 子阶段预览移动目标。",
-        );
-      }
-      const record = story.hakobitoByPlayer[playerId];
-      if (!record) {
-        throw new RuleError(
-          "NOT_HAKOBITO",
-          "该玩家没有可控制的 Hakobito。",
         );
       }
       if (record.moveUsed || record.ready) {
@@ -6282,8 +6277,13 @@ export class RoomManager {
         : null;
     const game =
       !isSetup && room.game ? publicNoiseView(room.game) : null;
+    const viewerHakobitoRecord = room.story?.hakobitoByPlayer[viewerId];
     const viewerHakobitoState =
-      room.board && room.story && room.game?.phase === "HAKO_TURN"
+      room.board &&
+      room.story &&
+      viewerHakobitoRecord &&
+      (room.game?.phase === "HAKO_TURN" ||
+        viewerHakobitoRecord.status === "eliminated")
         ? hakobitoTurnView(
             room.board,
             room.story,
@@ -6585,8 +6585,9 @@ export class RoomManager {
         game.allowedActions = [...hakobitoState.allowedActions];
       }
       if (
-        room.game.phase === "HAKO_TURN" &&
-        viewer.role === "hakobito"
+        viewer.role === "hakobito" &&
+        (room.game.phase === "HAKO_TURN" ||
+          viewerHakobitoState?.status === "eliminated")
       ) {
         hakobitoState = viewerHakobitoState;
       }

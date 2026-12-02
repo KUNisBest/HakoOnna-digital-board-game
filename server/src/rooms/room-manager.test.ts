@@ -2169,7 +2169,7 @@ test("a dangerous item removes a non-Hako tile without an Empty replacement", ()
   assert.equal(used.snapshot.yourItems.length, 0);
 });
 
-test("dangerous-use validation is atomic for ownership, target room, and stacks", () => {
+test("dangerous-use validation is atomic for ownership, target room, and inconsistent Hakobito state", () => {
   const setup = createManagerWithStoryState();
   const players = createThreePlayerRoom(setup.rooms);
   setup.rooms.startGame("TEST24", players.host.session.playerId);
@@ -2251,11 +2251,12 @@ test("dangerous-use validation is atomic for ownership, target room, and stacks"
           type: "item.useDangerous",
           itemId: "ST-ITEM-08",
           shadowId: hallShadow.shadowId,
-          actionId: "danger-stack-pending",
+          actionId: "danger-stack-inconsistent",
         },
       ),
     (error: unknown) =>
-      error instanceof RuleError && error.code === "DANGEROUS_STACK_PENDING",
+      error instanceof RuleError &&
+      error.code === "DANGEROUS_HAKOBITO_STATE_INCONSISTENT",
   );
   assert.deepEqual(setup.getStory().slots[hallShadow.shadowId], [
     "ST-HAKO-01",
@@ -2265,7 +2266,7 @@ test("dangerous-use validation is atomic for ownership, target room, and stacks"
     setup.getStory().carried[players.host.session.playerId],
     ["ST-ITEM-08"],
   );
-  assert.equal(before.includes("danger-stack-pending"), false);
+  assert.equal(before.includes("danger-stack-inconsistent"), false);
 });
 
 test("removing the Safe with a dangerous item refreshes safeShadowId and keeps Key Ring state", () => {

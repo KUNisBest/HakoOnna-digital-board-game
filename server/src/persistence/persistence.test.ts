@@ -15,7 +15,12 @@ import type {
 } from "@hako/shared";
 
 import { createGameServer, type GameServer } from "../app.ts";
-import { storyTileSnapshot } from "../game/story.ts";
+import type { BoardState } from "../game/board.ts";
+import {
+  createStoryState,
+  storyTileSnapshot,
+  type StoryState,
+} from "../game/story.ts";
 import {
   RoomError,
   RoomManager,
@@ -662,6 +667,291 @@ test("unsupported state version fails loudly without creating or replacing rooms
     assert.equal(players.host.session.roomCode, "PERS26");
   } finally {
     context?.rooms.close();
+    rmSync(temporary.directory, { recursive: true, force: true });
+  }
+});
+
+test("dangerous-item elimination and its empty Shadow survive SQLite restart", () => {
+  const temporary = createTempDatabasePath();
+  let first: PersistentContext | null = null;
+  let reopened: PersistentContext | null = null;
+  try {
+    let boardState: BoardState | null = null;
+    let storyState: StoryState | null = null;
+    first = openPersistentManager(temporary.path, {
+      autoCompleteHakoStartSetup: true,
+      storyStateFactory: (board) => {
+        const story = createStoryState(board, {
+          shuffle: (values) => [...values],
+        });
+        boardState = board;
+        storyState = story;
+        return story;
+      },
+    });
+    const players = {
+      ...createThreePlayers(first.rooms),
+      fourth: first.rooms.joinRoom(
+        { roomCode: "PERS26", displayName: "访客丙" },
+        "socket-d",
+      ),
+    };
+    first.rooms.startGame("PERS26", players.host.session.playerId);
+    assert.ok(boardState);
+    assert.ok(storyState);
+    const board = boardState as BoardState;
+    const story = storyState as StoryState;
+    const hall = board.shadowSlots.find(
+      (slot) => slot.roomId === "1f-hall",
+    );
+    assert.ok(hall);
+    for (const slot of board.shadowSlots) {
+      story.slots[slot.shadowId] = (
+        story.slots[slot.shadowId] ?? []
+      ).filter((tileId) => tileId !== "ST-HAKO-01");
+    }
+    story.slots[hall.shadowId] = ["ST-HAKO-01"];
+    story.hakoShadowId = hall.shadowId;
+    board.hakoRoomId = "1f-hall";
+
+    const hostId = players.host.session.playerId;
+    const secondId = players.second.session.playerId;
+    const hakoId = players.hako.session.playerId;
+    first.rooms.performAction("PERS26", hostId, {
+      type: "noise.flip",
+      cardPosition: 0,
+      actionId: "persist-danger-kill-noise",
+    });
+    first.rooms.performAction("PERS26", hostId, {
+      type: "visitor.action.declare",
+      action: { type: "peek", shadowId: hall.shadowId },
+      actionId: "persist-danger-kill-declare",
+    });
+    first.rooms.performAction("PERS26", hakoId, {
+      type: "power.p06.decline",
+      actionId: "persist-danger-kill-decline",
+    });
+    first.rooms.performAction("PERS26", hostId, {
+      type: "visitor.action.resolve",
+      actionId: "persist-danger-kill-resolve",
+    });
+
+    const hakoDestination = board.shadowSlots.find(
+      (slot) => slot.roomId !== "1f-hall",
+    );
+    assert.ok(hakoDestination);
+    story.slots[hall.shadowId] = (
+      story.slots[hall.shadowId] ?? []
+    ).filter((tileId) => tileId !== "ST-HAKO-01");
+    story.slots[hakoDestination.shadowId] = [
+      ...(story.slots[hakoDestination.shadowId] ?? []),
+      "ST-HAKO-01",
+    ];
+    story.hakoShadowId = hakoDestination.shadowId;
+    board.hakoRoomId = hakoDestination.roomId;
+    story.carried[secondId] = ["ST-ITEM-08"];
+    first.rooms.performAction("PERS26", secondId, {
+      type: "noise.flip",
+      cardPosition: 1,
+      actionId: "persist-danger-attack-noise",
+    });
+    first.rooms.performAction("PERS26", secondId, {
+      type: "visitor.action.declare",
+      action: {
+        type: "useItem",
+        itemId: "ST-ITEM-08",
+        shadowId: hall.shadowId,
+      },
+      actionId: "persist-danger-attack-declare",
+    });
+    first.rooms.performAction("PERS26", hakoId, {
+      type: "power.p06.decline",
+      actionId: "persist-danger-attack-decline",
+    });
+    const resolved = first.rooms.performAction("PERS26", secondId, {
+      type: "visitor.action.resolve",
+      actionId: "persist-danger-attack-resolve",
+    });
+    assert.equal(
+      resolved.snapshot.lastDangerousItemUse?.outcome,
+      "hakobito-removed",
+    );
+    assert.equal(
+      story.hakobitoByPlayer[hostId]?.status,
+      "eliminated",
+    );
+    assert.deepEqual(story.slots[hall.shadowId], []);
+    const revisionBeforeRestart = resolved.snapshot.revision;
+    first.rooms.close();
+    first = null;
+
+    reopened = openPersistentManager(temporary.path);
+    const reconnected = reopened.rooms.reconnect(
+      {
+        roomCode: "PERS26",
+        playerId: hostId,
+        reconnectToken: players.host.session.reconnectToken,
+      },
+      "socket-danger-restart",
+    ).snapshot;
+    assert.equal(reconnected.revision, revisionBeforeRestart);
+    assert.equal(reconnected.you.role, "hakobito");
+    assert.equal(reconnected.you.canAct, false);
+    assert.equal(reconnected.hakobitoState?.status, "eliminated");
+    assert.deepEqual(reconnected.hakobitoState?.allowedActions, []);
+    assert.equal(
+      reconnected.hakobitoState?.eliminatedByItemId,
+      "ST-ITEM-08",
+    );
+    assert.equal(
+      reconnected.hakobitoState?.eliminatedByActionId,
+      "persist-danger-attack-resolve",
+    );
+    assert.equal(
+      reconnected.board?.shadows.find(
+        (shadow) => shadow.shadowId === hall.shadowId,
+      )?.occupied,
+      false,
+    );
+    const thirdPartyView = reopened.rooms.getSnapshot(
+      "PERS26",
+      players.fourth.session.playerId,
+    );
+    assert.equal(
+      JSON.stringify(thirdPartyView).includes("ST-HAKOBITO-01"),
+      false,
+    );
+  } finally {
+    first?.rooms.close();
+    reopened?.rooms.close();
+    rmSync(temporary.directory, { recursive: true, force: true });
+  }
+});
+
+test("a dangerous-item SQLite write failure rolls back the whole resolution", () => {
+  const temporary = createTempDatabasePath();
+  let first: PersistentContext | null = null;
+  let reopened: PersistentContext | null = null;
+  let failingRepository: ToggleFailureRepository | null = null;
+  try {
+    let storyState: StoryState | null = null;
+    const database = openHakoDatabase(temporary.path);
+    failingRepository = new ToggleFailureRepository(
+      new SqliteRoomRepository(database),
+    );
+    const rooms = new RoomManager({
+      ...deterministicOptions({
+        autoCompleteHakoStartSetup: true,
+        storyStateFactory: (board) => {
+          const story = createStoryState(board, {
+            shuffle: (values) => [...values],
+          });
+          storyState = story;
+          return story;
+        },
+      }),
+      repository: failingRepository,
+    });
+    first = {
+      database,
+      repository: failingRepository,
+      rooms,
+    };
+    const players = createThreePlayers(first.rooms);
+    first.rooms.startGame("PERS26", players.host.session.playerId);
+    assert.ok(storyState);
+    const story = storyState as StoryState;
+    const hostId = players.host.session.playerId;
+    const hakoId = players.hako.session.playerId;
+    const target = first.rooms
+      .getSnapshot("PERS26", hostId)
+      .board?.shadows.find(
+        (shadow) =>
+          shadow.roomId === "1f-hall" && shadow.shadowId,
+      );
+    assert.ok(target);
+    for (const slots of Object.values(story.slots)) {
+      const index = slots.indexOf("ST-HAKO-01");
+      if (index >= 0) {
+        slots.splice(index, 1);
+      }
+    }
+    story.slots[target.shadowId] = [
+      "ST-DIARY-04",
+      "ST-ITEM-05",
+    ];
+    story.carried[hostId] = ["ST-ITEM-10"];
+    first.rooms.performAction("PERS26", hostId, {
+      type: "noise.flip",
+      cardPosition: 0,
+      actionId: "persist-fail-danger-noise",
+    });
+    first.rooms.performAction("PERS26", hostId, {
+      type: "visitor.action.declare",
+      action: {
+        type: "useItem",
+        itemId: "ST-ITEM-10",
+        shadowId: target.shadowId,
+      },
+      actionId: "persist-fail-danger-declare",
+    });
+    first.rooms.performAction("PERS26", hakoId, {
+      type: "power.p06.decline",
+      actionId: "persist-fail-danger-decline",
+    });
+    const beforeFailure = first.rooms.getSnapshot("PERS26", hostId);
+    failingRepository.failSaves = true;
+    assert.throws(
+      () =>
+        first?.rooms.performAction("PERS26", hostId, {
+          type: "visitor.action.resolve",
+          actionId: "persist-fail-danger-resolve",
+        }),
+      (error: unknown) =>
+        error instanceof RoomError &&
+        error.code === "ROOM_PERSISTENCE_FAILED",
+    );
+    failingRepository.failSaves = false;
+    const rolledBack = first.rooms.getSnapshot("PERS26", hostId);
+    assert.equal(rolledBack.revision, beforeFailure.revision);
+    assert.equal(
+      rolledBack.game?.phase,
+      "VISITOR_ACTION_DECLARED",
+    );
+    assert.deepEqual(rolledBack.yourItems.map((tile) => tile.id), [
+      "ST-ITEM-10",
+    ]);
+    assert.equal(
+      rolledBack.board?.shadows.find(
+        (shadow) => shadow.shadowId === target.shadowId,
+      )?.occupied,
+      true,
+    );
+    first.rooms.close();
+    first = null;
+
+    reopened = openPersistentManager(temporary.path);
+    const reconnected = reopened.rooms.reconnect(
+      {
+        roomCode: "PERS26",
+        playerId: hostId,
+        reconnectToken: players.host.session.reconnectToken,
+      },
+      "socket-danger-fail-restart",
+    ).snapshot;
+    assert.equal(reconnected.game?.phase, "VISITOR_ACTION_DECLARED");
+    assert.deepEqual(reconnected.yourItems.map((tile) => tile.id), [
+      "ST-ITEM-10",
+    ]);
+    assert.deepEqual(
+      reconnected.board?.shadows.find(
+        (shadow) => shadow.shadowId === target.shadowId,
+      )?.occupied,
+      true,
+    );
+  } finally {
+    first?.rooms.close();
+    reopened?.rooms.close();
     rmSync(temporary.directory, { recursive: true, force: true });
   }
 });

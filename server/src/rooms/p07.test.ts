@@ -704,10 +704,13 @@ test("P07 cancels item use without resolving the declared dangerous item", () =>
   assert.equal(story.dangerousItemUseByPlayer[hostId], undefined);
 });
 
-test("P07 is unavailable for same-room dangerous items and cannot be applied after resolution", () => {
-  const sameRoom = createP07Room();
+test("P07 can cancel a same-room dangerous item and remains unavailable after resolution", () => {
+  const sameRoom = createP07Room({
+    selectRandomStoryTile: () => "ST-ITEM-08",
+  });
   const sameRoomHost = sameRoom.host.session.playerId;
   const sameRoomStory = sameRoom.getStory();
+  detachTile(sameRoomStory, "ST-ITEM-08");
   sameRoomStory.carried[sameRoomHost] = ["ST-ITEM-08"];
   const hall = sameRoom.getBoard().shadowSlots.find(
     (slot) => slot.roomId === "1f-hall",
@@ -733,22 +736,28 @@ test("P07 is unavailable for same-room dangerous items and cannot be applied aft
     sameRoom.hako.session.playerId,
   );
   assert.equal(
-    sameRoomHako.game?.allowedActions.some((type) =>
-      type.startsWith("power.p07."),
+    sameRoomHako.game?.allowedActions.includes(
+      "power.p07.stealRandomTile",
     ),
-    false,
+    true,
   );
-  assert.throws(
-    () =>
-      sameRoom.rooms.performAction(
-        "PSEVEN",
-        sameRoom.hako.session.playerId,
-        {
-          type: "power.p07.stealRandomTile",
-          actionId: "p07-same-room-forbidden",
-        },
-      ),
-    ruleError("P07_NOT_AVAILABLE"),
+  const cancelled = sameRoom.rooms.performAction(
+    "PSEVEN",
+    sameRoom.hako.session.playerId,
+    {
+      type: "power.p07.stealRandomTile",
+      actionId: "p07-same-room-cancel",
+    },
+  );
+  assert.equal(cancelled.snapshot.game?.phase, "VISITOR_MAIN_ACTION");
+  assert.deepEqual(sameRoomStory.carried[sameRoomHost], []);
+  assert.equal(sameRoomStory.dangerousItemUseByPlayer[sameRoomHost], undefined);
+  assert.equal(sameRoomStory.hakoStolenItem?.kind, "story-tile");
+  assert.equal(
+    sameRoomStory.hakoStolenItem?.kind === "story-tile"
+      ? sameRoomStory.hakoStolenItem.tileId
+      : null,
+    "ST-ITEM-08",
   );
 
   const after = createP07Room();
