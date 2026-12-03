@@ -41,7 +41,51 @@
         "officialArtwork": false,
         "provenance": "assets/import-review/approved-import-manifest.json#M01"
       },
-      "artBaseStatus": "user-processed-reference-approved"
+      "artBaseStatus": "user-processed-reference-approved",
+      "displayBase": {
+        "path": "assets/markers/display-base/M01-door-barrier-base.png",
+        "svgPath": "assets/markers/display-base/svg/M01-door-barrier-base.svg",
+        "sourceImportedPath": "assets/markers/imported/M01-door-barrier-imported.png",
+        "sourceSha256": "3FD2011C8B2BA0D0B1E5732740E002A1D805FCF99EF2A888C475D436C25963B8",
+        "outputSha256": "8ADD324FA9CEE2DEDD10210EADF6956F22605688BB955932C6B52702C526FDCA",
+        "outputSize": {
+          "width": 1440,
+          "height": 520,
+          "mode": "RGBA"
+        },
+        "transform": {
+          "sourceCrop": {
+            "x": 186,
+            "y": 18,
+            "width": 1073,
+            "height": 484,
+            "coordinateSystem": "imported-px"
+          },
+          "resizeMode": "contain-with-transparent-padding-without-stretch",
+          "exportCanvas": [
+            1440,
+            520
+          ],
+          "alphaCleanup": "binary alpha threshold >1, 5px inward erosion, 1.2px feather"
+        },
+        "colorProfile": {
+          "method": "deterministic tonal adjustment",
+          "channelGain": [
+            1.0,
+            0.99,
+            0.97
+          ],
+          "gamma": 0.98,
+          "brightness": 0.99,
+          "contrast": 1.04,
+          "saturation": 0.97
+        },
+        "verification": "user-approved-display-base",
+        "officialArtwork": false,
+        "provenance": "assets/markers/imported/M01-door-barrier-imported.png",
+        "confidence": "high",
+        "limitations": "User-processed vector/raster page composite. Contact shadow was removed deterministically; physical dimensions and print bleed remain pending."
+      }
     },
     {
       "id": "M02",
@@ -61,7 +105,54 @@
       "officialDimensions": null,
       "colorVerification": "pending",
       "notes": "Internal white/yellow/green/blue variant. Exact official hue and visitor mapping remain pending.",
-      "source": "RULEBOOK p.2; local WizKids component photographs; exact visitor colors remain pending"
+      "source": "RULEBOOK p.2; local WizKids component photographs; exact visitor colors remain pending",
+      "displayBase": {
+        "path": "assets/markers/display-base/M02-visitor-pawn-white-base.png",
+        "svgPath": "assets/markers/display-base/svg/M02-visitor-pawn-white-base.svg",
+        "sourceImportedPath": "assets/import-review/previews/final/M02-visitor-pawn-white-candidate.png",
+        "sourceSha256": "72EB616028663737D3E1D7FB21625ACDEAABF3B9491DA1037E61FD3F0579DDFA",
+        "outputSha256": "639FB4D0B0E84BD59EB72CAE4119FE954544C89EE303B77957B706839ACA59F3",
+        "outputSize": {
+          "width": 640,
+          "height": 840,
+          "mode": "RGBA"
+        },
+        "transform": {
+          "sourceCrop": {
+            "x": 82,
+            "y": 39,
+            "width": 476,
+            "height": 762,
+            "coordinateSystem": "candidate-px"
+          },
+          "resizeMode": "uniform-scale-to-common-height-without-stretch",
+          "exportCanvas": [
+            640,
+            840
+          ],
+          "commonVisualHeight": 752,
+          "commonBaselineY": 808,
+          "horizontalAlignment": "center",
+          "alphaCleanup": "binary alpha threshold >1, 10px inward erosion, 1.2px feather"
+        },
+        "colorProfile": {
+          "method": "shared conservative pawn tonal adjustment; source colors preserved",
+          "channelGain": [
+            1.0,
+            0.99,
+            0.97
+          ],
+          "gamma": 0.98,
+          "brightness": 1.0,
+          "contrast": 1.03,
+          "saturation": 1.02
+        },
+        "verification": "user-approved-display-base",
+        "officialArtwork": false,
+        "provenance": "assets/import-review/previews/final/M02-visitor-pawn-white-candidate.png",
+        "confidence": "medium",
+        "limitations": "Extracted from a shared four-pawn review candidate with an embedded contact shadow. Transparent edges were cleaned without repainting; minor edge error and official role-color correspondence remain pending."
+      }
     },
     {
       "id": "M03",
@@ -81,7 +172,54 @@
       "officialDimensions": null,
       "colorVerification": "pending",
       "notes": "Internal white/yellow/green/blue variant. Exact official hue and visitor mapping remain pending.",
-      "source": "RULEBOOK p.2; local WizKids component photographs; exact visitor colors remain pending"
+      "source": "RULEBOOK p.2; local WizKids component photographs; exact visitor colors remain pending",
+      "displayBase": {
+        "path": "assets/markers/display-base/M03-visitor-pawn-yellow-base.png",
+        "svgPath": "assets/markers/display-base/svg/M03-visitor-pawn-yellow-base.svg",
+        "sourceImportedPath": "assets/import-review/previews/final/M03-visitor-pawn-yellow-candidate.png",
+        "sourceSha256": "2129B9F9CBAA204D3E698745008D3F109597B81F94FD116386DCFEA445C82D88",
+        "outputSha256": "BD048A619501D0C78733A76944CD5232FC92C13F2A075326D35A635492954F10",
+        "outputSize": {
+          "width": 640,
+          "height": 840,
+          "mode": "RGBA"
+        },
+        "transform": {
+          "sourceCrop": {
+            "x": 69,
+            "y": 39,
+            "width": 502,
+            "height": 762,
+            "coordinateSystem": "candidate-px"
+          },
+          "resizeMode": "uniform-scale-to-common-height-without-stretch",
+          "exportCanvas": [
+            640,
+            840
+          ],
+          "commonVisualHeight": 752,
+          "commonBaselineY": 808,
+          "horizontalAlignment": "center",
+          "alphaCleanup": "binary alpha threshold >1, 10px inward erosion, 1.2px feather"
+        },
+        "colorProfile": {
+          "method": "shared conservative pawn tonal adjustment; source colors preserved",
+          "channelGain": [
+            1.0,
+            0.99,
+            0.97
+          ],
+          "gamma": 0.98,
+          "brightness": 1.0,
+          "contrast": 1.03,
+          "saturation": 1.02
+        },
+        "verification": "user-approved-display-base",
+        "officialArtwork": false,
+        "provenance": "assets/import-review/previews/final/M03-visitor-pawn-yellow-candidate.png",
+        "confidence": "medium",
+        "limitations": "Extracted from a shared four-pawn review candidate with an embedded contact shadow. Transparent edges were cleaned without repainting; minor edge error and official role-color correspondence remain pending."
+      }
     },
     {
       "id": "M04",
@@ -101,7 +239,54 @@
       "officialDimensions": null,
       "colorVerification": "pending",
       "notes": "Internal white/yellow/green/blue variant. Exact official hue and visitor mapping remain pending.",
-      "source": "RULEBOOK p.2; local WizKids component photographs; exact visitor colors remain pending"
+      "source": "RULEBOOK p.2; local WizKids component photographs; exact visitor colors remain pending",
+      "displayBase": {
+        "path": "assets/markers/display-base/M04-visitor-pawn-green-base.png",
+        "svgPath": "assets/markers/display-base/svg/M04-visitor-pawn-green-base.svg",
+        "sourceImportedPath": "assets/import-review/previews/final/M04-visitor-pawn-green-candidate.png",
+        "sourceSha256": "1BE0E1F0115D0F04443D3EC4F6EC00CF0F036670BEB2110DEA30A1B9D62FFAF7",
+        "outputSha256": "07A147C0E544179CEBC04739C1C4AC22909BFEC343471AA93919B97E866929DB",
+        "outputSize": {
+          "width": 640,
+          "height": 840,
+          "mode": "RGBA"
+        },
+        "transform": {
+          "sourceCrop": {
+            "x": 56,
+            "y": 39,
+            "width": 527,
+            "height": 762,
+            "coordinateSystem": "candidate-px"
+          },
+          "resizeMode": "uniform-scale-to-common-height-without-stretch",
+          "exportCanvas": [
+            640,
+            840
+          ],
+          "commonVisualHeight": 752,
+          "commonBaselineY": 808,
+          "horizontalAlignment": "center",
+          "alphaCleanup": "binary alpha threshold >1, 10px inward erosion, 1.2px feather"
+        },
+        "colorProfile": {
+          "method": "shared conservative pawn tonal adjustment; source colors preserved",
+          "channelGain": [
+            1.0,
+            0.99,
+            0.97
+          ],
+          "gamma": 0.98,
+          "brightness": 1.0,
+          "contrast": 1.03,
+          "saturation": 1.02
+        },
+        "verification": "user-approved-display-base",
+        "officialArtwork": false,
+        "provenance": "assets/import-review/previews/final/M04-visitor-pawn-green-candidate.png",
+        "confidence": "medium",
+        "limitations": "Extracted from a shared four-pawn review candidate with an embedded contact shadow. Transparent edges were cleaned without repainting; minor edge error and official role-color correspondence remain pending."
+      }
     },
     {
       "id": "M05",
@@ -121,7 +306,54 @@
       "officialDimensions": null,
       "colorVerification": "pending",
       "notes": "Internal white/yellow/green/blue variant. Exact official hue and visitor mapping remain pending.",
-      "source": "RULEBOOK p.2; local WizKids component photographs; exact visitor colors remain pending"
+      "source": "RULEBOOK p.2; local WizKids component photographs; exact visitor colors remain pending",
+      "displayBase": {
+        "path": "assets/markers/display-base/M05-visitor-pawn-blue-base.png",
+        "svgPath": "assets/markers/display-base/svg/M05-visitor-pawn-blue-base.svg",
+        "sourceImportedPath": "assets/import-review/previews/final/M05-visitor-pawn-blue-candidate.png",
+        "sourceSha256": "871904CD1742327AC2917ADAA692F4EA683DAD6F1731EB694C3AE445B1961A56",
+        "outputSha256": "5C34380ACB7D8D099CC1C91634A204E1B7FE54569702DED6638B7E0BEB49E347",
+        "outputSize": {
+          "width": 640,
+          "height": 840,
+          "mode": "RGBA"
+        },
+        "transform": {
+          "sourceCrop": {
+            "x": 66,
+            "y": 39,
+            "width": 507,
+            "height": 762,
+            "coordinateSystem": "candidate-px"
+          },
+          "resizeMode": "uniform-scale-to-common-height-without-stretch",
+          "exportCanvas": [
+            640,
+            840
+          ],
+          "commonVisualHeight": 752,
+          "commonBaselineY": 808,
+          "horizontalAlignment": "center",
+          "alphaCleanup": "binary alpha threshold >1, 10px inward erosion, 1.2px feather"
+        },
+        "colorProfile": {
+          "method": "shared conservative pawn tonal adjustment; source colors preserved",
+          "channelGain": [
+            1.0,
+            0.99,
+            0.97
+          ],
+          "gamma": 0.98,
+          "brightness": 1.0,
+          "contrast": 1.03,
+          "saturation": 1.02
+        },
+        "verification": "user-approved-display-base",
+        "officialArtwork": false,
+        "provenance": "assets/import-review/previews/final/M05-visitor-pawn-blue-candidate.png",
+        "confidence": "medium",
+        "limitations": "Extracted from a shared four-pawn review candidate with an embedded contact shadow. Transparent edges were cleaned without repainting; minor edge error and official role-color correspondence remain pending."
+      }
     },
     {
       "id": "M06",

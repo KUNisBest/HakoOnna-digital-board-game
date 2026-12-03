@@ -1,0 +1,1598 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-03T15:32:08+08:00",
+  "sourceType": "user-processed-reference",
+  "officialArtwork": false,
+  "userApprovalStatus": "approved-for-private-project-display-base",
+  "hakobitoColorAssignment": "pending",
+  "visitorPawnColorAssignment": "pending",
+  "policy": "Deterministic crop, transparent-edge cleanup, tonal adjustment and uniform placement from approved imports or user-approved medium-confidence pawn candidates. No generated repainting or missing-body completion.",
+  "storyTileUniqueBases": 19,
+  "storyTileMappedIds": 42,
+  "emptySharedBase": {
+    "sourceStableId": "ST-EMPTY-01",
+    "appliesTo": [
+      "ST-EMPTY-01",
+      "ST-EMPTY-02",
+      "ST-EMPTY-03",
+      "ST-EMPTY-04",
+      "ST-EMPTY-05",
+      "ST-EMPTY-06",
+      "ST-EMPTY-07",
+      "ST-EMPTY-08",
+      "ST-EMPTY-09",
+      "ST-EMPTY-10",
+      "ST-EMPTY-11",
+      "ST-EMPTY-12",
+      "ST-EMPTY-13",
+      "ST-EMPTY-14",
+      "ST-EMPTY-15",
+      "ST-EMPTY-16",
+      "ST-EMPTY-17",
+      "ST-EMPTY-18",
+      "ST-EMPTY-19",
+      "ST-EMPTY-20",
+      "ST-EMPTY-21",
+      "ST-EMPTY-22",
+      "ST-EMPTY-23",
+      "ST-EMPTY-24"
+    ],
+    "outputPath": "assets/story-tiles/display-base/ST-EMPTY-01-base.png"
+  },
+  "markerBases": 5,
+  "entryCount": 24,
+  "verificationSummary": {
+    "allOutputsExist": true,
+    "allSvgTargetsExist": true,
+    "storyBaseCount": 19,
+    "storyMappedIdCount": 42,
+    "storyRgba1440": true,
+    "empty24ShareOneOutput": true,
+    "processedStoryIdsTraceToImportedArt": true,
+    "outputHashesMatchManifest": true,
+    "visitorPawnsUniformSizeAndMode": true,
+    "stableIdsUnique": true
+  },
+  "entries": [
+    {
+      "stableId": "ST-EMPTY-01",
+      "appliesTo": [
+        "ST-EMPTY-01",
+        "ST-EMPTY-02",
+        "ST-EMPTY-03",
+        "ST-EMPTY-04",
+        "ST-EMPTY-05",
+        "ST-EMPTY-06",
+        "ST-EMPTY-07",
+        "ST-EMPTY-08",
+        "ST-EMPTY-09",
+        "ST-EMPTY-10",
+        "ST-EMPTY-11",
+        "ST-EMPTY-12",
+        "ST-EMPTY-13",
+        "ST-EMPTY-14",
+        "ST-EMPTY-15",
+        "ST-EMPTY-16",
+        "ST-EMPTY-17",
+        "ST-EMPTY-18",
+        "ST-EMPTY-19",
+        "ST-EMPTY-20",
+        "ST-EMPTY-21",
+        "ST-EMPTY-22",
+        "ST-EMPTY-23",
+        "ST-EMPTY-24"
+      ],
+      "assetType": "story-tile",
+      "displayName": "Empty",
+      "source": {
+        "path": "assets/story-tiles/imported/ST-EMPTY-01-imported.png",
+        "sha256": "705A67AD27B755DB3BF1AC182B4F6A8CF6B7BC477F7ECA3EF46BBF7BFFD852D5",
+        "type": "user-processed-reference"
+      },
+      "output": {
+        "path": "assets/story-tiles/display-base/ST-EMPTY-01-base.png",
+        "svgPath": "assets/story-tiles/display-base/svg/ST-EMPTY-01-base.svg",
+        "sha256": "EC18E652CA3BBE055ABA79026CEB13BA69F96787F532FCABA997F978EE1A94AB",
+        "dimensions": [
+          1440,
+          1440
+        ],
+        "mode": "RGBA"
+      },
+      "transform": {
+        "sourceCrop": {
+          "x": 48,
+          "y": 48,
+          "width": 1344,
+          "height": 1344,
+          "coordinateSystem": "imported-px"
+        },
+        "resizeMode": "square-contain-downsample-then-2x-export-without-stretch",
+        "designCanvas": [
+          720,
+          720
+        ],
+        "exportCanvas": [
+          1440,
+          1440
+        ],
+        "contentCanvas": [
+          672,
+          672
+        ],
+        "transparentOuterGutter": 24,
+        "cornerRadius": 42,
+        "edgeTreatment": "4x supersampled transparent rounded mask; no baked border",
+        "postResizeSharpen": "UnsharpMask radius=1.0 percent=24 threshold=3"
+      },
+      "colorProfile": {
+        "method": "deterministic per-subject tonal adjustment",
+        "channelGain": [
+          1.01,
+          0.99,
+          0.95
+        ],
+        "gamma": 0.96,
+        "brightness": 1.0,
+        "contrast": 1.05,
+        "saturation": 0.98,
+        "direction": "aged paper, smoke, oxidized brass and restrained dried-red treatment without a global filter"
+      },
+      "verification": "user-approved-display-base",
+      "officialArtwork": false,
+      "limitations": "Source is a user-processed 4x reference, not official flat artwork. Microtexture may be reconstructed; physical dimensions, bleed and exact branded colors remain unconfirmed."
+    },
+    {
+      "stableId": "ST-HAKO-01",
+      "appliesTo": [
+        "ST-HAKO-01"
+      ],
+      "assetType": "story-tile",
+      "displayName": "Hako Onna",
+      "source": {
+        "path": "assets/story-tiles/imported/ST-HAKO-01-imported.png",
+        "sha256": "909FD9121BECF502655B48F3DCE6C2FFE1704667BDC62DBD13F29534B27F934A",
+        "type": "user-processed-reference"
+      },
+      "output": {
+        "path": "assets/story-tiles/display-base/ST-HAKO-01-base.png",
+        "svgPath": "assets/story-tiles/display-base/svg/ST-HAKO-01-base.svg",
+        "sha256": "C737FEE3E08F599E0F5F8A62C61F09A284B3E9F32A92ECC9BDC2B0D29DEF1F2D",
+        "dimensions": [
+          1440,
+          1440
+        ],
+        "mode": "RGBA"
+      },
+      "transform": {
+        "sourceCrop": {
+          "x": 48,
+          "y": 48,
+          "width": 1344,
+          "height": 1344,
+          "coordinateSystem": "imported-px"
+        },
+        "resizeMode": "square-contain-downsample-then-2x-export-without-stretch",
+        "designCanvas": [
+          720,
+          720
+        ],
+        "exportCanvas": [
+          1440,
+          1440
+        ],
+        "contentCanvas": [
+          672,
+          672
+        ],
+        "transparentOuterGutter": 24,
+        "cornerRadius": 42,
+        "edgeTreatment": "4x supersampled transparent rounded mask; no baked border",
+        "postResizeSharpen": "UnsharpMask radius=1.0 percent=24 threshold=3"
+      },
+      "colorProfile": {
+        "method": "deterministic per-subject tonal adjustment",
+        "channelGain": [
+          0.99,
+          1.0,
+          1.0
+        ],
+        "gamma": 0.94,
+        "brightness": 1.01,
+        "contrast": 1.02,
+        "saturation": 0.92,
+        "direction": "aged paper, smoke, oxidized brass and restrained dried-red treatment without a global filter"
+      },
+      "verification": "user-approved-display-base",
+      "officialArtwork": false,
+      "limitations": "Source is a user-processed 4x reference, not official flat artwork. Microtexture may be reconstructed; physical dimensions, bleed and exact branded colors remain unconfirmed."
+    },
+    {
+      "stableId": "ST-HAKOBITO-01",
+      "appliesTo": [
+        "ST-HAKOBITO-01"
+      ],
+      "assetType": "story-tile",
+      "displayName": "Hakobito pale/gray",
+      "source": {
+        "path": "assets/story-tiles/imported/ST-HAKOBITO-01-imported.png",
+        "sha256": "D122C2A5A831E283F350D168A0C08DE67688DB71E19484C7DA38F738D5E5A9E0",
+        "type": "user-processed-reference"
+      },
+      "output": {
+        "path": "assets/story-tiles/display-base/ST-HAKOBITO-01-base.png",
+        "svgPath": "assets/story-tiles/display-base/svg/ST-HAKOBITO-01-base.svg",
+        "sha256": "F79FACC36C37798E120A31AB971CACF9D91FC0FE1EA3563CFB1B68FD1EFA957B",
+        "dimensions": [
+          1440,
+          1440
+        ],
+        "mode": "RGBA"
+      },
+      "transform": {
+        "sourceCrop": {
+          "x": 48,
+          "y": 48,
+          "width": 1344,
+          "height": 1344,
+          "coordinateSystem": "imported-px"
+        },
+        "resizeMode": "square-contain-downsample-then-2x-export-without-stretch",
+        "designCanvas": [
+          720,
+          720
+        ],
+        "exportCanvas": [
+          1440,
+          1440
+        ],
+        "contentCanvas": [
+          672,
+          672
+        ],
+        "transparentOuterGutter": 24,
+        "cornerRadius": 42,
+        "edgeTreatment": "4x supersampled transparent rounded mask; no baked border",
+        "postResizeSharpen": "UnsharpMask radius=1.0 percent=24 threshold=3"
+      },
+      "colorProfile": {
+        "method": "deterministic per-subject tonal adjustment",
+        "channelGain": [
+          0.98,
+          1.0,
+          1.02
+        ],
+        "gamma": 0.96,
+        "brightness": 1.01,
+        "contrast": 1.03,
+        "saturation": 0.96,
+        "direction": "aged paper, smoke, oxidized brass and restrained dried-red treatment without a global filter"
+      },
+      "verification": "user-approved-display-base",
+      "officialArtwork": false,
+      "limitations": "Source is a user-processed 4x reference, not official flat artwork. Microtexture may be reconstructed; physical dimensions, bleed and exact branded colors remain unconfirmed."
+    },
+    {
+      "stableId": "ST-HAKOBITO-02",
+      "appliesTo": [
+        "ST-HAKOBITO-02"
+      ],
+      "assetType": "story-tile",
+      "displayName": "Hakobito gold/yellow",
+      "source": {
+        "path": "assets/story-tiles/imported/ST-HAKOBITO-02-imported.png",
+        "sha256": "B41E97104A1222E56EB1CC65100CF2344534C5B7835CD4927B3ADC83A1BD2079",
+        "type": "user-processed-reference"
+      },
+      "output": {
+        "path": "assets/story-tiles/display-base/ST-HAKOBITO-02-base.png",
+        "svgPath": "assets/story-tiles/display-base/svg/ST-HAKOBITO-02-base.svg",
+        "sha256": "11DF1CC8FF3004FB5B309E4EF833C4AC1EDEF0BDF05159F3FB3A67637D532FBD",
+        "dimensions": [
+          1440,
+          1440
+        ],
+        "mode": "RGBA"
+      },
+      "transform": {
+        "sourceCrop": {
+          "x": 48,
+          "y": 48,
+          "width": 1344,
+          "height": 1344,
+          "coordinateSystem": "imported-px"
+        },
+        "resizeMode": "square-contain-downsample-then-2x-export-without-stretch",
+        "designCanvas": [
+          720,
+          720
+        ],
+        "exportCanvas": [
+          1440,
+          1440
+        ],
+        "contentCanvas": [
+          672,
+          672
+        ],
+        "transparentOuterGutter": 24,
+        "cornerRadius": 42,
+        "edgeTreatment": "4x supersampled transparent rounded mask; no baked border",
+        "postResizeSharpen": "UnsharpMask radius=1.0 percent=24 threshold=3"
+      },
+      "colorProfile": {
+        "method": "deterministic per-subject tonal adjustment",
+        "channelGain": [
+          1.02,
+          0.99,
+          0.93
+        ],
+        "gamma": 0.96,
+        "brightness": 1.0,
+        "contrast": 1.02,
+        "saturation": 1.02,
+        "direction": "aged paper, smoke, oxidized brass and restrained dried-red treatment without a global filter"
+      },
+      "verification": "user-approved-display-base",
+      "officialArtwork": false,
+      "limitations": "Source is a user-processed 4x reference, not official flat artwork. Microtexture may be reconstructed; physical dimensions, bleed and exact branded colors remain unconfirmed."
+    },
+    {
+      "stableId": "ST-HAKOBITO-03",
+      "appliesTo": [
+        "ST-HAKOBITO-03"
+      ],
+      "assetType": "story-tile",
+      "displayName": "Hakobito green",
+      "source": {
+        "path": "assets/story-tiles/imported/ST-HAKOBITO-03-imported.png",
+        "sha256": "A68A84764D3E1BE3BA29573BC8AA6966840C957DD5D12125C6CC67130CF32383",
+        "type": "user-processed-reference"
+      },
+      "output": {
+        "path": "assets/story-tiles/display-base/ST-HAKOBITO-03-base.png",
+        "svgPath": "assets/story-tiles/display-base/svg/ST-HAKOBITO-03-base.svg",
+        "sha256": "D9862F2857BEC0C56843312E25C39AF7978EA0D3E020CF9C66D57908904F0B76",
+        "dimensions": [
+          1440,
+          1440
+        ],
+        "mode": "RGBA"
+      },
+      "transform": {
+        "sourceCrop": {
+          "x": 48,
+          "y": 48,
+          "width": 1344,
+          "height": 1344,
+          "coordinateSystem": "imported-px"
+        },
+        "resizeMode": "square-contain-downsample-then-2x-export-without-stretch",
+        "designCanvas": [
+          720,
+          720
+        ],
+        "exportCanvas": [
+          1440,
+          1440
+        ],
+        "contentCanvas": [
+          672,
+          672
+        ],
+        "transparentOuterGutter": 24,
+        "cornerRadius": 42,
+        "edgeTreatment": "4x supersampled transparent rounded mask; no baked border",
+        "postResizeSharpen": "UnsharpMask radius=1.0 percent=24 threshold=3"
+      },
+      "colorProfile": {
+        "method": "deterministic per-subject tonal adjustment",
+        "channelGain": [
+          0.96,
+          1.01,
+          0.98
+        ],
+        "gamma": 0.96,
+        "brightness": 1.0,
+        "contrast": 1.02,
+        "saturation": 1.01,
+        "direction": "aged paper, smoke, oxidized brass and restrained dried-red treatment without a global filter"
+      },
+      "verification": "user-approved-display-base",
+      "officialArtwork": false,
+      "limitations": "Source is a user-processed 4x reference, not official flat artwork. Microtexture may be reconstructed; physical dimensions, bleed and exact branded colors remain unconfirmed."
+    },
+    {
+      "stableId": "ST-HAKOBITO-04",
+      "appliesTo": [
+        "ST-HAKOBITO-04"
+      ],
+      "assetType": "story-tile",
+      "displayName": "Hakobito blue",
+      "source": {
+        "path": "assets/story-tiles/imported/ST-HAKOBITO-04-imported.png",
+        "sha256": "0794770EAB45DC42E375D7C78275712DB8B91554A0666B2ED100E14822DB0224",
+        "type": "user-processed-reference"
+      },
+      "output": {
+        "path": "assets/story-tiles/display-base/ST-HAKOBITO-04-base.png",
+        "svgPath": "assets/story-tiles/display-base/svg/ST-HAKOBITO-04-base.svg",
+        "sha256": "B72EF167154839C54482E3BD100B5350FB108F9DE13AA08619B1205BA065E83C",
+        "dimensions": [
+          1440,
+          1440
+        ],
+        "mode": "RGBA"
+      },
+      "transform": {
+        "sourceCrop": {
+          "x": 48,
+          "y": 48,
+          "width": 1344,
+          "height": 1344,
+          "coordinateSystem": "imported-px"
+        },
+        "resizeMode": "square-contain-downsample-then-2x-export-without-stretch",
+        "designCanvas": [
+          720,
+          720
+        ],
+        "exportCanvas": [
+          1440,
+          1440
+        ],
+        "contentCanvas": [
+          672,
+          672
+        ],
+        "transparentOuterGutter": 24,
+        "cornerRadius": 42,
+        "edgeTreatment": "4x supersampled transparent rounded mask; no baked border",
+        "postResizeSharpen": "UnsharpMask radius=1.0 percent=24 threshold=3"
+      },
+      "colorProfile": {
+        "method": "deterministic per-subject tonal adjustment",
+        "channelGain": [
+          0.96,
+          1.0,
+          1.03
+        ],
+        "gamma": 0.97,
+        "brightness": 1.0,
+        "contrast": 1.02,
+        "saturation": 1.01,
+        "direction": "aged paper, smoke, oxidized brass and restrained dried-red treatment without a global filter"
+      },
+      "verification": "user-approved-display-base",
+      "officialArtwork": false,
+      "limitations": "Source is a user-processed 4x reference, not official flat artwork. Microtexture may be reconstructed; physical dimensions, bleed and exact branded colors remain unconfirmed."
+    },
+    {
+      "stableId": "ST-ITEM-01",
+      "appliesTo": [
+        "ST-ITEM-01"
+      ],
+      "assetType": "story-tile",
+      "displayName": "Bones",
+      "source": {
+        "path": "assets/story-tiles/imported/ST-ITEM-01-imported.png",
+        "sha256": "201D7626D54339310DCC24632D7ED961EF4935626848C9588A8A6F8293091C97",
+        "type": "user-processed-reference"
+      },
+      "output": {
+        "path": "assets/story-tiles/display-base/ST-ITEM-01-base.png",
+        "svgPath": "assets/story-tiles/display-base/svg/ST-ITEM-01-base.svg",
+        "sha256": "22E79DA915559C4229EBC4A7583CE0DB4AB834A184324C34B86465BB64D05F5B",
+        "dimensions": [
+          1440,
+          1440
+        ],
+        "mode": "RGBA"
+      },
+      "transform": {
+        "sourceCrop": {
+          "x": 48,
+          "y": 48,
+          "width": 1344,
+          "height": 1344,
+          "coordinateSystem": "imported-px"
+        },
+        "resizeMode": "square-contain-downsample-then-2x-export-without-stretch",
+        "designCanvas": [
+          720,
+          720
+        ],
+        "exportCanvas": [
+          1440,
+          1440
+        ],
+        "contentCanvas": [
+          672,
+          672
+        ],
+        "transparentOuterGutter": 24,
+        "cornerRadius": 42,
+        "edgeTreatment": "4x supersampled transparent rounded mask; no baked border",
+        "postResizeSharpen": "UnsharpMask radius=1.0 percent=24 threshold=3"
+      },
+      "colorProfile": {
+        "method": "deterministic per-subject tonal adjustment",
+        "channelGain": [
+          1.02,
+          0.99,
+          0.91
+        ],
+        "gamma": 0.97,
+        "brightness": 1.0,
+        "contrast": 1.04,
+        "saturation": 0.96,
+        "direction": "aged paper, smoke, oxidized brass and restrained dried-red treatment without a global filter"
+      },
+      "verification": "user-approved-display-base",
+      "officialArtwork": false,
+      "limitations": "Source is a user-processed 4x reference, not official flat artwork. Microtexture may be reconstructed; physical dimensions, bleed and exact branded colors remain unconfirmed."
+    },
+    {
+      "stableId": "ST-ITEM-02",
+      "appliesTo": [
+        "ST-ITEM-02"
+      ],
+      "assetType": "story-tile",
+      "displayName": "Secret Exit",
+      "source": {
+        "path": "assets/story-tiles/imported/ST-ITEM-02-imported.png",
+        "sha256": "4D97508CA546AFDCAB6A769112006685BCC227B196856BAE3FBA3C5A7077B313",
+        "type": "user-processed-reference"
+      },
+      "output": {
+        "path": "assets/story-tiles/display-base/ST-ITEM-02-base.png",
+        "svgPath": "assets/story-tiles/display-base/svg/ST-ITEM-02-base.svg",
+        "sha256": "251558FE19462BEC7109F36CA5251BA056374A7B8625A1092DC222B148F1E404",
+        "dimensions": [
+          1440,
+          1440
+        ],
+        "mode": "RGBA"
+      },
+      "transform": {
+        "sourceCrop": {
+          "x": 48,
+          "y": 48,
+          "width": 1344,
+          "height": 1344,
+          "coordinateSystem": "imported-px"
+        },
+        "resizeMode": "square-contain-downsample-then-2x-export-without-stretch",
+        "designCanvas": [
+          720,
+          720
+        ],
+        "exportCanvas": [
+          1440,
+          1440
+        ],
+        "contentCanvas": [
+          672,
+          672
+        ],
+        "transparentOuterGutter": 24,
+        "cornerRadius": 42,
+        "edgeTreatment": "4x supersampled transparent rounded mask; no baked border",
+        "postResizeSharpen": "UnsharpMask radius=1.0 percent=24 threshold=3"
+      },
+      "colorProfile": {
+        "method": "deterministic per-subject tonal adjustment",
+        "channelGain": [
+          1.01,
+          0.99,
+          0.94
+        ],
+        "gamma": 0.97,
+        "brightness": 1.0,
+        "contrast": 1.04,
+        "saturation": 0.98,
+        "direction": "aged paper, smoke, oxidized brass and restrained dried-red treatment without a global filter"
+      },
+      "verification": "user-approved-display-base",
+      "officialArtwork": false,
+      "limitations": "Source is a user-processed 4x reference, not official flat artwork. Microtexture may be reconstructed; physical dimensions, bleed and exact branded colors remain unconfirmed."
+    },
+    {
+      "stableId": "ST-ITEM-03",
+      "appliesTo": [
+        "ST-ITEM-03"
+      ],
+      "assetType": "story-tile",
+      "displayName": "Safe",
+      "source": {
+        "path": "assets/story-tiles/imported/ST-ITEM-03-imported.png",
+        "sha256": "73A2DC5F2D186564B191114692259883E85BCB1CBAC7C433369106451680F01D",
+        "type": "user-processed-reference"
+      },
+      "output": {
+        "path": "assets/story-tiles/display-base/ST-ITEM-03-base.png",
+        "svgPath": "assets/story-tiles/display-base/svg/ST-ITEM-03-base.svg",
+        "sha256": "6AD3E23C4E3FD1461EB4A61CBA6927B0A01E59009BA30052E43AA0A3E6888C06",
+        "dimensions": [
+          1440,
+          1440
+        ],
+        "mode": "RGBA"
+      },
+      "transform": {
+        "sourceCrop": {
+          "x": 48,
+          "y": 48,
+          "width": 1344,
+          "height": 1344,
+          "coordinateSystem": "imported-px"
+        },
+        "resizeMode": "square-contain-downsample-then-2x-export-without-stretch",
+        "designCanvas": [
+          720,
+          720
+        ],
+        "exportCanvas": [
+          1440,
+          1440
+        ],
+        "contentCanvas": [
+          672,
+          672
+        ],
+        "transparentOuterGutter": 24,
+        "cornerRadius": 42,
+        "edgeTreatment": "4x supersampled transparent rounded mask; no baked border",
+        "postResizeSharpen": "UnsharpMask radius=1.0 percent=24 threshold=3"
+      },
+      "colorProfile": {
+        "method": "deterministic per-subject tonal adjustment",
+        "channelGain": [
+          1.0,
+          0.99,
+          0.96
+        ],
+        "gamma": 0.98,
+        "brightness": 0.99,
+        "contrast": 1.04,
+        "saturation": 0.98,
+        "direction": "aged paper, smoke, oxidized brass and restrained dried-red treatment without a global filter"
+      },
+      "verification": "user-approved-display-base",
+      "officialArtwork": false,
+      "limitations": "Source is a user-processed 4x reference, not official flat artwork. Microtexture may be reconstructed; physical dimensions, bleed and exact branded colors remain unconfirmed."
+    },
+    {
+      "stableId": "ST-ITEM-04",
+      "appliesTo": [
+        "ST-ITEM-04"
+      ],
+      "assetType": "story-tile",
+      "displayName": "Key Ring",
+      "source": {
+        "path": "assets/story-tiles/imported/ST-ITEM-04-imported.png",
+        "sha256": "E96B4AC2FEB0E8221911BD4A6C25841CD844BEF0C6A342B776424A2335D3B512",
+        "type": "user-processed-reference"
+      },
+      "output": {
+        "path": "assets/story-tiles/display-base/ST-ITEM-04-base.png",
+        "svgPath": "assets/story-tiles/display-base/svg/ST-ITEM-04-base.svg",
+        "sha256": "12DF0867F608D378210F86A5B86552E821477CE1FC63A8D536686EBD35A1CED4",
+        "dimensions": [
+          1440,
+          1440
+        ],
+        "mode": "RGBA"
+      },
+      "transform": {
+        "sourceCrop": {
+          "x": 48,
+          "y": 48,
+          "width": 1344,
+          "height": 1344,
+          "coordinateSystem": "imported-px"
+        },
+        "resizeMode": "square-contain-downsample-then-2x-export-without-stretch",
+        "designCanvas": [
+          720,
+          720
+        ],
+        "exportCanvas": [
+          1440,
+          1440
+        ],
+        "contentCanvas": [
+          672,
+          672
+        ],
+        "transparentOuterGutter": 24,
+        "cornerRadius": 42,
+        "edgeTreatment": "4x supersampled transparent rounded mask; no baked border",
+        "postResizeSharpen": "UnsharpMask radius=1.0 percent=24 threshold=3"
+      },
+      "colorProfile": {
+        "method": "deterministic per-subject tonal adjustment",
+        "channelGain": [
+          1.01,
+          0.98,
+          0.92
+        ],
+        "gamma": 0.99,
+        "brightness": 0.98,
+        "contrast": 1.03,
+        "saturation": 0.96,
+        "direction": "aged paper, smoke, oxidized brass and restrained dried-red treatment without a global filter"
+      },
+      "verification": "user-approved-display-base",
+      "officialArtwork": false,
+      "limitations": "Source is a user-processed 4x reference, not official flat artwork. Microtexture may be reconstructed; physical dimensions, bleed and exact branded colors remain unconfirmed."
+    },
+    {
+      "stableId": "ST-ITEM-05",
+      "appliesTo": [
+        "ST-ITEM-05"
+      ],
+      "assetType": "story-tile",
+      "displayName": "Doll Mary",
+      "source": {
+        "path": "assets/story-tiles/imported/ST-ITEM-05-imported.png",
+        "sha256": "944C976757EE12F3047BBEED28BF158DB48292851B3C145AB0E593F9E0D8750F",
+        "type": "user-processed-reference"
+      },
+      "output": {
+        "path": "assets/story-tiles/display-base/ST-ITEM-05-base.png",
+        "svgPath": "assets/story-tiles/display-base/svg/ST-ITEM-05-base.svg",
+        "sha256": "0A9A04CFA8C6C40697911114BDA0DEFE4CB05AE2BBD6BFEA882D772C741BB4D0",
+        "dimensions": [
+          1440,
+          1440
+        ],
+        "mode": "RGBA"
+      },
+      "transform": {
+        "sourceCrop": {
+          "x": 48,
+          "y": 48,
+          "width": 1344,
+          "height": 1344,
+          "coordinateSystem": "imported-px"
+        },
+        "resizeMode": "square-contain-downsample-then-2x-export-without-stretch",
+        "designCanvas": [
+          720,
+          720
+        ],
+        "exportCanvas": [
+          1440,
+          1440
+        ],
+        "contentCanvas": [
+          672,
+          672
+        ],
+        "transparentOuterGutter": 24,
+        "cornerRadius": 42,
+        "edgeTreatment": "4x supersampled transparent rounded mask; no baked border",
+        "postResizeSharpen": "UnsharpMask radius=1.0 percent=24 threshold=3"
+      },
+      "colorProfile": {
+        "method": "deterministic per-subject tonal adjustment",
+        "channelGain": [
+          1.02,
+          0.99,
+          0.94
+        ],
+        "gamma": 0.97,
+        "brightness": 1.01,
+        "contrast": 1.03,
+        "saturation": 1.02,
+        "direction": "aged paper, smoke, oxidized brass and restrained dried-red treatment without a global filter"
+      },
+      "verification": "user-approved-display-base",
+      "officialArtwork": false,
+      "limitations": "Source is a user-processed 4x reference, not official flat artwork. Microtexture may be reconstructed; physical dimensions, bleed and exact branded colors remain unconfirmed."
+    },
+    {
+      "stableId": "ST-ITEM-06",
+      "appliesTo": [
+        "ST-ITEM-06"
+      ],
+      "assetType": "story-tile",
+      "displayName": "Fire Extinguisher",
+      "source": {
+        "path": "assets/story-tiles/imported/ST-ITEM-06-imported.png",
+        "sha256": "A4C18E72372A3D7E17D6DE164F02B13AAEEFAFA6BDC9133B29A812E2639D76DE",
+        "type": "user-processed-reference"
+      },
+      "output": {
+        "path": "assets/story-tiles/display-base/ST-ITEM-06-base.png",
+        "svgPath": "assets/story-tiles/display-base/svg/ST-ITEM-06-base.svg",
+        "sha256": "8D388D8038DD08A20B0C762B5D4F20E892A73F3B31E23367CF5EC5E4E04D4729",
+        "dimensions": [
+          1440,
+          1440
+        ],
+        "mode": "RGBA"
+      },
+      "transform": {
+        "sourceCrop": {
+          "x": 48,
+          "y": 48,
+          "width": 1344,
+          "height": 1344,
+          "coordinateSystem": "imported-px"
+        },
+        "resizeMode": "square-contain-downsample-then-2x-export-without-stretch",
+        "designCanvas": [
+          720,
+          720
+        ],
+        "exportCanvas": [
+          1440,
+          1440
+        ],
+        "contentCanvas": [
+          672,
+          672
+        ],
+        "transparentOuterGutter": 24,
+        "cornerRadius": 42,
+        "edgeTreatment": "4x supersampled transparent rounded mask; no baked border",
+        "postResizeSharpen": "UnsharpMask radius=1.0 percent=24 threshold=3"
+      },
+      "colorProfile": {
+        "method": "deterministic per-subject tonal adjustment",
+        "channelGain": [
+          1.02,
+          0.98,
+          0.94
+        ],
+        "gamma": 0.97,
+        "brightness": 1.0,
+        "contrast": 1.04,
+        "saturation": 1.02,
+        "direction": "aged paper, smoke, oxidized brass and restrained dried-red treatment without a global filter"
+      },
+      "verification": "user-approved-display-base",
+      "officialArtwork": false,
+      "limitations": "Source is a user-processed 4x reference, not official flat artwork. Microtexture may be reconstructed; physical dimensions, bleed and exact branded colors remain unconfirmed."
+    },
+    {
+      "stableId": "ST-ITEM-07",
+      "appliesTo": [
+        "ST-ITEM-07"
+      ],
+      "assetType": "story-tile",
+      "displayName": "Strange Charm",
+      "source": {
+        "path": "assets/story-tiles/imported/ST-ITEM-07-imported.png",
+        "sha256": "C1DE84145D0A813980348FD5FEB437AB9F7DF8CD50E33AD614CFE0B4AC1AF1C0",
+        "type": "user-processed-reference"
+      },
+      "output": {
+        "path": "assets/story-tiles/display-base/ST-ITEM-07-base.png",
+        "svgPath": "assets/story-tiles/display-base/svg/ST-ITEM-07-base.svg",
+        "sha256": "5EE5D4AD17A53ED885170FD003205917041934C6799CEA7693DACCDB6EB2EC99",
+        "dimensions": [
+          1440,
+          1440
+        ],
+        "mode": "RGBA"
+      },
+      "transform": {
+        "sourceCrop": {
+          "x": 48,
+          "y": 48,
+          "width": 1344,
+          "height": 1344,
+          "coordinateSystem": "imported-px"
+        },
+        "resizeMode": "square-contain-downsample-then-2x-export-without-stretch",
+        "designCanvas": [
+          720,
+          720
+        ],
+        "exportCanvas": [
+          1440,
+          1440
+        ],
+        "contentCanvas": [
+          672,
+          672
+        ],
+        "transparentOuterGutter": 24,
+        "cornerRadius": 42,
+        "edgeTreatment": "4x supersampled transparent rounded mask; no baked border",
+        "postResizeSharpen": "UnsharpMask radius=1.0 percent=24 threshold=3"
+      },
+      "colorProfile": {
+        "method": "deterministic per-subject tonal adjustment",
+        "channelGain": [
+          1.03,
+          1.0,
+          0.92
+        ],
+        "gamma": 0.98,
+        "brightness": 1.0,
+        "contrast": 1.03,
+        "saturation": 0.95,
+        "direction": "aged paper, smoke, oxidized brass and restrained dried-red treatment without a global filter"
+      },
+      "verification": "user-approved-display-base",
+      "officialArtwork": false,
+      "limitations": "Source is a user-processed 4x reference, not official flat artwork. Microtexture may be reconstructed; physical dimensions, bleed and exact branded colors remain unconfirmed."
+    },
+    {
+      "stableId": "ST-ITEM-08",
+      "appliesTo": [
+        "ST-ITEM-08"
+      ],
+      "assetType": "story-tile",
+      "displayName": "Wooden Stake",
+      "source": {
+        "path": "assets/story-tiles/imported/ST-ITEM-08-imported.png",
+        "sha256": "66474986F2F6D6EF24087FFC5D7AB7453A98641F3F1D7A4FF0803AE09FBF2D65",
+        "type": "user-processed-reference"
+      },
+      "output": {
+        "path": "assets/story-tiles/display-base/ST-ITEM-08-base.png",
+        "svgPath": "assets/story-tiles/display-base/svg/ST-ITEM-08-base.svg",
+        "sha256": "046F339BDDAD3002E2C23A65DBE6D17FEB681E2B75E3CB275B1985E75044267F",
+        "dimensions": [
+          1440,
+          1440
+        ],
+        "mode": "RGBA"
+      },
+      "transform": {
+        "sourceCrop": {
+          "x": 48,
+          "y": 48,
+          "width": 1344,
+          "height": 1344,
+          "coordinateSystem": "imported-px"
+        },
+        "resizeMode": "square-contain-downsample-then-2x-export-without-stretch",
+        "designCanvas": [
+          720,
+          720
+        ],
+        "exportCanvas": [
+          1440,
+          1440
+        ],
+        "contentCanvas": [
+          672,
+          672
+        ],
+        "transparentOuterGutter": 24,
+        "cornerRadius": 42,
+        "edgeTreatment": "4x supersampled transparent rounded mask; no baked border",
+        "postResizeSharpen": "UnsharpMask radius=1.0 percent=24 threshold=3"
+      },
+      "colorProfile": {
+        "method": "deterministic per-subject tonal adjustment",
+        "channelGain": [
+          1.02,
+          0.99,
+          0.93
+        ],
+        "gamma": 0.98,
+        "brightness": 1.0,
+        "contrast": 1.04,
+        "saturation": 0.95,
+        "direction": "aged paper, smoke, oxidized brass and restrained dried-red treatment without a global filter"
+      },
+      "verification": "user-approved-display-base",
+      "officialArtwork": false,
+      "limitations": "Source is a user-processed 4x reference, not official flat artwork. Microtexture may be reconstructed; physical dimensions, bleed and exact branded colors remain unconfirmed."
+    },
+    {
+      "stableId": "ST-ITEM-09",
+      "appliesTo": [
+        "ST-ITEM-09"
+      ],
+      "assetType": "story-tile",
+      "displayName": "Rusty Chain",
+      "source": {
+        "path": "assets/story-tiles/imported/ST-ITEM-09-imported.png",
+        "sha256": "A055A3B7657130A181D778C0501672BA9BE491CD3314E4F2A82A0CF743C45E1A",
+        "type": "user-processed-reference"
+      },
+      "output": {
+        "path": "assets/story-tiles/display-base/ST-ITEM-09-base.png",
+        "svgPath": "assets/story-tiles/display-base/svg/ST-ITEM-09-base.svg",
+        "sha256": "116E525FCBB188FF8878041DCBC28175BAF341DECD48A02E81DBD8C782B2CDCA",
+        "dimensions": [
+          1440,
+          1440
+        ],
+        "mode": "RGBA"
+      },
+      "transform": {
+        "sourceCrop": {
+          "x": 48,
+          "y": 48,
+          "width": 1344,
+          "height": 1344,
+          "coordinateSystem": "imported-px"
+        },
+        "resizeMode": "square-contain-downsample-then-2x-export-without-stretch",
+        "designCanvas": [
+          720,
+          720
+        ],
+        "exportCanvas": [
+          1440,
+          1440
+        ],
+        "contentCanvas": [
+          672,
+          672
+        ],
+        "transparentOuterGutter": 24,
+        "cornerRadius": 42,
+        "edgeTreatment": "4x supersampled transparent rounded mask; no baked border",
+        "postResizeSharpen": "UnsharpMask radius=1.0 percent=24 threshold=3"
+      },
+      "colorProfile": {
+        "method": "deterministic per-subject tonal adjustment",
+        "channelGain": [
+          0.99,
+          0.98,
+          0.95
+        ],
+        "gamma": 0.97,
+        "brightness": 0.99,
+        "contrast": 1.05,
+        "saturation": 0.96,
+        "direction": "aged paper, smoke, oxidized brass and restrained dried-red treatment without a global filter"
+      },
+      "verification": "user-approved-display-base",
+      "officialArtwork": false,
+      "limitations": "Source is a user-processed 4x reference, not official flat artwork. Microtexture may be reconstructed; physical dimensions, bleed and exact branded colors remain unconfirmed."
+    },
+    {
+      "stableId": "ST-ITEM-10",
+      "appliesTo": [
+        "ST-ITEM-10"
+      ],
+      "assetType": "story-tile",
+      "displayName": "Gasoline",
+      "source": {
+        "path": "assets/story-tiles/imported/ST-ITEM-10-imported.png",
+        "sha256": "61314DB5BB03F9A627C3F3351C8FD130CE8D6E38AC73A9DF2DB9AB1DAE947463",
+        "type": "user-processed-reference"
+      },
+      "output": {
+        "path": "assets/story-tiles/display-base/ST-ITEM-10-base.png",
+        "svgPath": "assets/story-tiles/display-base/svg/ST-ITEM-10-base.svg",
+        "sha256": "F6474CC661481B52589046B2367FBB6A32DBB2A99005663F49697AAC0EF0436C",
+        "dimensions": [
+          1440,
+          1440
+        ],
+        "mode": "RGBA"
+      },
+      "transform": {
+        "sourceCrop": {
+          "x": 48,
+          "y": 48,
+          "width": 1344,
+          "height": 1344,
+          "coordinateSystem": "imported-px"
+        },
+        "resizeMode": "square-contain-downsample-then-2x-export-without-stretch",
+        "designCanvas": [
+          720,
+          720
+        ],
+        "exportCanvas": [
+          1440,
+          1440
+        ],
+        "contentCanvas": [
+          672,
+          672
+        ],
+        "transparentOuterGutter": 24,
+        "cornerRadius": 42,
+        "edgeTreatment": "4x supersampled transparent rounded mask; no baked border",
+        "postResizeSharpen": "UnsharpMask radius=1.0 percent=24 threshold=3"
+      },
+      "colorProfile": {
+        "method": "deterministic per-subject tonal adjustment",
+        "channelGain": [
+          1.02,
+          0.97,
+          0.94
+        ],
+        "gamma": 0.97,
+        "brightness": 1.0,
+        "contrast": 1.04,
+        "saturation": 1.01,
+        "direction": "aged paper, smoke, oxidized brass and restrained dried-red treatment without a global filter"
+      },
+      "verification": "user-approved-display-base",
+      "officialArtwork": false,
+      "limitations": "Source is a user-processed 4x reference, not official flat artwork. Microtexture may be reconstructed; physical dimensions, bleed and exact branded colors remain unconfirmed."
+    },
+    {
+      "stableId": "ST-WEAKNESS-01",
+      "appliesTo": [
+        "ST-WEAKNESS-01"
+      ],
+      "assetType": "story-tile",
+      "displayName": "Weakness: Wooden Stake",
+      "source": {
+        "path": "assets/story-tiles/imported/ST-WEAKNESS-01-imported.png",
+        "sha256": "E1219E9E35BFE21851AC0E17079887CA6F93E81EA02D975CFDDF57F6918E6C7C",
+        "type": "user-processed-reference"
+      },
+      "output": {
+        "path": "assets/story-tiles/display-base/ST-WEAKNESS-01-base.png",
+        "svgPath": "assets/story-tiles/display-base/svg/ST-WEAKNESS-01-base.svg",
+        "sha256": "CC52BBD13670AD84200026B2B40C84E163331BE4F21F4E24864CA0A4B54BC104",
+        "dimensions": [
+          1440,
+          1440
+        ],
+        "mode": "RGBA"
+      },
+      "transform": {
+        "sourceCrop": {
+          "x": 48,
+          "y": 48,
+          "width": 1344,
+          "height": 1344,
+          "coordinateSystem": "imported-px"
+        },
+        "resizeMode": "square-contain-downsample-then-2x-export-without-stretch",
+        "designCanvas": [
+          720,
+          720
+        ],
+        "exportCanvas": [
+          1440,
+          1440
+        ],
+        "contentCanvas": [
+          672,
+          672
+        ],
+        "transparentOuterGutter": 24,
+        "cornerRadius": 42,
+        "edgeTreatment": "4x supersampled transparent rounded mask; no baked border",
+        "postResizeSharpen": "UnsharpMask radius=1.0 percent=24 threshold=3"
+      },
+      "colorProfile": {
+        "method": "deterministic per-subject tonal adjustment",
+        "channelGain": [
+          1.03,
+          0.97,
+          0.93
+        ],
+        "gamma": 0.96,
+        "brightness": 1.0,
+        "contrast": 1.05,
+        "saturation": 1.05,
+        "direction": "aged paper, smoke, oxidized brass and restrained dried-red treatment without a global filter"
+      },
+      "verification": "user-approved-display-base",
+      "officialArtwork": false,
+      "limitations": "Source is a user-processed 4x reference, not official flat artwork. Microtexture may be reconstructed; physical dimensions, bleed and exact branded colors remain unconfirmed."
+    },
+    {
+      "stableId": "ST-WEAKNESS-02",
+      "appliesTo": [
+        "ST-WEAKNESS-02"
+      ],
+      "assetType": "story-tile",
+      "displayName": "Weakness: Rusty Chain",
+      "source": {
+        "path": "assets/story-tiles/imported/ST-WEAKNESS-02-imported.png",
+        "sha256": "5F96E572137570D370E8F4FBB5EFD408B7BF00EB2042F743BA881BDE6A9FD3A6",
+        "type": "user-processed-reference"
+      },
+      "output": {
+        "path": "assets/story-tiles/display-base/ST-WEAKNESS-02-base.png",
+        "svgPath": "assets/story-tiles/display-base/svg/ST-WEAKNESS-02-base.svg",
+        "sha256": "BE9FDABE86F58EB2941899ADC70CAE2DBBD7DB87B1A363D116C9F4E568B83C84",
+        "dimensions": [
+          1440,
+          1440
+        ],
+        "mode": "RGBA"
+      },
+      "transform": {
+        "sourceCrop": {
+          "x": 48,
+          "y": 48,
+          "width": 1344,
+          "height": 1344,
+          "coordinateSystem": "imported-px"
+        },
+        "resizeMode": "square-contain-downsample-then-2x-export-without-stretch",
+        "designCanvas": [
+          720,
+          720
+        ],
+        "exportCanvas": [
+          1440,
+          1440
+        ],
+        "contentCanvas": [
+          672,
+          672
+        ],
+        "transparentOuterGutter": 24,
+        "cornerRadius": 42,
+        "edgeTreatment": "4x supersampled transparent rounded mask; no baked border",
+        "postResizeSharpen": "UnsharpMask radius=1.0 percent=24 threshold=3"
+      },
+      "colorProfile": {
+        "method": "deterministic per-subject tonal adjustment",
+        "channelGain": [
+          1.03,
+          0.97,
+          0.93
+        ],
+        "gamma": 0.96,
+        "brightness": 1.0,
+        "contrast": 1.05,
+        "saturation": 1.05,
+        "direction": "aged paper, smoke, oxidized brass and restrained dried-red treatment without a global filter"
+      },
+      "verification": "user-approved-display-base",
+      "officialArtwork": false,
+      "limitations": "Source is a user-processed 4x reference, not official flat artwork. Microtexture may be reconstructed; physical dimensions, bleed and exact branded colors remain unconfirmed."
+    },
+    {
+      "stableId": "ST-WEAKNESS-03",
+      "appliesTo": [
+        "ST-WEAKNESS-03"
+      ],
+      "assetType": "story-tile",
+      "displayName": "Weakness: Gasoline",
+      "source": {
+        "path": "assets/story-tiles/imported/ST-WEAKNESS-03-imported.png",
+        "sha256": "D6C3B430C204B0034A8803CA066EE6B38230528BEBFAC10F895BFCEEE1229A15",
+        "type": "user-processed-reference"
+      },
+      "output": {
+        "path": "assets/story-tiles/display-base/ST-WEAKNESS-03-base.png",
+        "svgPath": "assets/story-tiles/display-base/svg/ST-WEAKNESS-03-base.svg",
+        "sha256": "1A09607A2F77072F28D13AAEEAA953278C0F96F14A1C768FDEEF4DFBB01DD622",
+        "dimensions": [
+          1440,
+          1440
+        ],
+        "mode": "RGBA"
+      },
+      "transform": {
+        "sourceCrop": {
+          "x": 48,
+          "y": 48,
+          "width": 1344,
+          "height": 1344,
+          "coordinateSystem": "imported-px"
+        },
+        "resizeMode": "square-contain-downsample-then-2x-export-without-stretch",
+        "designCanvas": [
+          720,
+          720
+        ],
+        "exportCanvas": [
+          1440,
+          1440
+        ],
+        "contentCanvas": [
+          672,
+          672
+        ],
+        "transparentOuterGutter": 24,
+        "cornerRadius": 42,
+        "edgeTreatment": "4x supersampled transparent rounded mask; no baked border",
+        "postResizeSharpen": "UnsharpMask radius=1.0 percent=24 threshold=3"
+      },
+      "colorProfile": {
+        "method": "deterministic per-subject tonal adjustment",
+        "channelGain": [
+          1.03,
+          0.97,
+          0.93
+        ],
+        "gamma": 0.96,
+        "brightness": 1.0,
+        "contrast": 1.05,
+        "saturation": 1.05,
+        "direction": "aged paper, smoke, oxidized brass and restrained dried-red treatment without a global filter"
+      },
+      "verification": "user-approved-display-base",
+      "officialArtwork": false,
+      "limitations": "Source is a user-processed 4x reference, not official flat artwork. Microtexture may be reconstructed; physical dimensions, bleed and exact branded colors remain unconfirmed."
+    },
+    {
+      "stableId": "M01",
+      "appliesTo": [
+        "M01"
+      ],
+      "assetType": "marker",
+      "displayName": "Door Barrier",
+      "source": {
+        "path": "assets/markers/imported/M01-door-barrier-imported.png",
+        "sha256": "3FD2011C8B2BA0D0B1E5732740E002A1D805FCF99EF2A888C475D436C25963B8",
+        "type": "user-processed-reference",
+        "confidence": "high"
+      },
+      "output": {
+        "path": "assets/markers/display-base/M01-door-barrier-base.png",
+        "svgPath": "assets/markers/display-base/svg/M01-door-barrier-base.svg",
+        "sha256": "8ADD324FA9CEE2DEDD10210EADF6956F22605688BB955932C6B52702C526FDCA",
+        "dimensions": [
+          1440,
+          520
+        ],
+        "mode": "RGBA"
+      },
+      "transform": {
+        "sourceCrop": {
+          "x": 186,
+          "y": 18,
+          "width": 1073,
+          "height": 484,
+          "coordinateSystem": "imported-px"
+        },
+        "resizeMode": "contain-with-transparent-padding-without-stretch",
+        "exportCanvas": [
+          1440,
+          520
+        ],
+        "alphaCleanup": "binary alpha threshold >1, 5px inward erosion, 1.2px feather"
+      },
+      "colorProfile": {
+        "method": "deterministic tonal adjustment",
+        "channelGain": [
+          1.0,
+          0.99,
+          0.97
+        ],
+        "gamma": 0.98,
+        "brightness": 0.99,
+        "contrast": 1.04,
+        "saturation": 0.97
+      },
+      "verification": "user-approved-display-base",
+      "officialArtwork": false,
+      "limitations": "User-processed vector/raster page composite. Contact shadow was removed deterministically; physical dimensions and print bleed remain pending."
+    },
+    {
+      "stableId": "M02",
+      "appliesTo": [
+        "M02"
+      ],
+      "assetType": "marker",
+      "displayName": "Visitor Pawn white",
+      "source": {
+        "path": "assets/import-review/previews/final/M02-visitor-pawn-white-candidate.png",
+        "sha256": "72EB616028663737D3E1D7FB21625ACDEAABF3B9491DA1037E61FD3F0579DDFA",
+        "type": "user-processed-reference",
+        "confidence": "medium"
+      },
+      "output": {
+        "path": "assets/markers/display-base/M02-visitor-pawn-white-base.png",
+        "svgPath": "assets/markers/display-base/svg/M02-visitor-pawn-white-base.svg",
+        "sha256": "639FB4D0B0E84BD59EB72CAE4119FE954544C89EE303B77957B706839ACA59F3",
+        "dimensions": [
+          640,
+          840
+        ],
+        "mode": "RGBA"
+      },
+      "transform": {
+        "sourceCrop": {
+          "x": 82,
+          "y": 39,
+          "width": 476,
+          "height": 762,
+          "coordinateSystem": "candidate-px"
+        },
+        "resizeMode": "uniform-scale-to-common-height-without-stretch",
+        "exportCanvas": [
+          640,
+          840
+        ],
+        "commonVisualHeight": 752,
+        "commonBaselineY": 808,
+        "horizontalAlignment": "center",
+        "alphaCleanup": "binary alpha threshold >1, 10px inward erosion, 1.2px feather"
+      },
+      "colorProfile": {
+        "method": "shared conservative pawn tonal adjustment; source colors preserved",
+        "channelGain": [
+          1.0,
+          0.99,
+          0.97
+        ],
+        "gamma": 0.98,
+        "brightness": 1.0,
+        "contrast": 1.03,
+        "saturation": 1.02
+      },
+      "verification": "user-approved-display-base",
+      "officialArtwork": false,
+      "limitations": "Extracted from a shared four-pawn review candidate with an embedded contact shadow. Transparent edges were cleaned without repainting; minor edge error and official role-color correspondence remain pending."
+    },
+    {
+      "stableId": "M03",
+      "appliesTo": [
+        "M03"
+      ],
+      "assetType": "marker",
+      "displayName": "Visitor Pawn yellow",
+      "source": {
+        "path": "assets/import-review/previews/final/M03-visitor-pawn-yellow-candidate.png",
+        "sha256": "2129B9F9CBAA204D3E698745008D3F109597B81F94FD116386DCFEA445C82D88",
+        "type": "user-processed-reference",
+        "confidence": "medium"
+      },
+      "output": {
+        "path": "assets/markers/display-base/M03-visitor-pawn-yellow-base.png",
+        "svgPath": "assets/markers/display-base/svg/M03-visitor-pawn-yellow-base.svg",
+        "sha256": "BD048A619501D0C78733A76944CD5232FC92C13F2A075326D35A635492954F10",
+        "dimensions": [
+          640,
+          840
+        ],
+        "mode": "RGBA"
+      },
+      "transform": {
+        "sourceCrop": {
+          "x": 69,
+          "y": 39,
+          "width": 502,
+          "height": 762,
+          "coordinateSystem": "candidate-px"
+        },
+        "resizeMode": "uniform-scale-to-common-height-without-stretch",
+        "exportCanvas": [
+          640,
+          840
+        ],
+        "commonVisualHeight": 752,
+        "commonBaselineY": 808,
+        "horizontalAlignment": "center",
+        "alphaCleanup": "binary alpha threshold >1, 10px inward erosion, 1.2px feather"
+      },
+      "colorProfile": {
+        "method": "shared conservative pawn tonal adjustment; source colors preserved",
+        "channelGain": [
+          1.0,
+          0.99,
+          0.97
+        ],
+        "gamma": 0.98,
+        "brightness": 1.0,
+        "contrast": 1.03,
+        "saturation": 1.02
+      },
+      "verification": "user-approved-display-base",
+      "officialArtwork": false,
+      "limitations": "Extracted from a shared four-pawn review candidate with an embedded contact shadow. Transparent edges were cleaned without repainting; minor edge error and official role-color correspondence remain pending."
+    },
+    {
+      "stableId": "M04",
+      "appliesTo": [
+        "M04"
+      ],
+      "assetType": "marker",
+      "displayName": "Visitor Pawn green",
+      "source": {
+        "path": "assets/import-review/previews/final/M04-visitor-pawn-green-candidate.png",
+        "sha256": "1BE0E1F0115D0F04443D3EC4F6EC00CF0F036670BEB2110DEA30A1B9D62FFAF7",
+        "type": "user-processed-reference",
+        "confidence": "medium"
+      },
+      "output": {
+        "path": "assets/markers/display-base/M04-visitor-pawn-green-base.png",
+        "svgPath": "assets/markers/display-base/svg/M04-visitor-pawn-green-base.svg",
+        "sha256": "07A147C0E544179CEBC04739C1C4AC22909BFEC343471AA93919B97E866929DB",
+        "dimensions": [
+          640,
+          840
+        ],
+        "mode": "RGBA"
+      },
+      "transform": {
+        "sourceCrop": {
+          "x": 56,
+          "y": 39,
+          "width": 527,
+          "height": 762,
+          "coordinateSystem": "candidate-px"
+        },
+        "resizeMode": "uniform-scale-to-common-height-without-stretch",
+        "exportCanvas": [
+          640,
+          840
+        ],
+        "commonVisualHeight": 752,
+        "commonBaselineY": 808,
+        "horizontalAlignment": "center",
+        "alphaCleanup": "binary alpha threshold >1, 10px inward erosion, 1.2px feather"
+      },
+      "colorProfile": {
+        "method": "shared conservative pawn tonal adjustment; source colors preserved",
+        "channelGain": [
+          1.0,
+          0.99,
+          0.97
+        ],
+        "gamma": 0.98,
+        "brightness": 1.0,
+        "contrast": 1.03,
+        "saturation": 1.02
+      },
+      "verification": "user-approved-display-base",
+      "officialArtwork": false,
+      "limitations": "Extracted from a shared four-pawn review candidate with an embedded contact shadow. Transparent edges were cleaned without repainting; minor edge error and official role-color correspondence remain pending."
+    },
+    {
+      "stableId": "M05",
+      "appliesTo": [
+        "M05"
+      ],
+      "assetType": "marker",
+      "displayName": "Visitor Pawn blue",
+      "source": {
+        "path": "assets/import-review/previews/final/M05-visitor-pawn-blue-candidate.png",
+        "sha256": "871904CD1742327AC2917ADAA692F4EA683DAD6F1731EB694C3AE445B1961A56",
+        "type": "user-processed-reference",
+        "confidence": "medium"
+      },
+      "output": {
+        "path": "assets/markers/display-base/M05-visitor-pawn-blue-base.png",
+        "svgPath": "assets/markers/display-base/svg/M05-visitor-pawn-blue-base.svg",
+        "sha256": "5C34380ACB7D8D099CC1C91634A204E1B7FE54569702DED6638B7E0BEB49E347",
+        "dimensions": [
+          640,
+          840
+        ],
+        "mode": "RGBA"
+      },
+      "transform": {
+        "sourceCrop": {
+          "x": 66,
+          "y": 39,
+          "width": 507,
+          "height": 762,
+          "coordinateSystem": "candidate-px"
+        },
+        "resizeMode": "uniform-scale-to-common-height-without-stretch",
+        "exportCanvas": [
+          640,
+          840
+        ],
+        "commonVisualHeight": 752,
+        "commonBaselineY": 808,
+        "horizontalAlignment": "center",
+        "alphaCleanup": "binary alpha threshold >1, 10px inward erosion, 1.2px feather"
+      },
+      "colorProfile": {
+        "method": "shared conservative pawn tonal adjustment; source colors preserved",
+        "channelGain": [
+          1.0,
+          0.99,
+          0.97
+        ],
+        "gamma": 0.98,
+        "brightness": 1.0,
+        "contrast": 1.03,
+        "saturation": 1.02
+      },
+      "verification": "user-approved-display-base",
+      "officialArtwork": false,
+      "limitations": "Extracted from a shared four-pawn review candidate with an embedded contact shadow. Transparent edges were cleaned without repainting; minor edge error and official role-color correspondence remain pending."
+    }
+  ]
+}
