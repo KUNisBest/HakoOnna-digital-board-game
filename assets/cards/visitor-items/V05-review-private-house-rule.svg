@@ -73,9 +73,9 @@
       <text x="668" y="70" text-anchor="end" fill="#5A171B" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="13" font-weight="700" letter-spacing="1.5">ONCE ONLY · v0.1</text>
       <text fill="#32221B" font-family="Georgia, 'Palatino Linotype', 'Times New Roman', serif" font-size="39" font-weight="700" text-anchor="start" letter-spacing="-0.5"><tspan x="72" y="134.00">Flashlight</tspan></text>
       <g>
-                <rect x="72" y="166" width="188" height="34" rx="2" fill="#5A171B" stroke="#5F3030" stroke-width="1"/>
-                <text x="88" y="188" fill="#E8DDC8" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="13" font-weight="700" letter-spacing="2.1">私人房规 · v0.1</text>
-                <text x="286" y="187" fill="#5A4130" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="18" font-weight="700" letter-spacing="1.2">手电筒</text>
+                <rect x="72" y="166" width="210" height="34" rx="2" fill="#5A171B" stroke="#5F3030" stroke-width="1"/>
+                <text x="88" y="188" fill="#E8DDC8" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="13" font-weight="700" letter-spacing="2.1">PRIVATE RULE · v0.1</text>
+                <text x="304" y="187" fill="#5A4130" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="12" font-weight="700" letter-spacing="1.8">VISITOR ITEM · HOUSE COPY</text>
                 <path d="M72 219H400" stroke="#8E2027" stroke-width="4"/>
                 <text x="668" y="216" text-anchor="end" fill="#70543B" font-family="Georgia, 'Palatino Linotype', 'Times New Roman', serif" font-size="12" font-style="italic">Not an official card</text>
               </g>
@@ -107,8 +107,9 @@
     <g id="layer-effect">
       <rect x="58" y="628" width="604" height="288" rx="3" fill="#211D1A" stroke="#9A7747" stroke-width="1.5"/>
       <rect x="68" y="638" width="584" height="268" fill="none" stroke="#D7C9B0" stroke-width=".8" opacity=".2"/>
-      <text x="86" y="666" fill="#C4A76B" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="11" font-weight="700" letter-spacing="2">HOUSE RULE · 用户确认摘要</text>
-               <text fill="#E8DDC8" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="19" font-weight="500" text-anchor="start" letter-spacing="0"><tspan x="86" y="700.00">主动作，使用一次。选择自己当前房间中一个有板块的</tspan><tspan x="86" y="726.98">Shadow，仅向使用者返回该 Shadow 当前全部真实叠放</tspan><tspan x="86" y="753.96">板块；不触发板块效果，不改变板块、朝向或其他玩家</tspan><tspan x="86" y="780.94">可见信息。发现敌人不会使使用者死亡，但本次主行动</tspan><tspan x="86" y="807.92">立即结束。</tspan></text>
+      <text x="86" y="664" fill="#C4A76B" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="12" font-weight="700" letter-spacing="1.7">MAIN ACTION · USE ONCE.</text>
+               <path d="M86 677H634" stroke="#9A7747" stroke-width=".8" opacity=".34"/>
+               <text fill="#E8DDC8" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="17" font-weight="500" text-anchor="start" letter-spacing="0"><tspan x="86" y="701.00">Choose one occupied Shadow in your current room. You</tspan><tspan x="86" y="724.12">privately inspect every tile stacked there.</tspan><tspan x="86" y="755.40">Do not trigger, take, move, or change any tile. Finding an</tspan><tspan x="86" y="778.52">enemy does not kill you, but ends this item action</tspan><tspan x="86" y="801.64">immediately.</tspan></text>
     </g>
     <g id="layer-danger">
       <rect x="52" y="929" width="616" height="95" rx="2" fill="#5A171B" stroke="#351012" stroke-width="2"/>

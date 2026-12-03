@@ -94,6 +94,26 @@ const CONFLICT_IDS = new Set(["P11", "V12"]);
 const PRIVATE_HOUSE_RULE_IDS = new Set(["V04", "V05", "V06"]);
 const PRIVATE_HOUSE_RULE_WARNING =
   "IF THE HAKO ONNA IS IN YOUR ROOM, YOU DIE.\nTHE ITEM DOES NOT RESOLVE.";
+const PRIVATE_HOUSE_RULE_FACE_COPY = Object.freeze({
+  V04: {
+    title: "Camera",
+    action: "MAIN ACTION · USE ONCE.",
+    body:
+      "Choose any public room. You learn only whether that room currently contains at least one Diary tile in a Shadow.\nYou do not learn its number, Shadow, count, stack order, or any other tile type.",
+  },
+  V05: {
+    title: "Flashlight",
+    action: "MAIN ACTION · USE ONCE.",
+    body:
+      "Choose one occupied Shadow in your current room. You privately inspect every tile stacked there.\nDo not trigger, take, move, or change any tile. Finding an enemy does not kill you, but ends this item action immediately.",
+  },
+  V06: {
+    title: "Crowbar",
+    action: "MAIN ACTION · USE ONCE.",
+    body:
+      "If a Door Barrier is attached to a connection from your current room, remove it.\nCannot be used without a legal Barrier. Removing it does not alter P03's activation history.",
+  },
+});
 
 const VISITOR_ICONS = {
   V01: `
@@ -710,10 +730,16 @@ function diaryCard(card, { review = false } = {}) {
 
 function visitorCard(card, { review = false, placeholder = false } = {}) {
   const houseRule = card.houseRule ?? null;
-  const [houseTitle, houseSubtitle] = houseRule
+  const privateFaceCopy = houseRule
+    ? PRIVATE_HOUSE_RULE_FACE_COPY[card.id]
+    : null;
+  if (houseRule && !privateFaceCopy) {
+    throw new Error(`${card.id}: English private house-rule face copy missing`);
+  }
+  const [houseTitle] = houseRule
     ? houseRule.houseRuleName.split(/\s*\/\s*/, 2)
-    : [null, null];
-  const titleText = houseRule ? houseTitle : card.officialName ?? "";
+    : [null];
+  const titleText = privateFaceCopy?.title ?? (houseRule ? houseTitle : card.officialName ?? "");
   const titleFit = fitText(titleText, {
     maxWidth: 548,
     maxHeight: 77,
@@ -721,14 +747,14 @@ function visitorCard(card, { review = false, placeholder = false } = {}) {
     maxSize: 39,
     lineFactor: 1.05,
   });
-  const effectText = houseRule ? houseRule.houseRuleText : card.officialText ?? "";
+  const effectText = privateFaceCopy?.body ?? (houseRule ? houseRule.houseRuleText : card.officialText ?? "");
   const effectFit = houseRule
-    ? fitMixedText(effectText, {
+    ? fitText(effectText, {
         maxWidth: 530,
-        maxHeight: 221,
-        minSize: 12,
-        maxSize: 19,
-        lineFactor: 1.42,
+        maxHeight: 215,
+        minSize: 11.5,
+        maxSize: 17,
+        lineFactor: 1.36,
       })
     : fitText(effectText, {
     maxWidth: 530,
@@ -773,9 +799,9 @@ function visitorCard(card, { review = false, placeholder = false } = {}) {
           ? ""
           : houseRule
             ? `<g>
-                <rect x="72" y="166" width="188" height="34" rx="2" fill="${COLORS.bloodDark}" stroke="#5F3030" stroke-width="1"/>
-                <text x="88" y="188" fill="${COLORS.paperLight}" font-family="${FONT_UI}" font-size="13" font-weight="700" letter-spacing="2.1">私人房规 · v${xmlEscape(houseRule.houseRuleVersion)}</text>
-                <text x="286" y="187" fill="#5A4130" font-family="${FONT_UI}" font-size="18" font-weight="700" letter-spacing="1.2">${xmlEscape(houseSubtitle)}</text>
+                <rect x="72" y="166" width="210" height="34" rx="2" fill="${COLORS.bloodDark}" stroke="#5F3030" stroke-width="1"/>
+                <text x="88" y="188" fill="${COLORS.paperLight}" font-family="${FONT_UI}" font-size="13" font-weight="700" letter-spacing="2.1">PRIVATE RULE · v${xmlEscape(houseRule.houseRuleVersion)}</text>
+                <text x="304" y="187" fill="#5A4130" font-family="${FONT_UI}" font-size="12" font-weight="700" letter-spacing="1.8">VISITOR ITEM · HOUSE COPY</text>
                 <path d="M72 219H400" stroke="${COLORS.blood}" stroke-width="4"/>
                 <text x="668" y="216" text-anchor="end" fill="#70543B" font-family="${FONT_DISPLAY}" font-size="12" font-style="italic">Not an official card</text>
               </g>`
@@ -796,8 +822,9 @@ function visitorCard(card, { review = false, placeholder = false } = {}) {
         placeholder
           ? ""
           : houseRule
-            ? `<text x="86" y="666" fill="${COLORS.brassLight}" font-family="${FONT_UI}" font-size="11" font-weight="700" letter-spacing="2">HOUSE RULE · 用户确认摘要</text>
-               ${multilineText(effectFit.lines, { x: 86, y: 700, size: effectFit.size, fill: COLORS.paperLight, family: FONT_UI, weight: 500, lineFactor: 1.42 })}`
+            ? `<text x="86" y="664" fill="${COLORS.brassLight}" font-family="${FONT_UI}" font-size="12" font-weight="700" letter-spacing="1.7">${xmlEscape(privateFaceCopy.action)}</text>
+               <path d="M86 677H634" stroke="${COLORS.brass}" stroke-width=".8" opacity=".34"/>
+               ${multilineText(effectFit.lines, { x: 86, y: 701, size: effectFit.size, fill: COLORS.paperLight, family: FONT_UI, weight: 500, lineFactor: 1.36 })}`
             : multilineText(effectFit.lines, { x: 86, y: 675, size: effectFit.size, fill: COLORS.paperLight, family: FONT_DISPLAY, weight: 500, lineFactor: 1.31 })
       }
     </g>
@@ -1154,13 +1181,13 @@ h2{margin:26px 0 14px;color:#C9AD79;font:700 12px/1 "Arial Narrow";letter-spacin
     (record) => record.artProductionScope === "private-house-rule",
   );
   writeCardsText("source/house-rule-preview.html", `<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><style>
-*{box-sizing:border-box}html,body{margin:0;width:1500px;height:1000px;overflow:hidden;background:#0D0B0A;color:#E8DDC8;font-family:"Microsoft YaHei",sans-serif}
+<html lang="en"><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}html,body{margin:0;width:1500px;height:1000px;overflow:hidden;background:#0D0B0A;color:#E8DDC8;font-family:Georgia,serif}
 body{padding:44px 54px;background:radial-gradient(circle at 50% 10%,rgba(142,32,39,.18),transparent 34rem),linear-gradient(145deg,#191513,#080706)}
 .head{display:flex;align-items:end;justify-content:space-between;gap:30px;border-bottom:1px solid rgba(196,167,107,.5);padding-bottom:18px}
 .kicker{margin:0 0 9px;color:#C4A76B;font:700 12px/1.3 "Arial Narrow";letter-spacing:4px}.head h1{margin:0;font:700 40px/1 Georgia,serif}.head p{margin:10px 0 0;color:#998B79;font-size:14px}.stamp{border:1px solid #8E2027;padding:12px 16px;color:#E8C6B8;font:700 12px/1.5 "Arial Narrow";letter-spacing:2px;text-align:right}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:35px;margin-top:30px}.card{position:relative;min-width:0}.card:after{position:absolute;inset:10px;border:1px solid rgba(196,167,107,.22);content:"";pointer-events:none}.card img{display:block;width:100%;aspect-ratio:2/3;object-fit:contain;filter:drop-shadow(0 22px 35px rgba(0,0,0,.55))}.caption{display:flex;justify-content:space-between;gap:12px;border-top:1px solid rgba(196,167,107,.25);margin-top:10px;padding-top:8px}.caption strong{font:700 16px/1.2 Georgia,serif}.caption span{color:#A99A84;font:700 10px/1.4 "Arial Narrow";letter-spacing:1.5px;text-align:right}
-</style></head><body><header class="head"><div><p class="kicker">PRIVATE HOUSE RULE v0.1 · ORIGINAL VECTOR ILLUSTRATION</p><h1>V04–V06 私人房规卡面</h1><p>卡名与正文取自生产规则源；官方编号、名称、正文与 verification 仍保持 pending。</p></div><div class="stamp">ART COMPLETE<br>OFFICIAL ART PENDING</div></header><main class="grid">${privateCards.map((card) => `<figure class="card" style="margin:0"><img src="../${card.frontPath.replace("assets/cards/", "")}" alt=""><figcaption class="caption"><strong>${xmlEscape(card.houseRule.houseRuleName)}</strong><span>${xmlEscape(card.id)} · ONCE ONLY<br>NOT AN OFFICIAL CARD</span></figcaption></figure>`).join("")}</main></body></html>`);
+</style></head><body><header class="head"><div><p class="kicker">PRIVATE HOUSE RULE v0.1 · ORIGINAL VECTOR ILLUSTRATION</p><h1>V04–V06 Private House Rule Faces</h1><p>English face copy; official number, name, text, and verification remain pending.</p></div><div class="stamp">ART COMPLETE<br>OFFICIAL ART PENDING</div></header><main class="grid">${privateCards.map((card) => `<figure class="card" style="margin:0"><img src="../${card.frontPath.replace("assets/cards/", "")}" alt=""><figcaption class="caption"><strong>${xmlEscape(PRIVATE_HOUSE_RULE_FACE_COPY[card.id].title)}</strong><span>${xmlEscape(card.id)} · ONCE ONLY<br>NOT AN OFFICIAL CARD</span></figcaption></figure>`).join("")}</main></body></html>`);
 }
 
 function buildManifest(records) {
@@ -1281,12 +1308,27 @@ function validateSources(records) {
     const text = visibleText(readFileSync(projectPath(record.sourceSvgPath), "utf8")).toUpperCase();
     const squash = (value) => value.replace(/\s+/g, "");
     for (const forbidden of ["PENDING", "CONFLICT", "INTERNAL REVIEW", "NOT PRODUCTION"]) if (text.includes(forbidden)) throw new Error(`${record.id}: production source contains ${forbidden}`);
-    const sourceText = record.houseRule?.houseRuleText ?? record.officialText;
+    const privateFaceCopy = record.houseRule
+      ? PRIVATE_HOUSE_RULE_FACE_COPY[record.id]
+      : null;
+    const sourceText = privateFaceCopy?.body ?? record.officialText;
     if (!sourceText || !squash(text).includes(squash(sourceText.toUpperCase()))) {
       throw new Error(`${record.id}: source text missing`);
     }
     if (record.houseRule && !text.includes("PRIVATE HOUSE RULE")) {
       throw new Error(`${record.id}: private house-rule badge missing`);
+    }
+    if (
+      record.houseRule &&
+      (!privateFaceCopy || !text.includes(privateFaceCopy.action.toUpperCase()))
+    ) {
+      throw new Error(`${record.id}: private house-rule action label missing`);
+    }
+    if (
+      record.houseRule &&
+      /[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]/u.test(text)
+    ) {
+      throw new Error(`${record.id}: private house-rule production face contains CJK text`);
     }
     if (record.houseRuleWarningText && !squash(text).includes(squash(record.houseRuleWarningText.toUpperCase()))) {
       throw new Error(`${record.id}: private house-rule danger warning missing`);

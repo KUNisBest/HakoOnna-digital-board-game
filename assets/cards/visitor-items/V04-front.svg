@@ -73,9 +73,9 @@
       <text x="668" y="70" text-anchor="end" fill="#5A171B" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="13" font-weight="700" letter-spacing="1.5">ONCE ONLY · v0.1</text>
       <text fill="#32221B" font-family="Georgia, 'Palatino Linotype', 'Times New Roman', serif" font-size="39" font-weight="700" text-anchor="start" letter-spacing="-0.5"><tspan x="72" y="134.00">Camera</tspan></text>
       <g>
-                <rect x="72" y="166" width="188" height="34" rx="2" fill="#5A171B" stroke="#5F3030" stroke-width="1"/>
-                <text x="88" y="188" fill="#E8DDC8" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="13" font-weight="700" letter-spacing="2.1">私人房规 · v0.1</text>
-                <text x="286" y="187" fill="#5A4130" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="18" font-weight="700" letter-spacing="1.2">相机</text>
+                <rect x="72" y="166" width="210" height="34" rx="2" fill="#5A171B" stroke="#5F3030" stroke-width="1"/>
+                <text x="88" y="188" fill="#E8DDC8" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="13" font-weight="700" letter-spacing="2.1">PRIVATE RULE · v0.1</text>
+                <text x="304" y="187" fill="#5A4130" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="12" font-weight="700" letter-spacing="1.8">VISITOR ITEM · HOUSE COPY</text>
                 <path d="M72 219H400" stroke="#8E2027" stroke-width="4"/>
                 <text x="668" y="216" text-anchor="end" fill="#70543B" font-family="Georgia, 'Palatino Linotype', 'Times New Roman', serif" font-size="12" font-style="italic">Not an official card</text>
               </g>
@@ -102,8 +102,9 @@
     <g id="layer-effect">
       <rect x="58" y="628" width="604" height="288" rx="3" fill="#211D1A" stroke="#9A7747" stroke-width="1.5"/>
       <rect x="68" y="638" width="584" height="268" fill="none" stroke="#D7C9B0" stroke-width=".8" opacity=".2"/>
-      <text x="86" y="666" fill="#C4A76B" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="11" font-weight="700" letter-spacing="2">HOUSE RULE · 用户确认摘要</text>
-               <text fill="#E8DDC8" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="19" font-weight="500" text-anchor="start" letter-spacing="0"><tspan x="86" y="700.00">主动作，使用一次。选择任意一个公开房间，仅告知使</tspan><tspan x="86" y="726.98">用者该房间当前 Shadow 中是否至少存在一张 Diary</tspan><tspan x="86" y="753.96">tile；不提供编号、所在 Shadow、数量、叠放顺序或其</tspan><tspan x="86" y="780.94">他板块内容。</tspan></text>
+      <text x="86" y="664" fill="#C4A76B" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="12" font-weight="700" letter-spacing="1.7">MAIN ACTION · USE ONCE.</text>
+               <path d="M86 677H634" stroke="#9A7747" stroke-width=".8" opacity=".34"/>
+               <text fill="#E8DDC8" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Microsoft YaHei', sans-serif" font-size="17" font-weight="500" text-anchor="start" letter-spacing="0"><tspan x="86" y="701.00">Choose any public room. You learn only whether that room</tspan><tspan x="86" y="724.12">currently contains at least one Diary tile in a Shadow.</tspan><tspan x="86" y="755.40">You do not learn its number, Shadow, count, stack order, or</tspan><tspan x="86" y="778.52">any other tile type.</tspan></text>
     </g>
     <g id="layer-danger">
       <rect x="52" y="929" width="616" height="95" rx="2" fill="#5A171B" stroke="#351012" stroke-width="2"/>
