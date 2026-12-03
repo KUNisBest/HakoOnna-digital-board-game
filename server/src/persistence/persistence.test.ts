@@ -384,6 +384,25 @@ test("active turn, noise, secret area, private items, private peek, and logs sur
         story.lastPeek[visitorId] = {
           shadowId,
           tiles: [storyTileSnapshot("ST-DIARY-01")],
+          results: [
+            {
+              tileId: "ST-DIARY-01",
+              category: "diary",
+              effect: "diary-revealed",
+              publiclyRevealed: true,
+              replacedByEmptyTileId: null,
+            },
+          ],
+          enemyTileIds: [],
+          enemyPlayerIds: [],
+          diaryTileIds: ["ST-DIARY-01"],
+          safeTileIds: [],
+          secretExitTileIds: [],
+          bonesTileIds: [],
+          portableTileIds: [],
+          visitorsWinRoute: null,
+          visitorDied: false,
+          primaryOutcome: "diary",
           outcome: "diary",
           canTake: false,
           canLeave: false,
@@ -1261,6 +1280,107 @@ test("pending surrender votes survive SQLite restart and the final reason persis
     first?.rooms.close();
     second?.rooms.close();
     third?.rooms.close();
+    rmSync(temporary.directory, { recursive: true, force: true });
+  }
+});
+
+test("a pending portable decision survives SQLite restart at the same step", () => {
+  const temporary = createTempDatabasePath();
+  let first: PersistentContext | null = null;
+  let second: PersistentContext | null = null;
+  try {
+    const options = {
+      allowLegacyUnannouncedVisitorActions: true,
+      autoCompleteHakoStartSetup: true,
+      storyStateFactory: (board: BoardState) => {
+        const story = createStoryState(board, {
+          shuffle: (values) => [...values],
+        });
+        const shadowId = board.shadowSlots.find(
+          (slot) => slot.roomId === "1f-hall",
+        )?.shadowId;
+        assert.ok(shadowId);
+        for (const tileId of [
+          "ST-ITEM-05",
+          "ST-COMBINATION-01",
+        ]) {
+          detachStoryTile(story, tileId);
+        }
+        story.slots[shadowId] = [
+          "ST-ITEM-05",
+          "ST-COMBINATION-01",
+        ];
+        return story;
+      },
+    };
+    first = openPersistentManager(temporary.path, options);
+    const players = createThreePlayers(first.rooms);
+    first.rooms.startGame("PERS26", players.host.session.playerId);
+    const currentVisitorId =
+      first.rooms.getSnapshot(
+        "PERS26",
+        players.host.session.playerId,
+      ).game?.currentVisitorId;
+    assert.ok(currentVisitorId);
+    first.rooms.performAction("PERS26", currentVisitorId, {
+      type: "noise.flip",
+      cardPosition: 0,
+      actionId: "persist-pending-portable-noise",
+    });
+    const shadowId = first.rooms
+      .getSnapshot("PERS26", currentVisitorId)
+      .board?.shadows.find(
+        (shadow) => shadow.shadowId === "1f-hall-shadow-1",
+      )?.shadowId;
+    assert.ok(shadowId);
+    const peeked = first.rooms.performAction(
+      "PERS26",
+      currentVisitorId,
+      {
+        type: "shadow.peek",
+        shadowId,
+        actionId: "persist-pending-portable-peek",
+      },
+    );
+    assert.deepEqual(peeked.snapshot.pendingPeek?.portableTileIds, [
+      "ST-ITEM-05",
+      "ST-COMBINATION-01",
+    ]);
+    first.rooms.close();
+    first = null;
+
+    second = openPersistentManager(temporary.path, options);
+    const reconnected = second.rooms.reconnect(
+      {
+        roomCode: "PERS26",
+        playerId: currentVisitorId,
+        reconnectToken:
+          currentVisitorId === players.host.session.playerId
+            ? players.host.session.reconnectToken
+            : players.second.session.reconnectToken,
+      },
+      "persist-pending-portable-reconnected",
+    );
+    assert.deepEqual(
+      reconnected.snapshot.pendingPeek?.portableTileIds,
+      ["ST-ITEM-05", "ST-COMBINATION-01"],
+    );
+    const resolved = second.rooms.performAction(
+      "PERS26",
+      currentVisitorId,
+      {
+        type: "shadow.take",
+        actionId: "persist-pending-portable-take",
+      },
+    );
+    assert.equal(resolved.snapshot.pendingPeek, null);
+    assert.deepEqual(
+      resolved.snapshot.yourTiles.map((tile) => tile.id),
+      ["ST-ITEM-05", "ST-COMBINATION-01"],
+    );
+  } finally {
+    first?.rooms.close();
+    second?.rooms.close();
     rmSync(temporary.directory, { recursive: true, force: true });
   }
 });

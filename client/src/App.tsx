@@ -4727,6 +4727,10 @@ function PeekResultPanel({
 }) {
   const [previewTile, setPreviewTile] =
     useState<StoryTileSnapshot | null>(null);
+  const resultsByTileId = new Map(
+    result.results.map((entry) => [entry.tileId, entry]),
+  );
+  const portableCount = result.portableTileIds.length;
   // 该面板只会收到当前查看者自己的 pendingPeek/lastPeek，不展示他人结果。
   return (
     <section
@@ -4739,6 +4743,42 @@ function PeekResultPanel({
           {shadowLabel ? ` · ${shadowLabel}` : ""}
         </p>
         <strong>{result.message}</strong>
+        {result.visitorsWinRoute ? (
+          <p className="peek-route">
+            {result.visitorsWinRoute === "secret-exit"
+              ? "胜利路线：Secret Exit / Key Ring"
+              : "胜利路线：Bones / Doll Mary"}
+            {result.visitorDied ? " · 胜利优先" : ""}
+          </p>
+        ) : result.visitorDied ? (
+          <p className="peek-death">同次结算发现敌人：访客死亡。</p>
+        ) : null}
+        <div className="peek-settlement-summary" aria-label="本次同时结算">
+          {result.results.map((entry) => {
+            const tile = result.tiles.find(
+              (candidate) => candidate.id === entry.tileId,
+            );
+            return (
+              <span
+                key={entry.tileId}
+                className={`peek-effect effect-${entry.effect}${
+                  entry.publiclyRevealed ? " public" : " private"
+                }`}
+              >
+                <b>{tile?.displayName ?? entry.tileId}</b>
+                <small>
+                  {peekEffectLabel(entry.effect)} ·{" "}
+                  {entry.publiclyRevealed
+                    ? "公开揭示"
+                    : "仅你可见"}
+                  {entry.replacedByEmptyTileId
+                    ? " · 原位补 Empty"
+                    : ""}
+                </small>
+              </span>
+            );
+          })}
+        </div>
         <div className="peek-tiles">
           {result.tiles.map((tile) => (
             <button
@@ -4757,6 +4797,12 @@ function PeekResultPanel({
               <span className="peek-tile-copy">
                 <span>{tileCategoryLabel(tile.category)}</span>
                 <strong>{tile.displayName}</strong>
+                <small className="peek-tile-effect">
+                  {peekEffectLabel(
+                    resultsByTileId.get(tile.id)?.effect ??
+                      "conditional",
+                  )}
+                </small>
                 {tile.effectText ? <p>{tile.effectText}</p> : null}
               </span>
             </button>
@@ -4771,7 +4817,9 @@ function PeekResultPanel({
             disabled={busy}
             onClick={onTake}
           >
-            拿走板块
+            {portableCount > 1
+              ? `拿走整组 ${portableCount} 张便携板块`
+              : "拿走便携板块"}
           </button>
           <button
             className="secondary-button compact"
@@ -4779,7 +4827,9 @@ function PeekResultPanel({
             disabled={busy}
             onClick={onLeave}
           >
-            留在原处
+            {portableCount > 1
+              ? `全部 ${portableCount} 张留在原处`
+              : "留在原处"}
           </button>
         </div>
       ) : null}
@@ -4791,6 +4841,29 @@ function PeekResultPanel({
       ) : null}
     </section>
   );
+}
+
+function peekEffectLabel(
+  effect: PeekResultView["results"][number]["effect"],
+): string {
+  switch (effect) {
+    case "enemy-revealed":
+      return "发现敌人";
+    case "diary-revealed":
+      return "Diary 已解锁";
+    case "safe-found":
+      return "发现 Safe";
+    case "secret-exit":
+      return "Secret Exit";
+    case "bones":
+      return "Bones";
+    case "empty":
+      return "Empty";
+    case "portable":
+      return "Portable 组";
+    case "conditional":
+      return "条件未满足";
+  }
 }
 
 function PeekGogglesChoice({
@@ -4901,6 +4974,9 @@ function InfraredRewardPanel({
           <small>
             已发现 Diary Page {reward.diaryNumbers.join("、")}。
             本次 Peek 最多取得一张；候选不会发送给其他玩家。
+            {reward.portableTileIds.length > 0
+              ? ` 本步完成后还需一次性处理 ${reward.portableTileIds.length} 张 Portable。`
+              : ""}
           </small>
         </div>
       </div>

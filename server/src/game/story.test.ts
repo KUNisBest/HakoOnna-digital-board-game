@@ -729,7 +729,31 @@ test("moving Safe to LOCATION clears safeShadowId and returning it restores it",
     story.locationTiles.some((tile) => tile.tileId === "ST-ITEM-03"),
     true,
   );
-  story.pendingSafe = { playerId: "v1", shadowId: safeSlot.shadowId };
+  story.pendingSafe = {
+    playerId: "v1",
+    shadowId: safeSlot.shadowId,
+    portableTileIds: [],
+    v13DiaryTileIds: [],
+    result: {
+      shadowId: safeSlot.shadowId,
+      tiles: [],
+      results: [],
+      enemyTileIds: [],
+      enemyPlayerIds: [],
+      diaryTileIds: [],
+      safeTileIds: [],
+      secretExitTileIds: [],
+      bonesTileIds: [],
+      portableTileIds: [],
+      visitorsWinRoute: null,
+      visitorDied: false,
+      primaryOutcome: "safe",
+      outcome: "safe",
+      canTake: false,
+      canLeave: false,
+      message: "fixture",
+    },
+  };
   assert.throws(
     () => attemptSafe(story, "v1", safeSlot.shadowId, [1, 2, 3]),
     (error: unknown) =>

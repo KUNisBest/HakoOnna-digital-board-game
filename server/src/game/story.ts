@@ -77,16 +77,25 @@ interface StoryTileDefinition {
 interface PendingPeek {
   playerId: string;
   shadowId: string;
+  /** 只包含本组可拿取的便携板块，不包含 Diary、Safe、Empty 或敌人。 */
   tileIds: string[];
   canTake: boolean;
   canLeave: boolean;
   outcome: PeekResultView["outcome"];
   message: string;
+  /** 保存原始 Shadow 的完整结果，供 Pending 界面继续展示全部板块。 */
+  result: PeekResultView;
 }
 
 interface PendingSafe {
   playerId: string;
   shadowId: string;
+  /** Safe 成功后继续处理的同一 Peek 便携板块组。 */
+  portableTileIds: string[];
+  /** Safe 优先后仍应开放的 V13 Diary 奖励来源。 */
+  v13DiaryTileIds: string[];
+  /** 同一原始 Shadow 的完整快照，后续不得重新读取已改变的 Shadow。 */
+  result: PeekResultView;
 }
 
 export interface VisitorActionIntentState {
@@ -125,6 +134,10 @@ export interface PendingInfraredRewardState {
   sourceActionId: string;
   diaryTileIds: string[];
   candidateCardIds: string[];
+  /** V13 奖励完成后继续处理的同一 Peek 便携板块组。 */
+  portableTileIds: string[];
+  /** 同一原始 Shadow 的完整结果，供 Portable 决策继续使用。 */
+  peekResult: PeekResultView | null;
 }
 
 interface V10InspectionShadowState {
@@ -450,6 +463,9 @@ export interface SafeResolution {
   correct: boolean;
   keyRingGranted: boolean;
   message: string;
+  portableTileIds: string[];
+  v13DiaryTileIds: string[];
+  peekResult: PeekResultView | null;
 }
 
 export interface HakoMoveSelection {
@@ -2750,11 +2766,19 @@ export function createPendingInfraredReward(args: {
   source: PendingInfraredRewardState["source"];
   sourceActionId: string;
   diaryTileIds: string[];
+  portableTileIds?: string[];
+  peekResult?: PeekResultView | null;
 }): PendingInfraredRewardState | null {
   if (args.story.pendingInfraredReward) {
     throw new RuleError(
       "INFRARED_REWARD_ALREADY_PENDING",
       "已经存在待处理的 Infrared Goggles 奖励。",
+    );
+  }
+  if (args.story.pendingPeek || args.story.pendingSafe) {
+    throw new RuleError(
+      "PEEK_DECISION_PENDING",
+      "V13 奖励必须作为同一 Peek 链的唯一下一步。",
     );
   }
   if (
@@ -2773,6 +2797,8 @@ export function createPendingInfraredReward(args: {
     sourceActionId: args.sourceActionId,
     diaryTileIds: [...args.diaryTileIds],
     candidateCardIds: [...args.story.unusedVisitorItemCardIds],
+    portableTileIds: [...(args.portableTileIds ?? [])],
+    peekResult: args.peekResult ? structuredClone(args.peekResult) : null,
   };
   args.story.pendingInfraredReward = pending;
   return pending;
@@ -2792,9 +2818,12 @@ export function pendingInfraredRewardView(
     diaryNumbers: pending.diaryTileIds
       .map(diaryNumber)
       .filter((number): number is number => number !== null),
+    portableTileIds: [...pending.portableTileIds],
     candidates: pending.candidateCardIds.map(visitorItemCardSnapshot),
     message:
-      "Infrared Goggles 实际揭示了 Diary。请选择一张未使用 Visitor Item card，或放弃取得。",
+      pending.portableTileIds.length > 0
+        ? "Infrared Goggles 实际揭示了 Diary。请先取得或放弃一张未使用 Visitor Item card，再处理同一 Peek 的 Portable 组。"
+        : "Infrared Goggles 实际揭示了 Diary。请选择一张未使用 Visitor Item card，或放弃取得。",
   };
 }
 
@@ -4622,118 +4651,270 @@ export function peekShadow(
       "请先处理当前调查结果。",
     );
   }
-  const tileIds = story.slots[shadowId] ?? [];
-  if (tileIds.length === 0) {
+  // 先固定完整原始叠放，再按稳定顺序识别和结算所有类别。
+  const originalTileIds = [...(story.slots[shadowId] ?? [])];
+  if (originalTileIds.length === 0) {
     throw new RuleError("SHADOW_EMPTY", "这个暗格没有可以查看的板块。");
   }
-  const tiles = tileIds.map(requireTile);
-  // 先处理危险和日记等立即结算类别，再决定可携带板块的玩家选择。
-  const hazard = tiles.some(
+  const tiles = originalTileIds.map(requireTile);
+  const enemies = tiles.filter(
     (tile) =>
       tile.category === "hako-onna" || tile.category === "hakobito",
   );
   const diaryTiles = tiles.filter(
     (tile) => tile.category === "diary",
   );
-  const diary = diaryTiles[0];
   const safe = tiles.find((tile) => tile.id === SAFE_TILE_ID);
   const secretExit = tiles.find((tile) => tile.id === SECRET_EXIT_TILE_ID);
   const bones = tiles.find((tile) => tile.id === BONES_TILE_ID);
-  const empty = tiles.every((tile) => tile.category === "empty");
-  const portable =
-    !hazard &&
-    !diary &&
-    !safe &&
-    !secretExit &&
-    !bones &&
-    !empty &&
-    tiles.every((tile) => tile.portable);
-  const visitorsWin =
-    (secretExit && hasCarried(story, playerId, KEY_RING_TILE_ID)) ||
-    (bones && hasCarried(story, playerId, DOLL_MARY_TILE_ID));
-  const outcome: PeekResultView["outcome"] = hazard
-    ? "hazard"
-    : diary
-      ? "diary"
-      : visitorsWin
-        ? "visitors-win"
-        : safe
-          ? "safe"
-          : secretExit || bones
-            ? "conditional"
-            : empty
-              ? "empty"
-              : portable
-                ? "portable"
-                : "conditional";
+  const portableTiles = tiles.filter((tile) => tile.portable);
+  const emptyTiles = tiles.filter((tile) => tile.category === "empty");
+  const secretExitWins = Boolean(
+    secretExit && hasCarried(story, playerId, KEY_RING_TILE_ID),
+  );
+  const bonesWins = Boolean(
+    bones && hasCarried(story, playerId, DOLL_MARY_TILE_ID),
+  );
+  const visitorsWinRoute: PeekResultView["visitorsWinRoute"] =
+    secretExitWins ? "secret-exit" : bonesWins ? "bones" : null;
+  const visitorDied = enemies.length > 0 && visitorsWinRoute === null;
+  const unopenedSafe =
+    Boolean(safe) &&
+    !story.safeOpened &&
+    !visitorDied &&
+    visitorsWinRoute === null;
+  const replacedDiaryTiles =
+    diaryTiles.length > 0
+      ? revealDiaryTiles(
+          story,
+          shadowId,
+          diaryTiles.map((tile) => tile.id),
+          playerId,
+        )
+      : {};
 
-  let message: string;
-  if (hazard) {
-    message = tiles.some((tile) => tile.category === "hako-onna")
-      ? "发现箱女：该访客死亡。"
-      : "发现 Hakobito：该访客死亡。";
-  } else if (diary) {
-    message =
-      diaryTiles.length > 1
-        ? "发现多张日记页，已逐张放入日记收藏。"
-        : "发现日记页，已放入日记收藏。";
-    for (const diaryTile of diaryTiles) {
-      revealDiaryTile(story, shadowId, diaryTile.id, playerId);
-    }
-  } else if (secretExit) {
-    if (hasCarried(story, playerId, KEY_RING_TILE_ID)) {
-      story.faceUp[shadowId] = true;
-      story.tileFaceUp[SECRET_EXIT_TILE_ID] = true;
-      message = "使用 Key Ring 打开了 Secret Exit，访客阵营获胜。";
-    } else {
-      message = "没有 Key Ring，Secret Exit 保持面朝下。";
-    }
-  } else if (bones) {
-    if (hasCarried(story, playerId, DOLL_MARY_TILE_ID)) {
-      story.faceUp[shadowId] = true;
-      story.tileFaceUp[BONES_TILE_ID] = true;
-      message = "带着 Doll Mary 找到了 Bones，访客阵营获胜。";
-    } else {
-      message = "没有 Doll Mary，Bones 保持面朝下。";
-    }
-  } else if (safe) {
-    if (story.safeOpened) {
-      message = "保险箱已经打开，Key Ring 已被取走。";
-    } else {
-      story.pendingSafe = { playerId, shadowId };
-      message = "发现保险箱。可以猜三个数字，顺序无关。";
-    }
-  } else if (empty) {
-    message = "这里是用于补位的 Empty 板块。";
-  } else if (portable) {
-    message = "可以选择拿走板块，或将它留在原处。";
-  } else {
-    message = "当前条件不足，板块保持面朝下。";
+  // 敌人板块公开出现在本次结果中，但真实棋盘最终翻回背面。
+  for (const enemy of enemies) {
+    story.tileFaceUp[enemy.id] = false;
   }
+  if (visitorsWinRoute === "secret-exit") {
+    story.tileFaceUp[SECRET_EXIT_TILE_ID] = true;
+  } else if (visitorsWinRoute === "bones") {
+    story.tileFaceUp[BONES_TILE_ID] = true;
+  }
+  story.faceUp[shadowId] = (story.slots[shadowId] ?? []).some(
+    (tileId) => isTileFaceUp(story, tileId),
+  );
 
-  // 可携带板块必须由行动者明确选择拿走或留下，因此暂存待决状态。
-  if (portable) {
-    story.pendingPeek = {
-      playerId,
-      shadowId,
-      tileIds,
-      canTake: true,
-      canLeave: true,
-      outcome,
-      message,
+  const secretOrBonesRevealed = secretExitWins || bonesWins;
+  const results = tiles.map<PeekResultView["results"][number]>((tile) => {
+    const isEnemy =
+      tile.category === "hako-onna" ||
+      tile.category === "hakobito";
+    const isPortable = portableTiles.some(
+      (portableTile) => portableTile.id === tile.id,
+    );
+    const effect: PeekResultView["results"][number]["effect"] =
+      isEnemy
+        ? "enemy-revealed"
+        : tile.category === "diary"
+          ? "diary-revealed"
+          : tile.id === SAFE_TILE_ID
+            ? "safe-found"
+            : tile.id === SECRET_EXIT_TILE_ID
+              ? "secret-exit"
+              : tile.id === BONES_TILE_ID
+                ? "bones"
+                : tile.category === "empty"
+                  ? "empty"
+                  : isPortable
+                    ? "portable"
+                    : "conditional";
+    return {
+      tileId: tile.id,
+      category: tile.category,
+      effect,
+      publiclyRevealed:
+        isEnemy ||
+        tile.category === "diary" ||
+        tile.id === SAFE_TILE_ID ||
+        ((tile.id === SECRET_EXIT_TILE_ID ||
+          tile.id === BONES_TILE_ID) &&
+          secretOrBonesRevealed),
+      replacedByEmptyTileId:
+        replacedDiaryTiles[tile.id] ?? null,
     };
+  });
+
+  const primaryOutcome: PeekResultView["primaryOutcome"] =
+    visitorDied
+      ? "hazard"
+      : visitorsWinRoute
+        ? "visitors-win"
+        : unopenedSafe
+          ? "safe"
+          : diaryTiles.length > 0
+            ? "diary"
+            : secretExit || bones
+              ? "conditional"
+              : emptyTiles.length === tiles.length
+                ? "empty"
+                : portableTiles.length > 0
+                  ? "portable"
+                  : "conditional";
+
+  const messageParts: string[] = [];
+  if (diaryTiles.length > 0) {
+    const numbers = diaryTiles
+      .map((tile) => diaryNumber(tile.id))
+      .filter((number): number is number => number !== null);
+    messageParts.push(
+      numbers.length === diaryTiles.length
+        ? `已揭示并解锁全部 Diary Page ${numbers.join("、")}。`
+        : "已揭示并解锁本次 Shadow 中的全部 Diary。",
+    );
+  }
+  if (enemies.length > 0) {
+    messageParts.push("发现敌人板块，结果会公开，棋盘最终翻回背面。");
+  }
+  if (safe) {
+    messageParts.push(
+      story.safeOpened
+        ? "同时发现已经打开的 Safe。"
+        : "同时发现未打开的 Safe。",
+    );
+  }
+  if (secretExit) {
+    messageParts.push(
+      secretExitWins
+        ? "持有 Key Ring，Secret Exit 满足 Escape。"
+        : "Secret Exit 因缺少 Key Ring 暂不触发胜利。",
+    );
+  }
+  if (bones) {
+    messageParts.push(
+      bonesWins
+        ? "持有 Doll Mary，Bones 满足 Give Rest。"
+        : "Bones 因缺少 Doll Mary 暂不触发胜利。",
+    );
+  }
+  if (portableTiles.length > 0) {
+    messageParts.push(
+      `发现 ${portableTiles.length} 张便携板块，将作为一组处理。`,
+    );
+  }
+  if (visitorsWinRoute === "secret-exit") {
+    messageParts.push(
+      "访客阵营获胜：通过 Secret Exit 逃脱；胜利优先，本次不再死亡。",
+    );
+  } else if (visitorsWinRoute === "bones") {
+    messageParts.push(
+      "访客阵营获胜：借 Doll Mary 与 Bones 让箱女安息；胜利优先，本次不再死亡。",
+    );
+  } else if (visitorDied) {
+    messageParts.push("同次结算中访客死亡，只转化为一个 Hakobito。");
+  }
+  if (messageParts.length === 0) {
+    messageParts.push(
+      primaryOutcome === "empty"
+        ? "这里是用于补位的 Empty 板块。"
+        : "当前条件不足，未触发的板块保持原状态。",
+    );
   }
 
+  const enemyPlayerIds = enemies.flatMap((tile) => {
+    if (tile.category !== "hakobito") {
+      return [];
+    }
+    const entry = Object.entries(story.hakobitoByPlayer).find(
+      ([, record]) => record.tileId === tile.id,
+    );
+    return entry ? [entry[0]] : [];
+  });
   const result: PeekResultView = {
     shadowId,
     tiles: tiles.map(publicTile),
-    outcome,
-    canTake: portable,
-    canLeave: portable,
-    message,
+    results,
+    enemyTileIds: enemies.map((tile) => tile.id),
+    enemyPlayerIds,
+    diaryTileIds: diaryTiles.map((tile) => tile.id),
+    safeTileIds: safe ? [safe.id] : [],
+    secretExitTileIds: secretExit ? [secretExit.id] : [],
+    bonesTileIds: bones ? [bones.id] : [],
+    portableTileIds: portableTiles.map((tile) => tile.id),
+    visitorsWinRoute,
+    visitorDied,
+    primaryOutcome,
+    outcome: primaryOutcome,
+    canTake:
+      portableTiles.length > 0 &&
+      !visitorDied &&
+      !visitorsWinRoute &&
+      !unopenedSafe,
+    canLeave:
+      portableTiles.length > 0 &&
+      !visitorDied &&
+      !visitorsWinRoute &&
+      !unopenedSafe,
+    message: messageParts.join(" "),
   };
   story.lastPeek[playerId] = result;
+
+  if (unopenedSafe) {
+    story.pendingSafe = {
+      playerId,
+      shadowId,
+      portableTileIds: [...result.portableTileIds],
+      v13DiaryTileIds: [],
+      result,
+    };
+  } else if (!visitorDied && !visitorsWinRoute) {
+    createPendingPortableDecision(story, {
+      playerId,
+      result,
+    });
+  }
   return result;
+}
+
+/**
+ * 把同一 Peek 中的 Portable 组建立为唯一待决项。
+ * Diary、Safe、Empty 与敌人永远不会进入 pendingPeek.tileIds。
+ */
+export function createPendingPortableDecision(
+  story: StoryState,
+  args: {
+    playerId: string;
+    result: PeekResultView;
+    message?: string;
+  },
+): boolean {
+  if (story.pendingPeek || story.pendingSafe) {
+    throw new RuleError(
+      "PEEK_DECISION_PENDING",
+      "同一 Peek 只能存在一个待决步骤。",
+    );
+  }
+  if (
+    args.result.portableTileIds.length === 0 ||
+    args.result.visitorDied ||
+    args.result.visitorsWinRoute
+  ) {
+    return false;
+  }
+  story.pendingPeek = {
+    playerId: args.playerId,
+    shadowId: args.result.shadowId,
+    tileIds: [...args.result.portableTileIds],
+    canTake: true,
+    canLeave: true,
+    outcome: args.result.outcome,
+    message:
+      args.message ??
+      `请一次性决定拿走或留下这 ${args.result.portableTileIds.length} 张便携板块。`,
+    result: structuredClone(args.result),
+  };
+  return true;
 }
 
 export function resolvePendingPeek(
@@ -4765,31 +4946,16 @@ export function resolvePendingPeek(
       isTileFaceUp(story, tileId),
     );
   story.pendingPeek = null;
-  const tiles = pending.tileIds.map(requireTile);
   const result: PeekResultView = {
-    ...(story.lastPeek[playerId] ?? {
-      shadowId: pending.shadowId,
-      tiles: pending.tileIds.map((tileId) =>
-        publicTile(requireTile(tileId)),
-      ),
-      outcome: pending.outcome,
-      canTake: false,
-      canLeave: false,
-      message: "",
-    }),
+    ...structuredClone(pending.result),
     canTake: false,
     canLeave: false,
     message: take ? "板块已拿走。" : "板块已留在原处并翻回面朝下。",
   };
   story.lastPeek[playerId] = result;
   return {
-    killedPlayerId: tiles.some(
-      (tile) =>
-        tile.category === "hako-onna" || tile.category === "hakobito",
-    )
-      ? playerId
-      : null,
-    outcome: pending.outcome,
+    killedPlayerId: pending.result.visitorDied ? playerId : null,
+    outcome: result.outcome,
   };
 }
 
@@ -4802,9 +4968,7 @@ export function pendingPeekView(
     return null;
   }
   return {
-    shadowId: pending.shadowId,
-    tiles: pending.tileIds.map((tileId) => publicTile(requireTile(tileId))),
-    outcome: pending.outcome,
+    ...structuredClone(pending.result),
     canTake: pending.canTake,
     canLeave: pending.canLeave,
     message: pending.message,
@@ -4861,6 +5025,9 @@ export function attemptSafe(
   const correct =
     normalizeCombination(numbers).join(",") ===
     normalizeCombination(story.safeCombination).join(",");
+  const portableTileIds = [...pending.portableTileIds];
+  const v13DiaryTileIds = [...pending.v13DiaryTileIds];
+  let peekResult = structuredClone(pending.result);
   story.pendingSafe = null;
 
   let keyRingGranted = false;
@@ -4884,13 +5051,29 @@ export function attemptSafe(
   if (previous) {
     story.lastPeek[playerId] = {
       ...previous,
+      results: previous.results.map((entry) =>
+        entry.tileId === SAFE_TILE_ID
+          ? {
+              ...entry,
+              publiclyRevealed: correct || entry.publiclyRevealed,
+            }
+          : entry,
+      ),
       canTake: false,
       canLeave: false,
       message,
     };
+    peekResult = structuredClone(story.lastPeek[playerId]);
   }
 
-  return { correct, keyRingGranted, message };
+  return {
+    correct,
+    keyRingGranted,
+    message,
+    portableTileIds: correct ? portableTileIds : [],
+    v13DiaryTileIds: correct ? v13DiaryTileIds : [],
+    peekResult,
+  };
 }
 
 export function lastPeekView(
@@ -5645,8 +5828,70 @@ function removeTilesAndReplace(
 }
 
 /**
- * V10 的 Diary 核心：只移除实际发现的 Diary，并在同一栈位置放入
- * 面朝下 Empty。仍有其他叠放板块时保持其相对顺序与原朝向。
+ * 同时揭示同一 Shadow 中的全部 Diary，并按每张 Diary 的原始栈位置替换。
+ * 一次构建新数组，避免逐张 splice 在多个 Diary 时发生错位。
+ */
+export function revealDiaryTiles(
+  story: StoryState,
+  shadowId: string,
+  diaryTileIds: readonly string[],
+  playerId: string | null = null,
+): Record<string, string> {
+  const originalTileIds = [...(story.slots[shadowId] ?? [])];
+  const requestedDiaries = diaryTileIds.filter(
+    (tileId) => requireTile(tileId).category === "diary",
+  );
+  const replacements: Record<string, string> = {};
+  for (const diaryTileId of requestedDiaries) {
+    if (!originalTileIds.includes(diaryTileId)) {
+      throw new RuleError(
+        "DIARY_TILE_MISSING",
+        "Diary tile 在同时结算前已离开原 Shadow。",
+      );
+    }
+    const emptyTileId = story.emptyTileIds.shift();
+    if (emptyTileId) {
+      replacements[diaryTileId] = emptyTileId;
+      story.tileFaceUp[emptyTileId] = false;
+    }
+  }
+  const diaryIds = new Set(requestedDiaries);
+  const nextTileIds = originalTileIds.flatMap((tileId) => {
+    if (!diaryIds.has(tileId)) {
+      return [tileId];
+    }
+    const replacement = replacements[tileId];
+    return replacement ? [replacement] : [];
+  });
+  for (const diaryTileId of requestedDiaries) {
+    delete story.tileFaceUp[diaryTileId];
+  }
+  story.slots[shadowId] = nextTileIds;
+  story.faceUp[shadowId] = nextTileIds.some((tileId) =>
+    isTileFaceUp(story, tileId),
+  );
+  const newlyRecorded = requestedDiaries.filter(
+    (tileId) => !story.diaryTiles.includes(tileId),
+  );
+  story.diaryTiles.push(...newlyRecorded);
+  if (newlyRecorded.length > 0) {
+    recordPermanentStoryTileRemovals(
+      story,
+      newlyRecorded.map(() => ({
+        reason: "diary-revealed",
+        playerId,
+        actionId: null,
+        turnId: null,
+        gameRound: null,
+      })),
+      newlyRecorded,
+    );
+  }
+  return replacements;
+}
+
+/**
+ * V10 的单张 Diary 路径复用同一多 Diary 替换核心。
  */
 function revealDiaryTile(
   story: StoryState,
@@ -5654,47 +5899,7 @@ function revealDiaryTile(
   diaryTileId: string,
   playerId: string | null = null,
 ): void {
-  const tileIds = [...(story.slots[shadowId] ?? [])];
-  const diaryIndex = tileIds.indexOf(diaryTileId);
-  if (diaryIndex < 0) {
-    throw new RuleError(
-      "V10_DIARY_TILE_MISSING",
-      "Diary tile 在检查提交前已离开原 Shadow。",
-    );
-  }
-  tileIds.splice(diaryIndex, 1);
-  const emptyTileId = story.emptyTileIds.shift();
-  if (emptyTileId) {
-    tileIds.splice(diaryIndex, 0, emptyTileId);
-    story.tileFaceUp[emptyTileId] = false;
-  }
-  delete story.tileFaceUp[diaryTileId];
-  story.slots[shadowId] = tileIds;
-  story.faceUp[shadowId] = tileIds.some((tileId) =>
-    isTileFaceUp(story, tileId),
-  );
-  if (!story.diaryTiles.includes(diaryTileId)) {
-    story.diaryTiles.push(diaryTileId);
-  }
-  if (
-    !story.permanentRemovals.some(
-      (record) => record.tileId === diaryTileId,
-    )
-  ) {
-    recordPermanentStoryTileRemovals(
-      story,
-      [
-        {
-          reason: "diary-revealed",
-          playerId,
-          actionId: null,
-          turnId: null,
-          gameRound: null,
-        },
-      ],
-      [diaryTileId],
-    );
-  }
+  revealDiaryTiles(story, shadowId, [diaryTileId], playerId);
 }
 
 function diaryNumber(tileId: string): number | null {
@@ -5741,6 +5946,56 @@ function stolenItemView(
 }
 
 export function assertUniqueStoryObjectState(story: StoryState): void {
+  const pendingPeekChainCount = [
+    story.pendingPeek,
+    story.pendingSafe,
+    story.pendingInfraredReward,
+  ].filter(Boolean).length;
+  if (pendingPeekChainCount > 1) {
+    throw new RuleError(
+      "INVALID_PEEK_CHAIN_STATE",
+      "同一 Peek 只能存在一个 Safe、V13 或 Portable 待决步骤。",
+    );
+  }
+  if (
+    story.pendingPeek &&
+    (story.pendingPeek.tileIds.length === 0 ||
+      story.pendingPeek.tileIds.some(
+        (tileId) =>
+          !story.pendingPeek?.result.portableTileIds.includes(tileId),
+      ))
+  ) {
+    throw new RuleError(
+      "INVALID_PENDING_PORTABLE_STATE",
+      "pendingPeek 只能包含同一原始 Shadow 中的 Portable 板块。",
+    );
+  }
+  if (
+    story.pendingSafe &&
+    story.pendingSafe.portableTileIds.some(
+      (tileId) =>
+        !story.pendingSafe?.result.portableTileIds.includes(tileId),
+    )
+  ) {
+    throw new RuleError(
+      "INVALID_PENDING_SAFE_STATE",
+      "pendingSafe 的后续 Portable 必须来自同一原始 Shadow。",
+    );
+  }
+  if (
+    story.pendingInfraredReward &&
+    story.pendingInfraredReward.portableTileIds.some(
+      (tileId) =>
+        !story.pendingInfraredReward?.peekResult?.portableTileIds.includes(
+          tileId,
+        ),
+    )
+  ) {
+    throw new RuleError(
+      "INVALID_PENDING_INFRARED_STATE",
+      "V13 奖励保存的 Portable 必须来自同一原始 Shadow。",
+    );
+  }
   const storyTileIds = [
     ...Object.values(story.slots).flat(),
     ...story.emptyTileIds,

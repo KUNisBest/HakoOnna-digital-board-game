@@ -109,9 +109,50 @@ export interface StoryTileSnapshot {
   portable: boolean;
 }
 
+export type PeekResultEffect =
+  | "enemy-revealed"
+  | "diary-revealed"
+  | "safe-found"
+  | "secret-exit"
+  | "bones"
+  | "empty"
+  | "portable"
+  | "conditional";
+
+export interface PeekTileResultView {
+  tileId: string;
+  category: StoryTileCategory;
+  effect: PeekResultEffect;
+  publiclyRevealed: boolean;
+  replacedByEmptyTileId: string | null;
+}
+
+export type VisitorWinRoute = "secret-exit" | "bones";
+
 export interface PeekResultView {
   shadowId: string;
   tiles: StoryTileSnapshot[];
+  /** 完整、稳定的逐板块结算结果；界面不得用 primaryOutcome 代替。 */
+  results: PeekTileResultView[];
+  enemyTileIds: string[];
+  enemyPlayerIds: string[];
+  diaryTileIds: string[];
+  safeTileIds: string[];
+  secretExitTileIds: string[];
+  bonesTileIds: string[];
+  portableTileIds: string[];
+  visitorsWinRoute: VisitorWinRoute | null;
+  visitorDied: boolean;
+  /** 仅决定界面重点；所有 results 已独立结算。 */
+  primaryOutcome:
+    | "empty"
+    | "portable"
+    | "diary"
+    | "hazard"
+    | "safe"
+    | "visitors-win"
+    | "conditional";
+  /** 兼容既有 UI 和存档；始终等于 primaryOutcome。 */
   outcome:
     | "empty"
     | "portable"
@@ -272,6 +313,8 @@ export interface PendingInfraredRewardView {
   pendingPeekId: string;
   diaryTileIds: string[];
   diaryNumbers: number[];
+  /** 奖励完成后再处理的同一 Peek 便携板块；只向奖励接收者显示。 */
+  portableTileIds: string[];
   candidates: VisitorItemCardSnapshot[];
   message: string;
 }

@@ -131,6 +131,7 @@ import {
   createHakobitoMovePreview,
   createHakoStartPreview,
   createPendingStorySetupState,
+  createPendingPortableDecision,
   createWalkieCheckIn,
   createP04RoomPreview,
   createPendingVisitorItemUse,
@@ -1267,6 +1268,37 @@ export class RoomManager {
         action.shadowId,
         action.numbers,
       );
+      if (resolution.correct && resolution.peekResult) {
+        const chainResult: PeekResultView = {
+          ...structuredClone(resolution.peekResult),
+          message: resolution.keyRingGranted
+            ? "Safe 已打开，Key Ring 已加入同一访客。"
+            : "Safe 已经打开。",
+        };
+        const reward =
+          resolution.v13DiaryTileIds.length > 0
+            ? createPendingInfraredReward({
+                story: room.story,
+                pendingPeekId: randomUUID(),
+                playerId,
+                source:
+                  room.game.phase === "FORCED_PEEK"
+                    ? "p06-forced-peek"
+                    : "visitor-peek",
+                sourceActionId: action.actionId,
+                diaryTileIds: resolution.v13DiaryTileIds,
+                portableTileIds: resolution.portableTileIds,
+                peekResult: chainResult,
+              })
+            : null;
+        if (!reward && resolution.portableTileIds.length > 0) {
+          createPendingPortableDecision(room.story, {
+            playerId,
+            result: chainResult,
+          });
+        }
+      }
+      this.#settlePeekChain(room.story, action.actionId);
       room.revision += 1;
       room.processedActions[action.actionId] = signature;
       this.#appendLog(
@@ -1318,19 +1350,20 @@ export class RoomManager {
         playerId,
       );
       room.board.mainActionUsed = true;
+      this.#settlePeekChain(room.story, action.actionId);
       room.revision += 1;
       room.processedActions[action.actionId] = signature;
       this.#appendLog(
         room,
         `${this.#requirePlayer(room, playerId).displayName} 查看了${roomName(shadow.roomId)}的一个暗格。`,
       );
-      if (result.outcome === "hazard") {
+      if (result.visitorDied) {
         this.#turnVisitorIntoHakobito(
           room,
           playerId,
           action.shadowId,
         );
-      } else if (result.outcome === "visitors-win") {
+      } else if (result.visitorsWinRoute) {
         room.game = visitorsWin(
           room.game,
           visitorWinReasonFromPeek(result),
@@ -1369,6 +1402,7 @@ export class RoomManager {
         playerId,
         action.type === "shadow.take",
       );
+      this.#settlePeekChain(room.story, action.actionId);
       room.revision += 1;
       room.processedActions[action.actionId] = signature;
       this.#appendLog(
@@ -4043,6 +4077,75 @@ export class RoomManager {
     };
   }
 
+  /**
+   * 一个 Peek 只建立一条待决链。Safe 优先保存 V13 与 Portable，
+   * 没有 Safe 时 V13 奖励优先于 Portable 组。
+   */
+  #openInfraredRewardAfterPeek(args: {
+    story: StoryState;
+    playerId: string;
+    source: "visitor-peek" | "p06-forced-peek";
+    sourceActionId: string;
+    useInfraredGoggles: boolean;
+    result: PeekResultView;
+  }): ReturnType<typeof createPendingInfraredReward> {
+    if (
+      !args.useInfraredGoggles ||
+      args.result.diaryTileIds.length === 0 ||
+      args.result.visitorDied ||
+      args.result.visitorsWinRoute
+    ) {
+      return null;
+    }
+    if (args.story.pendingSafe) {
+      args.story.pendingSafe.v13DiaryTileIds = [
+        ...args.result.diaryTileIds,
+      ];
+      return null;
+    }
+    args.story.pendingPeek = null;
+    const reward = createPendingInfraredReward({
+      story: args.story,
+      pendingPeekId: randomUUID(),
+      playerId: args.playerId,
+      source: args.source,
+      sourceActionId: args.sourceActionId,
+      diaryTileIds: [...args.result.diaryTileIds],
+      portableTileIds: [...args.result.portableTileIds],
+      peekResult: args.result,
+    });
+    if (!reward && args.result.portableTileIds.length > 0) {
+      createPendingPortableDecision(args.story, {
+        playerId: args.playerId,
+        result: args.result,
+      });
+    }
+    return reward;
+  }
+
+  /**
+   * 只有 Safe、V13 与 Portable 三步都结束后，才把原始 Peek 声明
+   * 或 P06 强制 Peek 标记为完成。
+   */
+  #settlePeekChain(story: StoryState, actionId: string): void {
+    if (
+      story.pendingSafe ||
+      story.pendingInfraredReward ||
+      story.pendingPeek
+    ) {
+      return;
+    }
+    if (
+      story.p06ForcedPeek?.status === "pending"
+    ) {
+      markP06ForcedPeekResolved(story, actionId);
+      return;
+    }
+    if (story.visitorActionIntent?.status === "declared") {
+      markVisitorActionResolved(story);
+    }
+  }
+
   #performInfraredReward(
     room: RoomRecord,
     playerId: string,
@@ -4084,14 +4187,18 @@ export class RoomManager {
             pendingPeekId: action.pendingPeekId,
           });
 
-    if (resolved.source === "p06-forced-peek") {
-      markP06ForcedPeekResolved(
-        nextStory,
-        resolved.sourceActionId,
-      );
-    } else {
-      markVisitorActionResolved(nextStory);
+    if (
+      resolved.portableTileIds.length > 0 &&
+      resolved.peekResult
+    ) {
+      createPendingPortableDecision(nextStory, {
+        playerId,
+        result: resolved.peekResult,
+        message:
+          `V13 奖励已处理。请一次性决定拿走或留下同一 Peek 中的 ${resolved.portableTileIds.length} 张便携板块。`,
+      });
     }
+    this.#settlePeekChain(nextStory, action.actionId);
     nextBoard.mainActionUsed = true;
 
     Object.assign(room.board, nextBoard);
@@ -4206,7 +4313,8 @@ export class RoomManager {
         canUseInfraredGoggles(nextStory, intent.playerId);
       if (
         selectedInfraredGoggles &&
-        nextBoard.hakoRoomId === currentRoomId
+        nextBoard.hakoRoomId === currentRoomId &&
+        nextStory.hakoShadowId !== action.shadowId
       ) {
         const hakoShadowId = nextStory.hakoShadowId;
         if (!hakoShadowId) {
@@ -4259,25 +4367,18 @@ export class RoomManager {
         intent.playerId,
       );
       nextBoard.mainActionUsed = true;
-      const pendingReward =
-        useInfraredGoggles && result.outcome === "diary"
-          ? createPendingInfraredReward({
-              story: nextStory,
-              pendingPeekId: randomUUID(),
-              playerId: intent.playerId,
-              source: "visitor-peek",
-              sourceActionId: intent.actionId,
-              diaryTileIds: result.tiles
-                .filter((tile) => tile.category === "diary")
-                .map((tile) => tile.id),
-            })
-          : null;
-      if (!pendingReward) {
-        markVisitorActionResolved(nextStory);
-      }
+      const pendingReward = this.#openInfraredRewardAfterPeek({
+        story: nextStory,
+        playerId: intent.playerId,
+        source: "visitor-peek",
+        sourceActionId: intent.actionId,
+        useInfraredGoggles,
+        result,
+      });
+      this.#settlePeekChain(nextStory, actionId);
       let deathDiscarded: StoryTileSnapshot[] = [];
       let deathDiscardedVisitorItemCards: VisitorItemCardSnapshot[] = [];
-      if (result.outcome === "hazard") {
+      if (result.visitorDied) {
         const death = this.#turnVisitorIntoHakobitoState(
           nextGame,
           nextBoard,
@@ -4290,7 +4391,7 @@ export class RoomManager {
         deathDiscardedVisitorItemCards =
           death.discardedVisitorItemCards;
         player.role = "hakobito";
-      } else if (result.outcome === "visitors-win") {
+      } else if (result.visitorsWinRoute) {
         nextGame = visitorsWin(
           nextGame,
           visitorWinReasonFromPeek(result),
@@ -4320,7 +4421,7 @@ export class RoomManager {
       this.#appendVisitorOutcomeLog(
         room,
         player.displayName,
-        result.outcome,
+        result,
         deathDiscarded,
         deathDiscardedVisitorItemCards,
       );
@@ -4743,7 +4844,8 @@ export class RoomManager {
     const nextStory = structuredClone(room.story);
     if (
       useInfraredGogglesRequested &&
-      nextBoard.hakoRoomId === currentRoomId
+      nextBoard.hakoRoomId === currentRoomId &&
+      nextStory.hakoShadowId !== shadowId
     ) {
       const hakoShadowId = nextStory.hakoShadowId;
       if (!hakoShadowId) {
@@ -4791,26 +4893,19 @@ export class RoomManager {
     }
     const result = peekShadow(nextStory, shadowId, playerId);
     nextBoard.mainActionUsed = true;
-    const pendingReward =
-      useInfraredGogglesRequested && result.outcome === "diary"
-        ? createPendingInfraredReward({
-            story: nextStory,
-            pendingPeekId: randomUUID(),
-            playerId,
-            source: "p06-forced-peek",
-            sourceActionId: actionId,
-            diaryTileIds: result.tiles
-              .filter((tile) => tile.category === "diary")
-              .map((tile) => tile.id),
-          })
-        : null;
-    if (!pendingReward) {
-      markP06ForcedPeekResolved(nextStory, actionId);
-    }
+    const pendingReward = this.#openInfraredRewardAfterPeek({
+      story: nextStory,
+      playerId,
+      source: "p06-forced-peek",
+      sourceActionId: actionId,
+      useInfraredGoggles: useInfraredGogglesRequested,
+      result,
+    });
+    this.#settlePeekChain(nextStory, actionId);
     let nextGame = structuredClone(room.game);
     let deathDiscarded: StoryTileSnapshot[] = [];
     let deathDiscardedVisitorItemCards: VisitorItemCardSnapshot[] = [];
-    if (result.outcome === "hazard") {
+    if (result.visitorDied) {
       const death = this.#turnVisitorIntoHakobitoState(
         nextGame,
         nextBoard,
@@ -4823,7 +4918,7 @@ export class RoomManager {
       deathDiscardedVisitorItemCards =
         death.discardedVisitorItemCards;
       this.#requirePlayer(room, playerId).role = "hakobito";
-    } else if (result.outcome === "visitors-win") {
+    } else if (result.visitorsWinRoute) {
       nextGame = visitorsWin(
         nextGame,
         visitorWinReasonFromPeek(result),
@@ -4854,7 +4949,7 @@ export class RoomManager {
     this.#appendVisitorOutcomeLog(
       room,
       playerName,
-      result.outcome,
+      result,
       deathDiscarded,
       deathDiscardedVisitorItemCards,
     );
@@ -5220,11 +5315,32 @@ export class RoomManager {
   #appendVisitorOutcomeLog(
     room: RoomRecord,
     playerName: string,
-    outcome: PeekResultView["outcome"],
+    result: PeekResultView,
     discarded: readonly StoryTileSnapshot[],
     discardedVisitorItemCards: readonly VisitorItemCardSnapshot[] = [],
   ): void {
-    if (outcome === "hazard") {
+    const publicResults = result.results.filter(
+      (entry) => entry.publiclyRevealed,
+    );
+    if (publicResults.length > 0) {
+      const revealedNames = publicResults
+        .map((entry) =>
+          result.tiles.find((tile) => tile.id === entry.tileId),
+        )
+        .filter((tile): tile is StoryTileSnapshot => Boolean(tile))
+        .map((tile) => tile.displayName);
+      this.#appendLog(
+        room,
+        `本次 Shadow 同时公开揭示：${revealedNames.join("、")}。`,
+      );
+    }
+    if (result.portableTileIds.length > 0) {
+      this.#appendLog(
+        room,
+        `同一 Peek 还包含 ${result.portableTileIds.length} 张仅行动者可见的便携板块。`,
+      );
+    }
+    if (result.visitorDied) {
       this.#appendLogVisitorDeathDiscard(
         room,
         playerName,
@@ -5235,10 +5351,15 @@ export class RoomManager {
         room,
         `${playerName} 发现了敌人板块并死亡，成为 Hakobito。`,
       );
-    } else if (outcome === "visitors-win") {
+    } else if (result.visitorsWinRoute === "secret-exit") {
       this.#appendLog(
         room,
-        `${playerName} 触发了访客胜利条件，访客阵营获胜。`,
+        `${playerName} 持有 Key Ring 并通过 Secret Exit；访客胜利优先于同栈敌人死亡。`,
+      );
+    } else if (result.visitorsWinRoute === "bones") {
+      this.#appendLog(
+        room,
+        `${playerName} 持有 Doll Mary 并找到 Bones；访客胜利优先于同栈敌人死亡。`,
       );
     }
   }
@@ -6333,7 +6454,9 @@ export class RoomManager {
     if (story.v10Inspection?.playerId === playerId) {
       story.v10Inspection = null;
     }
+    story.pendingPeek = null;
     story.pendingSafe = null;
+    story.pendingInfraredReward = null;
     createHakobitoFromDeath(board, story, playerId, deathShadowId);
     delete board.positions[playerId];
     board.mainActionUsed = false;
@@ -7281,10 +7404,10 @@ export class RoomManager {
 }
 
 function visitorWinReasonFromPeek(result: PeekResultView): GameEndReason {
-  if (result.tiles.some((tile) => tile.id === "ST-ITEM-02")) {
+  if (result.visitorsWinRoute === "secret-exit") {
     return "visitors-escaped";
   }
-  if (result.tiles.some((tile) => tile.id === "ST-ITEM-01")) {
+  if (result.visitorsWinRoute === "bones") {
     return "hako-onna-given-rest";
   }
   throw new RuleError(

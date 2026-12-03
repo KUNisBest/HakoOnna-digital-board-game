@@ -1284,6 +1284,27 @@ test("only the current visitor in the Safe shadow room can attempt Safe", () => 
   story.pendingSafe = {
     playerId: wrongRoomPlayers.host.session.playerId,
     shadowId: wrongRoomSafeShadowId,
+    portableTileIds: [],
+    v13DiaryTileIds: [],
+    result: {
+      shadowId: wrongRoomSafeShadowId,
+      tiles: [],
+      results: [],
+      enemyTileIds: [],
+      enemyPlayerIds: [],
+      diaryTileIds: [],
+      safeTileIds: [],
+      secretExitTileIds: [],
+      bonesTileIds: [],
+      portableTileIds: [],
+      visitorsWinRoute: null,
+      visitorDied: false,
+      primaryOutcome: "safe",
+      outcome: "safe",
+      canTake: false,
+      canLeave: false,
+      message: "fixture",
+    },
   };
   assert.throws(
     () =>

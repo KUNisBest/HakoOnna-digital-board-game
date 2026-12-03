@@ -100,6 +100,7 @@ const gameServer = createGameServer({
   shufflePowers: <T>(values: T[]) => [...values],
   selectHakoOnna: (playerIds) => playerIds.at(-1) ?? "",
   autoCompleteHakoStartSetup: true,
+  autoCompleteVisitorItemSetup: true,
   storyStateFactory: (board) =>
     createStoryState(board, {
       shuffle: (values) => [...values],

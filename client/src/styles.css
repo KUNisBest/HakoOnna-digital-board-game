@@ -1805,6 +1805,67 @@ input:focus {
   font-size: 0.84rem;
 }
 
+.peek-route,
+.peek-death {
+  margin: 0.45rem 0 0;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.peek-route {
+  color: #f0c579;
+}
+
+.peek-death {
+  color: var(--blood-bright);
+}
+
+.peek-settlement-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.55rem;
+}
+
+.peek-effect {
+  display: inline-grid;
+  gap: 0.08rem;
+  max-width: 100%;
+  border: 1px solid rgba(165, 130, 77, 0.32);
+  padding: 0.3rem 0.42rem;
+  background: rgba(10, 8, 7, 0.42);
+}
+
+.peek-effect b {
+  color: var(--paper);
+  font-size: 0.62rem;
+}
+
+.peek-effect small {
+  color: var(--muted);
+  font-size: 0.52rem;
+}
+
+.peek-effect.public {
+  border-color: rgba(214, 181, 117, 0.62);
+}
+
+.peek-effect.private {
+  border-style: dashed;
+}
+
+.peek-effect.effect-enemy-revealed,
+.peek-effect.effect-diary-revealed {
+  border-left: 3px solid var(--blood-bright);
+}
+
+.peek-effect.effect-safe-found,
+.peek-effect.effect-secret-exit,
+.peek-effect.effect-bones {
+  border-left: 3px solid #d4b26f;
+}
+
 .peek-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
@@ -1860,6 +1921,14 @@ input:focus {
   color: var(--paper);
   font-family: Georgia, serif;
   font-size: 0.82rem;
+}
+
+.peek-tile-copy .peek-tile-effect {
+  display: block;
+  margin-top: 0.12rem;
+  color: #d7ba83;
+  font-size: 0.55rem;
+  letter-spacing: 0.06em;
 }
 
 .peek-tile-copy p {

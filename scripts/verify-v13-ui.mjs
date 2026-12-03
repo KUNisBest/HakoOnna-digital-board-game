@@ -80,7 +80,13 @@ async function setupFourPlayers(browser) {
   await joinRoom(third.page, "第三名访客");
   await joinRoom(hako.page, "箱女");
   await host.page.getByRole("button", { name: "开始游戏" }).click();
-  await host.page.getByText("访客 · 杂音").waitFor();
+  try {
+    await host.page.getByText("访客 · 杂音").waitFor({ timeout: 10000 });
+  } catch {
+    throw new Error(
+      `Could not start V13 fixture:\n${await host.page.locator("body").innerText()}`,
+    );
+  }
   return { sessions, host: host.page, second: second.page, third: third.page, hako: hako.page };
 }
 
@@ -182,10 +188,11 @@ try {
     await host.getByText("Hakobito · 你", { exact: true }).waitFor();
     assert.equal(await host.locator(".infrared-reward-panel").count(), 0);
     assert.equal(await host.locator(".infrared-status-panel").count(), 0);
-    assert.equal(
-      (await host.locator("body").innerText()).includes("Diary Page 3"),
-      false,
-    );
+    const settlement = await host
+      .locator(".peek-settlement-summary")
+      .innerText();
+    assert.match(settlement, /Diary 已解锁/);
+    assert.match(settlement, /发现敌人/);
     const portrait = await assertNoOverflow(host, "V13 death 390x844");
     await host.setViewportSize({ width: 844, height: 390 });
     const landscape = await assertNoOverflow(host, "V13 death 844x390");

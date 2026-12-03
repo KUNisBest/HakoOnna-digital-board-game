@@ -396,7 +396,7 @@ test("P06 use returns to hand, cancels original Move, and exposes only a private
   assert.equal(JSON.stringify(other).includes("ST-DIARY-01"), false);
   assert.equal(
     peeked.snapshot.log.some((entry) => entry.includes("Diary Page 1")),
-    false,
+    true,
   );
 });
 
@@ -876,5 +876,56 @@ test("ordinary visitor snapshots do not reveal whether P06 is set", () => {
   assert.equal(emptyView.hakoOnnaState, null);
   assert.equal(JSON.stringify(setView).includes('"P06"'), false);
   assert.equal(JSON.stringify(emptyView).includes('"P06"'), false);
+});
+
+test("P06 forced Peek reuses simultaneous Diary and Portable settlement", () => {
+  let forcedShadowId = "";
+  const context = createP06Room({
+    mutateStory: (board, story) => {
+      forcedShadowId =
+        board.shadowSlots.find((slot) => slot.roomId === "1f-hall")
+          ?.shadowId ?? "";
+      assert.ok(forcedShadowId);
+      story.slots[forcedShadowId] = [
+        "ST-DIARY-10",
+        "ST-ITEM-05",
+        "ST-COMBINATION-02",
+      ];
+    },
+  });
+  enterMainAction(context);
+  declare(context, {
+    type: "peek",
+    shadowId: forcedShadowId,
+  });
+  interrupt(context);
+  const forced = context.rooms.performAction(
+    "PXSIXT",
+    context.host.session.playerId,
+    {
+      type: "power.p06.peek",
+      shadowId: forcedShadowId,
+      actionId: "p06-multi-forced-peek",
+    },
+  ).snapshot;
+
+  assert.deepEqual(context.getStory().diaryTiles, ["ST-DIARY-10"]);
+  assert.deepEqual(forced.pendingPeek?.portableTileIds, [
+    "ST-ITEM-05",
+    "ST-COMBINATION-02",
+  ]);
+  assert.equal(forced.lastPeek?.tiles.length, 3);
+  assert.equal(forced.forcedPeek?.status, "pending");
+
+  const resolved = context.rooms.performAction(
+    "PXSIXT",
+    context.host.session.playerId,
+    {
+      type: "shadow.take",
+      actionId: "p06-multi-portable-take",
+    },
+  ).snapshot;
+  assert.equal(resolved.pendingPeek, null);
+  assert.equal(resolved.forcedPeek?.status, "resolved");
 });
 
