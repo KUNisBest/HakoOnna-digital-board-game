@@ -6,14 +6,48 @@ import type {
   RoomSnapshot,
   VisitorItemActionCardId,
   VisitorItemAnswer,
+  VisitorItemCardSnapshot,
   VisitorItemUseRequest,
 } from "@hako/shared";
 
+import cardV04Url from "../../assets/cards/exports/card-V04-1440x2160.png";
+import cardV05Url from "../../assets/cards/exports/card-V05-1440x2160.png";
+import cardV06Url from "../../assets/cards/exports/card-V06-1440x2160.png";
 import {
   visiblePowerCardAsset,
+  visitorItemCardBackAsset,
   visitorItemCardAsset,
 } from "./visitorItemAssets.ts";
 import { storyTileFrontAsset } from "./storyTileAssets.ts";
+import { VisitorItemInspectDialog } from "./VisitorItemInspectDialog.tsx";
+import {
+  VISITOR_ITEM_INSPECT_IDS,
+  visitorItemInspectCopy,
+} from "./visitorItemCopy.ts";
+
+const VISITOR_ITEM_CARD_ID_SET = new Set<string>(
+  VISITOR_ITEM_INSPECT_IDS,
+);
+
+const PRIVATE_HOUSE_RULE_ASSETS: Readonly<Record<string, string>> =
+  Object.freeze({
+    V04: cardV04Url,
+    V05: cardV05Url,
+    V06: cardV06Url,
+  });
+
+function visitorItemInspectAsset(
+  cardId: string,
+  v13FaceUp: boolean,
+): string | undefined {
+  if (cardId === "V13" && !v13FaceUp) {
+    return visitorItemCardBackAsset();
+  }
+  return (
+    visitorItemCardAsset(cardId) ??
+    PRIVATE_HOUSE_RULE_ASSETS[cardId]
+  );
+}
 
 export function VisitorItemsPanel({
   snapshot,
@@ -47,6 +81,10 @@ export function VisitorItemsPanel({
   const [zoomedPower, setZoomedPower] = useState<PowerCardSnapshot | null>(
     null,
   );
+  const [inspectedCard, setInspectedCard] = useState<{
+    card: VisitorItemCardSnapshot;
+    returnFocus: HTMLButtonElement;
+  } | null>(null);
 
   useEffect(() => {
     setSelectedCardId(null);
@@ -56,21 +94,13 @@ export function VisitorItemsPanel({
     setFlashlightShadowId(null);
     setV10RoomId(null);
     setStrangeCharmSlot(null);
+    setInspectedCard(null);
   }, [snapshot.revision]);
 
   const ownCards = useMemo(
     () =>
       snapshot.yourVisitorItemCards.filter(
-        (card) =>
-          card.id === "V01" ||
-          card.id === "V02" ||
-          card.id === "V03" ||
-          card.id === "V04" ||
-          card.id === "V05" ||
-          card.id === "V06" ||
-          card.id === "V07" ||
-          card.id === "V10" ||
-          card.id === "V11",
+        (card) => VISITOR_ITEM_CARD_ID_SET.has(card.id),
       ),
     [snapshot.yourVisitorItemCards],
   );
@@ -104,6 +134,8 @@ export function VisitorItemsPanel({
   );
   const inspection = snapshot.v10Inspection;
   const publicV10Result = snapshot.lastV10Result;
+  const infraredGogglesFaceUp =
+    snapshot.infraredGoggles?.status === "faceup";
 
   if (
     (!availability || ownCards.length === 0) &&
@@ -129,6 +161,21 @@ export function VisitorItemsPanel({
     flashlightShadowId,
     v10RoomId,
   });
+  const inspectedOption = inspectedCard
+    ? availability?.cards.find(
+        (card) => card.cardId === inspectedCard.card.id,
+      )
+    : undefined;
+
+  const selectCard = (cardId: VisitorItemActionCardId) => {
+    setSelectedCardId(cardId);
+    setSmartphoneSource(null);
+    setOuijaRoomId(null);
+    setCameraRoomId(null);
+    setFlashlightShadowId(null);
+    setV10RoomId(null);
+    setInspectedCard(null);
+  };
 
   return (
     <section className="visitor-items-panel" aria-label="Visitor Item cards">
@@ -149,49 +196,51 @@ export function VisitorItemsPanel({
                 (candidate) => candidate.cardId === card.id,
               );
               const selected = selectedCardId === card.id;
+              const canUse = Boolean(option?.canUse);
+              const cardName =
+                card.houseRule?.houseRuleName ??
+                card.officialName ??
+                card.id;
+              const reason =
+                option?.reason ??
+                (card.id === "V08"
+                  ? "Walkie Talkie 通过免费行动 Check In 使用。"
+                  : card.id === "V13"
+                    ? snapshot.infraredGoggles?.message ??
+                      "Infrared Goggles 在 Peek 声明前选择使用。"
+                    : "此卡当前不在可使用状态。");
               return (
-                <button
+                <article
                   key={card.id}
-                  type="button"
                   className={`visitor-item-card-option${
                     selected ? " selected" : ""
-                  }`}
-                  aria-pressed={selected}
-                  disabled={busy || !option?.canUse}
-                  onClick={() => {
-                    setSelectedCardId(
-                      card.id as VisitorItemActionCardId,
-                    );
-                    setSmartphoneSource(null);
-                    setOuijaRoomId(null);
-                    setCameraRoomId(null);
-                    setFlashlightShadowId(null);
-                    setV10RoomId(null);
-                  }}
+                  }${canUse ? "" : " unavailable"}`}
                 >
-                  {visitorItemCardAsset(card.id) ? (
-                    <img
-                      src={visitorItemCardAsset(card.id)}
-                      alt={`${
-                        card.houseRule?.houseRuleName ??
-                        card.officialName ??
-                        card.id
-                      } 正面`}
+                  <button
+                    type="button"
+                    className="visitor-item-card-art"
+                    aria-label={`查看 ${cardName} 卡面`}
+                    aria-haspopup="dialog"
+                    onClick={(event) =>
+                      setInspectedCard({
+                        card,
+                        returnFocus: event.currentTarget,
+                      })
+                    }
+                  >
+                    <VisitorItemCardArtwork
+                      card={card}
+                      src={visitorItemInspectAsset(
+                        card.id,
+                        infraredGogglesFaceUp,
+                      )}
+                      name={cardName}
                     />
-                  ) : (
-                    <div
-                      className="visitor-item-card-placeholder"
-                      role="img"
-                      aria-label={`${
-                        card.houseRule?.houseRuleName ?? card.id
-                      } 私人房规占位卡`}
-                    >
-                      <span>{card.id}</span>
-                      <strong>PRIVATE HOUSE RULE</strong>
-                      <em>美术待制作 · CSS 占位</em>
-                    </div>
-                  )}
-                  <span className="visitor-item-card-copy">
+                    <span className="visitor-item-card-inspect-cue">
+                      查看卡面
+                    </span>
+                  </button>
+                  <div className="visitor-item-card-copy">
                     <small>
                       {card.id} · VISITOR ITEM
                       {card.id === "V11" ||
@@ -207,13 +256,25 @@ export function VisitorItemsPanel({
                       </b>
                     ) : null}
                     <strong>
-                      {card.houseRule?.houseRuleName ??
-                        card.officialName ??
-                        card.id}
+                      {cardName}
                     </strong>
-                    <em>{option?.reason ?? "当前不可使用。"}</em>
-                  </span>
-                </button>
+                    <em>{reason}</em>
+                    <button
+                      type="button"
+                      className="visitor-item-select-button"
+                      aria-pressed={selected}
+                      disabled={busy || !canUse}
+                      title={canUse ? undefined : reason}
+                      onClick={() =>
+                        selectCard(
+                          card.id as VisitorItemActionCardId,
+                        )
+                      }
+                    >
+                      {selected ? "已选择 · 选择使用" : "选择使用"}
+                    </button>
+                  </div>
+                </article>
               );
             })}
           </div>
@@ -737,6 +798,42 @@ export function VisitorItemsPanel({
 
       {inspection ? <V10InspectionPanel inspection={inspection} /> : null}
 
+      {inspectedCard ? (
+        <VisitorItemInspectDialog
+          card={inspectedCard.card}
+          copy={visitorItemInspectCopy(inspectedCard.card)}
+          imageUrl={visitorItemInspectAsset(
+            inspectedCard.card.id,
+            infraredGogglesFaceUp,
+          )}
+          availability={
+            inspectedOption?.canUse ? "可立即使用" : "不可使用"
+          }
+          canUse={Boolean(inspectedOption?.canUse)}
+          reason={
+            inspectedOption?.reason ??
+            (inspectedCard.card.id === "V08"
+              ? "Walkie Talkie 通过免费行动 Check In 使用。"
+              : inspectedCard.card.id === "V13"
+                ? snapshot.infraredGoggles?.message ??
+                  "Infrared Goggles 在 Peek 声明前选择使用。"
+                : "此卡当前不在可使用状态。")
+          }
+          privateHouseRule={
+            inspectedCard.card.houseRule?.source ===
+            "private-house-rule"
+          }
+          busy={busy}
+          onSelect={() =>
+            selectCard(
+              inspectedCard.card.id as VisitorItemActionCardId,
+            )
+          }
+          onClose={() => setInspectedCard(null)}
+          returnFocus={inspectedCard.returnFocus}
+        />
+      ) : null}
+
       {zoomedPower ? (
         <div
           className="visitor-item-lightbox"
@@ -767,6 +864,46 @@ export function VisitorItemsPanel({
         </div>
       ) : null}
     </section>
+  );
+}
+
+function VisitorItemCardArtwork({
+  card,
+  src,
+  name,
+}: {
+  card: VisitorItemCardSnapshot;
+  src: string | undefined;
+  name: string;
+}) {
+  const [imageFailed, setImageFailed] = useState(false);
+
+  useEffect(() => {
+    setImageFailed(false);
+  }, [src]);
+
+  if (src && !imageFailed) {
+    return (
+      <img
+        src={src}
+        alt={name}
+        onError={() => setImageFailed(true)}
+      />
+    );
+  }
+
+  return (
+    <div
+      className="visitor-item-card-placeholder"
+      role="img"
+      aria-label={`${name} 卡图暂时无法显示`}
+    >
+      <span>{card.id}</span>
+      <strong>
+        {card.houseRule ? "PRIVATE HOUSE RULE" : "VISITOR ITEM"}
+      </strong>
+      <em>卡图暂时无法显示</em>
+    </div>
   );
 }
 
