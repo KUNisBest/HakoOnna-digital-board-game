@@ -91,6 +91,9 @@ const LEGACY_NOISE_HASHES = {
 };
 
 const CONFLICT_IDS = new Set(["P11", "V12"]);
+const PRIVATE_HOUSE_RULE_IDS = new Set(["V04", "V05", "V06"]);
+const PRIVATE_HOUSE_RULE_WARNING =
+  "IF THE HAKO ONNA IS IN YOUR ROOM, YOU DIE.\nTHE ITEM DOES NOT RESOLVE.";
 
 const VISITOR_ICONS = {
   V01: `
@@ -111,6 +114,48 @@ const VISITOR_ICONS = {
     <path d="M-48 82C-70 22 -49 -78 0 -104C50 -79 73 23 48 82L0 119Z" fill="#1C1815" stroke="#E8DDC8" stroke-width="3"/>
     <circle cx="0" cy="5" r="30" fill="none" stroke="#C4A76B" stroke-width="3"/>
     <path d="M-98 -43L-18 -13M98 -43L18 -13M-99 42L-11 15M99 42L11 15" stroke="#D7C9B0" stroke-width="2" opacity=".38"/>`,
+  V04: `
+    <rect x="-155" y="-91" width="310" height="184" rx="20" fill="#171411" stroke="#C4A76B" stroke-width="4"/>
+    <path d="M-155 -50H-184V44H-155M155 -50H184V44H155" fill="#2D2420" stroke="#9A7747" stroke-width="3"/>
+    <path d="M-120 -91L-98 -125H74L96 -91" fill="#403228" stroke="#C4A76B" stroke-width="3"/>
+    <circle cx="15" cy="-3" r="77" fill="#090807" stroke="#E8DDC8" stroke-width="6"/>
+    <circle cx="15" cy="-3" r="49" fill="none" stroke="#8E2027" stroke-width="3" opacity=".78"/>
+    <circle cx="15" cy="-3" r="23" fill="#6B211F" stroke="#D7C9B0" stroke-width="2"/>
+    <path d="M-18 -16C-2 -36 27 -34 44 -6C31 18 4 26 -16 14C-29 5 -30 -5 -18 -16Z" fill="#D7C9B0" opacity=".72"/>
+    <circle cx="7" cy="-6" r="9" fill="#171514"/>
+    <path d="M-133 -54H-53M-133 -22H-91M-133 10H-73" stroke="#D7C9B0" stroke-width="3" opacity=".28"/>
+    <path d="M-81 -129H-41" stroke="#8E2027" stroke-width="8"/>
+    <circle cx="121" cy="-45" r="16" fill="#8E2027" stroke="#D7C9B0" stroke-width="2"/>
+    <path d="M-142 57H142" stroke="#9A7747" stroke-width="1.5" opacity=".55"/>`,
+  V05: `
+    <path d="M-221 44L84 -128L222 -55L-88 124Z" fill="#D7C9B0" opacity=".075"/>
+    <g transform="rotate(-29)">
+      <rect x="-168" y="-35" width="262" height="70" rx="30" fill="#27201B" stroke="#C4A76B" stroke-width="4"/>
+      <path d="M58 -39H132L171 -61V61L132 39H58Z" fill="#514334" stroke="#E8DDC8" stroke-width="3"/>
+      <path d="M91 -27H142L164 -43V43L142 27H91Z" fill="#BFAE8E"/>
+      <path d="M-165 -18H-214V18H-165" fill="#171514" stroke="#9A7747" stroke-width="3"/>
+      <path d="M-60 -35V35M-11 -35V35M38 -35V35" stroke="#9A7747" stroke-width="2" opacity=".5"/>
+    </g>
+    <path d="M-220 112C-47 143 96 133 222 102" fill="none" stroke="#9A7747" stroke-width="2" stroke-dasharray="6 8" opacity=".45"/>
+    <g transform="translate(87 34) rotate(8)">
+      <rect x="-64" y="-32" width="128" height="64" fill="#171311" stroke="#D7C9B0" stroke-width="2"/>
+      <path d="M-44 -32V32M-13 -32V32M18 -32V32M49 -32V32" stroke="#8E2027" stroke-width="2" opacity=".72"/>
+    </g>
+    <g transform="translate(-90 55) rotate(-11)">
+      <rect x="-60" y="-30" width="120" height="60" fill="#171311" stroke="#D7C9B0" stroke-width="2" opacity=".64"/>
+      <path d="M-40 -30V30M-10 -30V30M20 -30V30M50 -30V30" stroke="#9A7747" stroke-width="2" opacity=".52"/>
+    </g>`,
+  V06: `
+    <rect x="-242" y="-140" width="484" height="280" fill="#30241D" stroke="#6E4F35" stroke-width="3"/>
+    <path d="M-242 -126H242M-238 -84H238M-236 -35H236M-234 16H234M-232 71H232M-230 126H230" stroke="#5E402E" stroke-width="2" opacity=".45"/>
+    <path d="M54 -140L89 140L135 -140M75 -140L106 140L154 -140" fill="none" stroke="#120F0D" stroke-width="13"/>
+    <path d="M36 -140L54 -56L79 -8L72 140M135 -140L122 -61L103 -10L115 140" fill="none" stroke="#BDA98A" stroke-width="4" opacity=".35"/>
+    <path d="M-174 -192L79 -24L53 34L14 19L-6 140L-75 145L-42 15L-89 0L-135 79L-213 -22Z" fill="#191716" stroke="#C4A76B" stroke-width="4"/>
+    <path d="M-174 -192L79 -24" stroke="#E8DDC8" stroke-width="6" opacity=".28"/>
+    <path d="M-154 -170L-34 -87L-47 -59L-105 -103L-135 -49L-188 -91Z" fill="#171514" stroke="#9A7747" stroke-width="2"/>
+    <path d="M-44 139L-12 92L18 126L52 68" fill="none" stroke="#8E2027" stroke-width="5" opacity=".64"/>
+    <path d="M184 -99C151 -82 143 -33 171 -4C195 19 235 2 240 -31C243 -61 218 -75 197 -59C179 -44 188 -19 207 -23" fill="none" stroke="#C4A76B" stroke-width="4" opacity=".65"/>
+    <circle cx="-166" cy="66" r="13" fill="#33241C" stroke="#9A7747" stroke-width="2"/>`,
   V07: `
     <rect x="-132" y="-86" width="264" height="180" rx="4" fill="#D7C9B0" stroke="#C4A76B" stroke-width="3"/>
     <path d="M-132 -86L0 18L132 -86M-132 94L-18 6M132 94L18 6" fill="none" stroke="#6D5B45" stroke-width="3"/>
@@ -297,6 +342,7 @@ function textWidth(text, fontSize) {
   let units = 0;
   for (const char of String(text)) {
     if (char === " ") units += 0.28;
+    else if (/[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]/.test(char)) units += 1;
     else if (/[MW@%]/.test(char)) units += 0.92;
     else if (/[A-Z]/.test(char)) units += 0.66;
     else if (/[ilI1.,:;!|']/.test(char)) units += 0.28;
@@ -337,6 +383,91 @@ function wrapParagraphs(text, maxWidth, fontSize) {
     if (paragraphIndex < paragraphs.length - 1) result.push("");
   });
   return result;
+}
+
+function wrapMixedParagraph(paragraph, maxWidth, fontSize) {
+  const rawTokens = String(paragraph).match(
+    /[\u2E80-\u9FFF\uF900-\uFAFF]|[\uFF00-\uFFEF]|[^\s\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]+|\s+/g,
+  ) ?? [];
+  const tokens = [];
+  for (const token of rawTokens) {
+    if (/^[，。；：、！？）】」』》〉]+$/.test(token)) {
+      let previous = tokens.length - 1;
+      while (previous >= 0 && /^\s+$/.test(tokens[previous])) previous -= 1;
+      if (previous >= 0) tokens[previous] += token;
+      else tokens.push(token);
+    } else {
+      tokens.push(token);
+    }
+  }
+  const lines = [];
+  let current = "";
+  const pushToken = (token) => {
+    const candidate = current ? `${current}${token}` : token;
+    if (!current || textWidth(candidate, fontSize) <= maxWidth) {
+      current = candidate.trimStart();
+      return;
+    }
+    if (current.trim()) lines.push(current.trimEnd());
+    if (textWidth(token.trim(), fontSize) <= maxWidth) {
+      current = token.trimStart();
+      return;
+    }
+    current = "";
+    for (const character of token) {
+      const next = `${current}${character}`;
+      if (current && textWidth(next, fontSize) > maxWidth) {
+        lines.push(current);
+        current = character;
+      } else {
+        current = next;
+      }
+    }
+  };
+  for (const token of tokens) {
+    if (!token) continue;
+    if (/^\s+$/.test(token)) {
+      if (current && !current.endsWith(" ")) current += " ";
+      continue;
+    }
+    pushToken(token);
+  }
+  if (current.trim()) lines.push(current.trimEnd());
+  return lines.length > 0 ? lines : [""];
+}
+
+function wrapMixedParagraphs(text, maxWidth, fontSize) {
+  const paragraphs = String(text).split(/\n+/);
+  const result = [];
+  paragraphs.forEach((paragraph, paragraphIndex) => {
+    result.push(...wrapMixedParagraph(paragraph, maxWidth, fontSize));
+    if (paragraphIndex < paragraphs.length - 1) result.push("");
+  });
+  return result;
+}
+
+function fitMixedText(text, {
+  maxWidth,
+  maxHeight,
+  minSize,
+  maxSize,
+  lineFactor = 1.32,
+  paragraphGap = 0.48,
+}) {
+  for (let size = maxSize; size >= minSize; size -= 0.5) {
+    const lines = wrapMixedParagraphs(text, maxWidth, size);
+    let height = 0;
+    for (const line of lines) {
+      height += line ? size * lineFactor : size * paragraphGap;
+    }
+    if (height <= maxHeight) return { size, lines, height };
+  }
+  const lines = wrapMixedParagraphs(text, maxWidth, minSize);
+  const height = lines.reduce(
+    (sum, line) => sum + (line ? minSize * lineFactor : minSize * paragraphGap),
+    0,
+  );
+  return { size: minSize, lines, height };
 }
 
 function fitText(text, {
@@ -578,21 +709,36 @@ function diaryCard(card, { review = false } = {}) {
 }
 
 function visitorCard(card, { review = false, placeholder = false } = {}) {
-  const titleFit = fitText(card.officialName ?? "", {
+  const houseRule = card.houseRule ?? null;
+  const [houseTitle, houseSubtitle] = houseRule
+    ? houseRule.houseRuleName.split(/\s*\/\s*/, 2)
+    : [null, null];
+  const titleText = houseRule ? houseTitle : card.officialName ?? "";
+  const titleFit = fitText(titleText, {
     maxWidth: 548,
     maxHeight: 77,
     minSize: 24,
     maxSize: 39,
     lineFactor: 1.05,
   });
-  const effectFit = fitText(card.officialText ?? "", {
+  const effectText = houseRule ? houseRule.houseRuleText : card.officialText ?? "";
+  const effectFit = houseRule
+    ? fitMixedText(effectText, {
+        maxWidth: 530,
+        maxHeight: 221,
+        minSize: 12,
+        maxSize: 19,
+        lineFactor: 1.42,
+      })
+    : fitText(effectText, {
     maxWidth: 530,
     maxHeight: 225,
     minSize: 13,
     maxSize: 21,
     lineFactor: 1.31,
   });
-  const warningFit = card.warningText ? fitText(card.warningText, {
+  const warningText = card.houseRuleWarningText ?? card.warningText;
+  const warningFit = warningText ? fitText(warningText, {
     maxWidth: 585,
     maxHeight: 70,
     minSize: 9,
@@ -606,10 +752,35 @@ function visitorCard(card, { review = false, placeholder = false } = {}) {
       <path d="M20 20H700V256L606 286H20Z" fill="#E5D8BE"/>
       <path d="M20 20H700V256L606 286H20Z" fill="url(#paperGrain)" opacity=".7"/>
       <path d="M38 239C178 222 264 250 397 231C506 216 596 238 680 226" fill="none" stroke="#8C7658" stroke-width="1.3" opacity=".55"/>
-      ${drawerLabel("VISITOR ITEM", "#6A4A31", 70)}
-      ${number ? `<text x="668" y="70" text-anchor="end" fill="#5B3C2D" font-family="${FONT_UI}" font-size="13" font-weight="700" letter-spacing="2">NO. ${xmlEscape(number)}</text>` : ""}
-      ${placeholder ? `<text x="72" y="138" fill="#7B6855" font-family="${FONT_UI}" font-size="13" font-weight="700" letter-spacing="2.3">UNRESOLVED FACE</text>` : multilineText(titleFit.lines, { x: 72, y: 135, size: titleFit.size, fill: "#32221B", family: FONT_DISPLAY, weight: 700, lineFactor: 1.05, letterSpacing: -0.5 })}
-      ${placeholder ? "" : `<path d="M72 194H248" stroke="${COLORS.blood}" stroke-width="4"/>`}
+      ${
+        houseRule
+          ? `<g>
+              <rect x="52" y="53" width="236" height="24" fill="#11100F" stroke="#6A4A31" stroke-width=".8" opacity=".92"/>
+              <text x="64" y="70" fill="${COLORS.brassLight}" font-family="${FONT_UI}" font-size="12" font-weight="700" letter-spacing="2.2">PRIVATE HOUSE RULE</text>
+            </g>`
+          : drawerLabel("VISITOR ITEM", "#6A4A31", 70)
+      }
+      ${
+        houseRule
+          ? `<text x="668" y="70" text-anchor="end" fill="${COLORS.bloodDark}" font-family="${FONT_UI}" font-size="13" font-weight="700" letter-spacing="1.5">ONCE ONLY · v${xmlEscape(houseRule.houseRuleVersion)}</text>`
+          : number
+            ? `<text x="668" y="70" text-anchor="end" fill="#5B3C2D" font-family="${FONT_UI}" font-size="13" font-weight="700" letter-spacing="2">NO. ${xmlEscape(number)}</text>`
+            : ""
+      }
+      ${placeholder ? `<text x="72" y="138" fill="#7B6855" font-family="${FONT_UI}" font-size="13" font-weight="700" letter-spacing="2.3">UNRESOLVED FACE</text>` : multilineText(titleFit.lines, { x: 72, y: houseRule ? 134 : 135, size: titleFit.size, fill: "#32221B", family: FONT_DISPLAY, weight: 700, lineFactor: 1.05, letterSpacing: -0.5 })}
+      ${
+        placeholder
+          ? ""
+          : houseRule
+            ? `<g>
+                <rect x="72" y="166" width="188" height="34" rx="2" fill="${COLORS.bloodDark}" stroke="#5F3030" stroke-width="1"/>
+                <text x="88" y="188" fill="${COLORS.paperLight}" font-family="${FONT_UI}" font-size="13" font-weight="700" letter-spacing="2.1">私人房规 · v${xmlEscape(houseRule.houseRuleVersion)}</text>
+                <text x="286" y="187" fill="#5A4130" font-family="${FONT_UI}" font-size="18" font-weight="700" letter-spacing="1.2">${xmlEscape(houseSubtitle)}</text>
+                <path d="M72 219H400" stroke="${COLORS.blood}" stroke-width="4"/>
+                <text x="668" y="216" text-anchor="end" fill="#70543B" font-family="${FONT_DISPLAY}" font-size="12" font-style="italic">Not an official card</text>
+              </g>`
+            : `<path d="M72 194H248" stroke="${COLORS.blood}" stroke-width="4"/>`
+      }
     </g>
     <g id="layer-illustration">
       <rect x="72" y="311" width="576" height="294" rx="4" fill="#504438" stroke="#261D17" stroke-width="5"/>
@@ -621,7 +792,14 @@ function visitorCard(card, { review = false, placeholder = false } = {}) {
     <g id="layer-effect">
       <rect x="58" y="628" width="604" height="288" rx="3" fill="#211D1A" stroke="${COLORS.brass}" stroke-width="1.5"/>
       <rect x="68" y="638" width="584" height="268" fill="none" stroke="${COLORS.paper}" stroke-width=".8" opacity=".2"/>
-      ${placeholder ? "" : multilineText(effectFit.lines, { x: 86, y: 675, size: effectFit.size, fill: COLORS.paperLight, family: FONT_DISPLAY, weight: 500, lineFactor: 1.31 })}
+      ${
+        placeholder
+          ? ""
+          : houseRule
+            ? `<text x="86" y="666" fill="${COLORS.brassLight}" font-family="${FONT_UI}" font-size="11" font-weight="700" letter-spacing="2">HOUSE RULE · 用户确认摘要</text>
+               ${multilineText(effectFit.lines, { x: 86, y: 700, size: effectFit.size, fill: COLORS.paperLight, family: FONT_UI, weight: 500, lineFactor: 1.42 })}`
+            : multilineText(effectFit.lines, { x: 86, y: 675, size: effectFit.size, fill: COLORS.paperLight, family: FONT_DISPLAY, weight: 500, lineFactor: 1.31 })
+      }
     </g>
     <g id="layer-danger">
       <rect x="52" y="929" width="616" height="95" rx="2" fill="${COLORS.bloodDark}" stroke="#351012" stroke-width="2"/>
@@ -769,9 +947,44 @@ function sourceSvgPath(id, verification) {
   return `assets/cards/noise/card-${id}-1440x2160.png`;
 }
 
+/**
+ * 私人房规正文以生产规则实现为唯一来源。这里只读取 houseRule(...) 的两项
+ * 文本，不修改 server/，也不会把名称或正文写进 official* 字段。
+ */
+function loadPrivateHouseRulesFromStory() {
+  const storyPath = path.join(PROJECT_ROOT, "server/src/game/story.ts");
+  const source = readFileSync(storyPath, "utf8");
+  const boundaries = ["V04", "V05", "V06", "V07"].map((id) => {
+    const marker = new RegExp(`visitorItemCard\\(\\s*"${id}"`);
+    return source.match(marker)?.index ?? -1;
+  });
+  if (boundaries.some((index) => index < 0)) {
+    throw new Error("Unable to locate V04-V07 in server/src/game/story.ts");
+  }
+  const result = new Map();
+  for (let index = 0; index < 3; index += 1) {
+    const id = `V${String(index + 4).padStart(2, "0")}`;
+    const block = source.slice(boundaries[index], boundaries[index + 1]);
+    const match = block.match(
+      /houseRule\(\s*"([^"]+)"\s*,\s*"([^"]+)"\s*,?\s*\)/,
+    );
+    if (!match) throw new Error(`${id}: houseRule(...) could not be parsed`);
+    result.set(id, {
+      houseRuleName: match[1],
+      houseRuleText: match[2],
+      houseRuleVersion: "0.1",
+      houseRuleApproval: "user-confirmed",
+      source: "private-house-rule",
+      warningText: PRIVATE_HOUSE_RULE_WARNING,
+    });
+  }
+  return result;
+}
+
 function allCardsFromBaseline() {
   const baseline = JSON.parse(readFileSync(BASELINE_MANIFEST_PATH, "utf8"));
   const sourceCards = new Map(baseline.cards.map((card) => [card.id, card]));
+  const privateHouseRules = loadPrivateHouseRulesFromStory();
   const ids = [
     ...Array.from({ length: 12 }, (_, index) => `P${String(index + 1).padStart(2, "0")}`),
     "T01",
@@ -785,6 +998,9 @@ function allCardsFromBaseline() {
     if (!source) throw new Error(`Baseline manifest is missing ${id}`);
     const verification = id.startsWith("N") ? "confirmed" : source.verification;
     const formal = verification === "confirmed";
+    const houseRule = privateHouseRules.get(id) ?? null;
+    const privateHouseRuleArt = houseRule !== null;
+    const artPreviewAllowed = formal || privateHouseRuleArt;
     const back = backForId(id);
     const record = {
       id,
@@ -795,14 +1011,22 @@ function allCardsFromBaseline() {
       officialText: source.officialText ?? null,
       flavorText: null,
       warningText: source.warning ?? null,
-      frontPath: formal ? formalPath(id) : verification === "conflict" ? reviewPath(id) : null,
+      frontPath: artPreviewAllowed ? formalPath(id) : verification === "conflict" ? reviewPath(id) : null,
       reviewPath: formal ? null : reviewPath(id),
-      sourceSvgPath: sourceSvgPath(id, verification),
+      sourceSvgPath: privateHouseRuleArt
+        ? `assets/cards/visitor-items/${id}-front.svg`
+        : sourceSvgPath(id, verification),
       legacyFrontPath: id.startsWith("N") ? `assets/cards/exports/card-${id}-1440x2160.png` : null,
       backPath: back.backPath,
       cardBackId: back.cardBackId,
       verification,
-      artStatus: id.startsWith("N") ? "digital-face-retained-internal-caption-official-art-pending" : formal ? "provisional-original-official-art-pending" : "internal-review-only",
+      artStatus: id.startsWith("N")
+        ? "digital-face-retained-internal-caption-official-art-pending"
+        : privateHouseRuleArt
+          ? "private-house-rule-art-complete-official-art-pending"
+          : formal
+            ? "provisional-original-official-art-pending"
+            : "internal-review-only",
       source: source.source ?? (id.startsWith("N") ? "RULEBOOK pp.2-3; existing electronic Noise face" : "RULEBOOK pp.2-3,5,24"),
       notes: source.notes ?? (
         formal
@@ -811,15 +1035,36 @@ function allCardsFromBaseline() {
             ? "Mapping and official source text are retained for internal review; the final physical-card wording is unresolved."
             : "Stable ID and empty layout slot are retained; official name, text, and illustration remain unavailable."
       ),
-      productionPreviewAllowed: formal,
+      productionPreviewAllowed: artPreviewAllowed,
       reviewPreviewAllowed: true,
-      verificationBasis: formal ? "Official name and text confirmed; illustration is an original provisional composition." : verification === "conflict" ? "Official source conflict remains unresolved; review export only." : "Official face content is unavailable; stable ID and empty slot retained.",
+      verificationBasis: privateHouseRuleArt
+        ? "Private house-rule name and text are user-confirmed in server/src/game/story.ts; official face content and verification remain pending."
+        : formal
+          ? "Official name and text confirmed; illustration is an original provisional composition."
+          : verification === "conflict"
+            ? "Official source conflict remains unresolved; review export only."
+            : "Official face content is unavailable; stable ID and empty slot retained.",
     };
+    if (privateHouseRuleArt) {
+      Object.assign(record, {
+        houseRule,
+        houseRuleWarningText: PRIVATE_HOUSE_RULE_WARNING,
+        officialProductionReady: false,
+        artProductionScope: "private-house-rule",
+        source: "server/src/game/story.ts private houseRule v0.1; official face source pending",
+        notes: "Original private house-rule face. The rule text is user-confirmed and sourced from the production game data; official card name, text, number, illustration, and verification remain pending.",
+      });
+    }
     if (id.startsWith("N")) Object.assign(record, {
       value: source.value,
       notes: "Canonical RGBA copy preserves the existing face exactly. The retained electronic face contains a project-internal Chinese helper caption; it is not official card artwork. The legacy RGB file remains in exports/.",
     });
-    if (verification === "pending") Object.assign(record, { officialName: null, officialText: null, warningText: null, flavorText: null });
+    if (verification === "pending") Object.assign(record, {
+      officialName: null,
+      officialText: null,
+      warningText: null,
+      flavorText: null,
+    });
     return record;
   });
 }
@@ -834,7 +1079,10 @@ function buildSourceFiles(records) {
       writeCardsText(`diary/${record.id}-review.svg`, `${diaryCard(record, { review: true })}\n`);
     }
     if (record.id.startsWith("V")) {
-      if (record.verification === "confirmed") writeCardsText(`visitor-items/${record.id}-front.svg`, `${visitorCard(record)}\n`);
+      if (record.artProductionScope === "private-house-rule") {
+        writeCardsText(`visitor-items/${record.id}-front.svg`, `${visitorCard(record)}\n`);
+        writeCardsText(`visitor-items/${record.id}-review-private-house-rule.svg`, `${visitorCard(record, { review: true })}\n`);
+      } else if (record.verification === "confirmed") writeCardsText(`visitor-items/${record.id}-front.svg`, `${visitorCard(record)}\n`);
       else if (record.verification === "conflict") writeCardsText(`visitor-items/${record.id}-review-conflict.svg`, `${visitorCard(record, { review: true })}\n`);
       else writeCardsText(`visitor-items/${record.id}-review-placeholder.svg`, `${visitorCard(record, { review: true, placeholder: true })}\n`);
     }
@@ -869,6 +1117,10 @@ function buildHtml(records) {
     id: record.id,
     status: record.verification,
   }));
+  const formalCount = formal.length - BACKS.length;
+  const privateHouseRuleCount = records.filter(
+    (record) => record.artProductionScope === "private-house-rule",
+  ).length;
   writeCardsText("source/card-gallery.html", `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>箱女 · 普通卡牌美术系统</title>
 <style>
@@ -878,11 +1130,45 @@ h2{margin:26px 0 14px;color:#C9AD79;font:700 12px/1 "Arial Narrow";letter-spacin
 </style></head><body><header><div><h1>卡牌美术系统 · Archive Evidence</h1><p class="kicker">WIZKIDS ENGLISH 4TH EDITION · PRIVATE DIGITAL USE</p></div><div class="counts">26 FORMAL FACES · 5 PROVISIONAL BACKS<br>16 PENDING · 2 CONFLICT · REVIEW ISOLATED</div></header><main><h2>Formal faces and provisional card backs</h2><section class="formal">${formal.map((asset) => `<figure><div class="art"><img src="../${asset.src.replace("assets/cards/", "")}" alt=""></div></figure>`).join("")}</section><h2>Internal review · not production</h2><section class="review">${review.map((asset) => `<figure><div class="art"><img src="../${asset.src.replace("assets/cards/", "")}" alt="${xmlEscape(asset.id)}"></div><figcaption><b>${xmlEscape(asset.id)}</b><span>${xmlEscape(asset.status)}</span></figcaption></figure>`).join("")}</section></main></body></html>`);
   writeCardsText("source/formal-preview.html", `<!doctype html><html><head><meta charset="utf-8"><style>*{box-sizing:border-box}html,body{margin:0;width:1200px;height:1320px;overflow:hidden;background:#0D0B0A;color:#E8DDC8;font-family:Georgia,serif}body{padding:30px 34px}.head{height:74px;display:flex;justify-content:space-between;align-items:end;border-bottom:1px solid #745A3B;margin-bottom:20px}h1{font-size:29px;letter-spacing:1px;margin:0}.meta{font:700 10px/1.6 "Arial Narrow";letter-spacing:2px;color:#B79C68;text-align:right}.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:18px 14px}.card{aspect-ratio:2/3;background:#070606;border:1px solid rgba(154,119,71,.34)}img{display:block;width:100%;height:100%;object-fit:cover}</style></head><body><div class="head"><h1>Formal card faces · provisional backs</h1><div class="meta">26 FORMAL FACES<br>5 ANONYMOUS BACKS</div></div><main class="grid">${formal.map((asset) => `<div class="card"><img src="../${asset.src.replace("assets/cards/", "")}" alt=""></div>`).join("")}</main></body></html>`);
   writeCardsText("source/review-preview.html", `<!doctype html><html><head><meta charset="utf-8"><style>*{box-sizing:border-box}html,body{margin:0;width:1080px;height:1520px;overflow:hidden;background:#0D0B0A;color:#E8DDC8;font-family:Georgia,serif}body{padding:30px 34px}.head{height:82px;display:flex;justify-content:space-between;align-items:end;border-bottom:1px solid #713239;margin-bottom:22px}h1{font-size:29px;letter-spacing:1px;margin:0}.meta{font:700 10px/1.6 "Arial Narrow";letter-spacing:2px;color:#C06060;text-align:right}.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:18px}.card{aspect-ratio:2/3;background:#070606;outline:2px solid rgba(142,32,39,.66);outline-offset:3px}img{display:block;width:100%;height:100%;object-fit:cover}.label{display:flex;justify-content:space-between;margin-top:6px;color:#918171;font:700 10px/1.3 "Arial Narrow";letter-spacing:1px}.label b{color:#D26A6A}</style></head><body><div class="head"><h1>Internal review board</h1><div class="meta">16 PENDING · 2 CONFLICT<br>NOT PRODUCTION</div></div><main class="grid">${review.map((asset) => `<div><div class="card"><img src="../${asset.src.replace("assets/cards/", "")}" alt=""></div><div class="label"><b>${xmlEscape(asset.id)}</b><span>${xmlEscape(asset.status.toUpperCase())}</span></div></div>`).join("")}</main></body></html>`);
+  const replaceGeneratedText = (relativePath, replacements) => {
+    let html = readFileSync(cardsPath(relativePath), "utf8");
+    for (const [from, to] of replacements) html = html.replaceAll(from, to);
+    writeCardsText(relativePath, html);
+  };
+  replaceGeneratedText("source/card-gallery.html", [
+    ["26 FORMAL FACES · 5 PROVISIONAL BACKS", `${formalCount} ART FACES · ${privateHouseRuleCount} PRIVATE HOUSE RULES · 5 BACKS`],
+    ["16 PENDING · 2 CONFLICT · REVIEW ISOLATED", `${review.length} REVIEW-ONLY FACES · REVIEW ISOLATED`],
+    ["Formal faces and provisional card backs", "Art faces and provisional card backs"],
+    ["Internal review · not production", "Internal review · not official confirmation"],
+  ]);
+  replaceGeneratedText("source/formal-preview.html", [
+    ["Formal card faces · provisional backs", "Card faces · provisional backs"],
+    ["26 FORMAL FACES", `${formalCount} ART FACES`],
+    ["5 ANONYMOUS BACKS", `${privateHouseRuleCount} PRIVATE RULES · 5 BACKS`],
+  ]);
+  replaceGeneratedText("source/review-preview.html", [
+    ["16 PENDING · 2 CONFLICT", "16 PENDING · 2 CONFLICT"],
+    ["NOT PRODUCTION", "NOT OFFICIAL CONFIRMATION"],
+  ]);
+  const privateCards = records.filter(
+    (record) => record.artProductionScope === "private-house-rule",
+  );
+  writeCardsText("source/house-rule-preview.html", `<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}html,body{margin:0;width:1500px;height:1000px;overflow:hidden;background:#0D0B0A;color:#E8DDC8;font-family:"Microsoft YaHei",sans-serif}
+body{padding:44px 54px;background:radial-gradient(circle at 50% 10%,rgba(142,32,39,.18),transparent 34rem),linear-gradient(145deg,#191513,#080706)}
+.head{display:flex;align-items:end;justify-content:space-between;gap:30px;border-bottom:1px solid rgba(196,167,107,.5);padding-bottom:18px}
+.kicker{margin:0 0 9px;color:#C4A76B;font:700 12px/1.3 "Arial Narrow";letter-spacing:4px}.head h1{margin:0;font:700 40px/1 Georgia,serif}.head p{margin:10px 0 0;color:#998B79;font-size:14px}.stamp{border:1px solid #8E2027;padding:12px 16px;color:#E8C6B8;font:700 12px/1.5 "Arial Narrow";letter-spacing:2px;text-align:right}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:35px;margin-top:30px}.card{position:relative;min-width:0}.card:after{position:absolute;inset:10px;border:1px solid rgba(196,167,107,.22);content:"";pointer-events:none}.card img{display:block;width:100%;aspect-ratio:2/3;object-fit:contain;filter:drop-shadow(0 22px 35px rgba(0,0,0,.55))}.caption{display:flex;justify-content:space-between;gap:12px;border-top:1px solid rgba(196,167,107,.25);margin-top:10px;padding-top:8px}.caption strong{font:700 16px/1.2 Georgia,serif}.caption span{color:#A99A84;font:700 10px/1.4 "Arial Narrow";letter-spacing:1.5px;text-align:right}
+</style></head><body><header class="head"><div><p class="kicker">PRIVATE HOUSE RULE v0.1 · ORIGINAL VECTOR ILLUSTRATION</p><h1>V04–V06 私人房规卡面</h1><p>卡名与正文取自生产规则源；官方编号、名称、正文与 verification 仍保持 pending。</p></div><div class="stamp">ART COMPLETE<br>OFFICIAL ART PENDING</div></header><main class="grid">${privateCards.map((card) => `<figure class="card" style="margin:0"><img src="../${card.frontPath.replace("assets/cards/", "")}" alt=""><figcaption class="caption"><strong>${xmlEscape(card.houseRule.houseRuleName)}</strong><span>${xmlEscape(card.id)} · ONCE ONLY<br>NOT AN OFFICIAL CARD</span></figcaption></figure>`).join("")}</main></body></html>`);
 }
 
 function buildManifest(records) {
   const counts = {};
   for (const record of records) counts[record.category] = (counts[record.category] ?? 0) + 1;
+  const privateHouseRuleFaces = records.filter(
+    (record) => record.artProductionScope === "private-house-rule",
+  );
   const summary = {
     stableIds: records.length,
     normalCards: records.filter((record) => record.category !== CATEGORY.noise).length,
@@ -899,7 +1185,11 @@ function buildManifest(records) {
       pending: records.filter((record) => record.verification === "pending").length,
       conflict: records.filter((record) => record.verification === "conflict").length,
     },
-    formalCardFaces: records.filter((record) => record.productionPreviewAllowed).length,
+    artPreviewFaces: records.filter((record) => record.productionPreviewAllowed).length,
+    confirmedOfficialFaces: records.filter(
+      (record) => record.verification === "confirmed",
+    ).length,
+    privateHouseRuleFaces: privateHouseRuleFaces.length,
     reviewOnlyCards: records.filter((record) => record.verification !== "confirmed").length,
     cardBacks: BACKS.length,
   };
@@ -917,8 +1207,9 @@ function buildManifest(records) {
       pngColorType: "RGBA",
       officialArt: "pending for every card",
       cardBackStatus: "provisional",
-      formalEnglishOnly: true,
+      officialFacesEnglishOnly: true,
       internalChineseOnFaces: false,
+      privateHouseRuleFaces: "User-confirmed private house-rule text only; never treated as official card copy.",
     },
     summary,
     rules: {
@@ -928,6 +1219,7 @@ function buildManifest(records) {
       cardBacks: "All five backs are anonymous provisional originals, not official physical card backs.",
       reviewIsolation: "PENDING and CONFLICT wording exists only under exports/review and card-review-preview.png.",
       noisePreservation: "Legacy Noise RGB PNGs remain unchanged; canonical RGBA copies preserve their RGB pixels.",
+      privateHouseRules: "V04-V06 names and text are read from server/src/game/story.ts; official fields and verification remain pending/null.",
     },
     cardBacks: BACKS.map((back) => ({ id: back.id, appliesTo: back.appliesTo, status: "provisional", officialArt: null, path: `assets/cards/exports/${back.filename}`, source: `assets/cards/${back.source}`, notes: "Original anonymous provisional design; no official card-back claim." })),
     cards: records,
@@ -952,7 +1244,15 @@ function validateRecords(records) {
       if (record.category !== CATEGORY.noise && !record.officialText) throw new Error(`${record.id}: confirmed normal card lacks officialText`);
     }
     if (record.verification === "pending") {
-      if (record.frontPath !== null || record.productionPreviewAllowed) throw new Error(`${record.id}: pending card entered production`);
+      const privateHouseRule = record.artProductionScope === "private-house-rule";
+      if (privateHouseRule) {
+        if (!record.houseRule?.houseRuleName || !record.houseRule?.houseRuleText) throw new Error(`${record.id}: private house rule lacks source text`);
+        if (!record.frontPath || record.frontPath.includes("/review/")) throw new Error(`${record.id}: private house-rule art path is invalid`);
+        if (!record.productionPreviewAllowed || record.officialProductionReady !== false) throw new Error(`${record.id}: private house-rule separation incomplete`);
+        if (!record.houseRuleWarningText) throw new Error(`${record.id}: private house-rule warning missing`);
+      } else if (record.frontPath !== null || record.productionPreviewAllowed) {
+        throw new Error(`${record.id}: pending card entered production`);
+      }
       if (record.officialName !== null || record.officialText !== null) throw new Error(`${record.id}: pending card contains speculative copy`);
     }
     if (record.verification === "conflict") {
@@ -979,8 +1279,18 @@ function visibleText(svg) {
 function validateSources(records) {
   for (const record of records.filter((item) => item.productionPreviewAllowed && !item.id.startsWith("N"))) {
     const text = visibleText(readFileSync(projectPath(record.sourceSvgPath), "utf8")).toUpperCase();
+    const squash = (value) => value.replace(/\s+/g, "");
     for (const forbidden of ["PENDING", "CONFLICT", "INTERNAL REVIEW", "NOT PRODUCTION"]) if (text.includes(forbidden)) throw new Error(`${record.id}: production source contains ${forbidden}`);
-    if (!text.includes(record.officialText.toUpperCase().replace(/\s+/g, " "))) throw new Error(`${record.id}: officialText source missing`);
+    const sourceText = record.houseRule?.houseRuleText ?? record.officialText;
+    if (!sourceText || !squash(text).includes(squash(sourceText.toUpperCase()))) {
+      throw new Error(`${record.id}: source text missing`);
+    }
+    if (record.houseRule && !text.includes("PRIVATE HOUSE RULE")) {
+      throw new Error(`${record.id}: private house-rule badge missing`);
+    }
+    if (record.houseRuleWarningText && !squash(text).includes(squash(record.houseRuleWarningText.toUpperCase()))) {
+      throw new Error(`${record.id}: private house-rule danger warning missing`);
+    }
   }
   for (const back of BACKS) {
     const text = visibleText(readFileSync(cardsPath(back.source), "utf8")).trim();
@@ -1073,12 +1383,17 @@ function renderAll(records, manifest, browser, profileDir) {
     console.log(`back ${back.id}`);
   }
   for (const record of records.filter((item) => item.verification !== "confirmed")) {
-    const source = record.id.startsWith("D") ? `assets/cards/diary/${record.id}-review.svg` : record.sourceSvgPath;
+    const source = record.id.startsWith("D")
+      ? `assets/cards/diary/${record.id}-review.svg`
+      : record.artProductionScope === "private-house-rule"
+        ? `assets/cards/visitor-items/${record.id}-review-private-house-rule.svg`
+        : record.sourceSvgPath;
     renderSvg(source, record.reviewPath, browser, profileDir);
     console.log(`review ${record.id}`);
   }
   renderHtml("source/formal-preview.html", "assets/cards/card-preview.png", 1200, 1320, browser, profileDir);
   renderHtml("source/review-preview.html", "assets/cards/card-review-preview.png", 1080, 1520, browser, profileDir);
+  renderHtml("source/house-rule-preview.html", "assets/cards/card-house-rule-preview.png", 1500, 1000, browser, profileDir);
 }
 
 function validateRendered(manifest, browser, profileDir) {
@@ -1088,6 +1403,7 @@ function validateRendered(manifest, browser, profileDir) {
   for (const back of BACKS) validatePng(projectPath(`assets/cards/exports/${back.filename}`), back.id);
   validatePng(projectPath("assets/cards/card-preview.png"), "card-preview", { width: 1200, height: 1320 }, false);
   validatePng(projectPath("assets/cards/card-review-preview.png"), "card-review-preview", { width: 1080, height: 1520 }, false);
+  validatePng(projectPath("assets/cards/card-house-rule-preview.png"), "card-house-rule-preview", { width: 1500, height: 1000 }, false);
   const dump = execFileSync(
     browser,
     [
@@ -1136,6 +1452,7 @@ function main() {
   if (process.argv.includes("--preview-only")) {
     renderHtml("source/formal-preview.html", "assets/cards/card-preview.png", 1200, 1320, browser, profileDir);
     renderHtml("source/review-preview.html", "assets/cards/card-review-preview.png", 1080, 1520, browser, profileDir);
+    renderHtml("source/house-rule-preview.html", "assets/cards/card-house-rule-preview.png", 1500, 1000, browser, profileDir);
   } else {
     renderAll(records, manifest, browser, profileDir);
   }

@@ -142,6 +142,20 @@ Blood Dark     #5A171B
 
 当前正式卡面为 26 张：20 张普通已确认卡加 6 张既有 Noise 的规范 RGBA 副本。16 张 pending 和 2 张 conflict 只进入 review。所有普通卡官方插画及全部官方实体卡背仍为 `pending`。
 
+## 私人房规卡面例外
+
+2026-12-03 为 V04 Camera / 相机、V05 Flashlight / 手电筒、V06 Crowbar / 撬棍新增私人房规 v0.1 卡面。
+
+- 卡名与效果正文由 `source/render-cards.mjs` 直接读取 `server/src/game/story.ts` 中的 `houseRule(...)`。
+- `officialNumber`、`officialName`、`officialText`、`printedNumber` 与 `warningText` 继续为 `null`；`verification` 继续为 `pending`。
+- 私人字段独立保存在 `houseRule`，并额外记录 `houseRuleWarningText`。卡面明确显示“私人房规”“非官方”与 `ONCE ONLY`。
+- 标准同房危险提示为 `IF THE HAKO ONNA IS IN YOUR ROOM, YOU DIE. THE ITEM DOES NOT RESOLVE.`。
+- 这三张卡的 `frontPath`、正式 PNG 与正式总览表示“私人房规美术完成”，不表示官方卡面确认；`officialProductionReady` 固定为 `false`。
+- Review 总览另外保存带 `PENDING` 覆盖的审阅稿，用于持续提醒官方字段仍未补齐。
+- 插画为原创矢量构图：相机镜头中的视线与调查房间、手电筒光束中的叠放板块、撬棍与门缝／爪痕。没有复制官方角色或官方插画。
+
+因此 `card-preview.png` 当前显示 29 个美术正面（26 个既有正式美术 + 3 个私人房规美术）和 5 张 provisional 卡背；官方 confirmed 集合仍为 26。
+
 ## 重新生成
 
 入口为 `source/render-cards.mjs`。完整生成、仅生成源、仅生成预览和只读校验命令见美术哲学文档及同步表。生成脚本从 `assets/art-content-manifest.json` 读取已确认官方名称与正文，并自动校验分类闭合、引用、尺寸、RGBA、匿名卡背和 review 隔离。

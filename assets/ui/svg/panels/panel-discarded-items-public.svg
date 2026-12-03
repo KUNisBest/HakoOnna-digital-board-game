@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="680" viewBox="0 0 560 340" preserveAspectRatio="xMidYMid meet" role="img" aria-labelledby="asset-title">
+  <title id="asset-title">Discarded items public reveal</title>
+  <defs>
+    <linearGradient id="paperWash" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E8DDC8"/>
+      <stop offset="1" stop-color="#D7C9B0"/>
+    </linearGradient>
+    <linearGradient id="brassWash" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#C9A969"/>
+      <stop offset="1" stop-color="#9A7747"/>
+    </linearGradient>
+    <filter id="softShadow" x="-20%" y="-20%" width="140%" height="145%">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#000000" flood-opacity=".42"/>
+    </filter>
+  </defs>
+  <g filter="url(#softShadow)">
+      <path d="M24 33H536V307H24Z" fill="#2A2421" stroke="#9A7747" stroke-width="3"/>
+      <path d="M50 24H510L535 49V317H25V49Z" fill="url(#paperWash)" stroke="#C9A969" stroke-width="3"/>
+      <path d="M50 24H506L530 48H74L50 72Z" fill="#D7C9B0" stroke="#9A7747" stroke-width="2"/>
+      <path d="M72 49H496M72 83H488M72 286H488" stroke="#9A7747" stroke-width="1.5" opacity=".6"/>
+      <text x="88" y="114" fill="#2A2421" font-family="Arial Narrow, sans-serif" font-size="18" font-weight="700" letter-spacing="4">PUBLIC ARCHIVE</text>
+      <text x="88" y="145" fill="#5A171B" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="700">公开移出物品</text>
+      <path d="M96 179H238V266H96Z" fill="#E8DDC8" stroke="#9A7747" stroke-width="2"/>
+      <circle cx="167" cy="217" r="28" fill="none" stroke="#9A7747" stroke-width="8"/>
+      <path d="M151 237L184 259" stroke="#9A7747" stroke-width="9" stroke-linecap="round"/>
+      <path d="M282 180H403L423 200V266H262V200Z" fill="#E8DDC8" stroke="#9A7747" stroke-width="2"/>
+      <path d="M284 209H400M284 225H382M284 241H394" stroke="#5A171B" stroke-width="2" opacity=".55"/>
+      <path d="M442 187L480 225L451 266H414L387 234L414 196Z" fill="#2A2421" stroke="#9A7747" stroke-width="2"/>
+      <path d="M421 233C438 216 458 220 468 235C455 252 435 254 421 242Z" fill="none" stroke="#D7C9B0" stroke-width="3"/>
+      <circle cx="443" cy="135" r="28" fill="#5A171B" stroke="#8E2027" stroke-width="3"/>
+      <path d="M428 135H458M443 120V150" stroke="#E8DDC8" stroke-width="2"/>
+      <path d="M71 311H489" stroke="#5A171B" stroke-width="4"/>
+    </g>
+</svg>

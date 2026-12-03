@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="384" viewBox="0 0 192 192" preserveAspectRatio="xMidYMid meet" role="img" aria-labelledby="asset-title">
+  <title id="asset-title">P08 returned to Hako hand</title>
+  <defs>
+    <linearGradient id="paperWash" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E8DDC8"/>
+      <stop offset="1" stop-color="#D7C9B0"/>
+    </linearGradient>
+    <linearGradient id="brassWash" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#C9A969"/>
+      <stop offset="1" stop-color="#9A7747"/>
+    </linearGradient>
+    <filter id="softShadow" x="-20%" y="-20%" width="140%" height="145%">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#000000" flood-opacity=".42"/>
+    </filter>
+  </defs>
+  <g filter="url(#softShadow)">
+    <circle cx="96" cy="96" r="84" fill="#2A2421" fill-opacity=".94" stroke="#C9A969" stroke-width="3"/>
+    <circle cx="96" cy="96" r="72" fill="none" stroke="#D7C9B0" stroke-opacity=".16" stroke-width="1.5"/>
+    <g transform="rotate(-7 64 96)">
+    <path d="M28 57H80L100 77V147L88 159H42L22 139V77Z" fill="#D7C9B0" stroke="#C9A969" stroke-width="3"/>
+    <path d="M45 80H78M45 92H70" stroke="#5A171B" stroke-width="3" opacity=".6"/>
+    <path d="M37 121C49 108 64 109 73 122C61 136 47 137 37 130Z" fill="none" stroke="#8E2027" stroke-width="3"/>
+  </g><g transform="translate(131 94)">
+    <circle cx="0" cy="-20" r="20" fill="#2A2421" stroke="#C9A969" stroke-width="3"/>
+    <circle cx="-7" cy="-23" r="3" fill="#E8DDC8"/><circle cx="7" cy="-23" r="3" fill="#E8DDC8"/>
+    <path d="M-15 2L-30 45M15 2L30 45M-22 -5L-41 16M22 -5L41 16" stroke="#C9A969" stroke-width="4" stroke-linecap="round"/>
+    <path d="M-8 -13C-2 -6 2 -6 8 -13" fill="none" stroke="#8E2027" stroke-width="2"/>
+  </g><path d="M92 89C102 57 129 46 157 62C178 74 176 104 157 118" fill="none" stroke="#C9A969" stroke-width="4" stroke-linecap="round"/>
+           <path d="M152 108L160 118L148 124" fill="none" stroke="#C9A969" stroke-width="3"/>
+           <path d="M96 151H168M112 143V159M152 143V159" stroke="#D7C9B0" stroke-width="4" opacity=".7"/>
+  </g>
+</svg>

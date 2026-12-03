@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128" preserveAspectRatio="xMidYMid meet" role="img" aria-labelledby="asset-title">
+  <title id="asset-title">Empty tile</title>
+  <defs>
+    <linearGradient id="paperWash" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E8DDC8"/>
+      <stop offset="1" stop-color="#D7C9B0"/>
+    </linearGradient>
+    <linearGradient id="brassWash" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#C9A969"/>
+      <stop offset="1" stop-color="#9A7747"/>
+    </linearGradient>
+    <filter id="softShadow" x="-20%" y="-20%" width="140%" height="145%">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#000000" flood-opacity=".42"/>
+    </filter>
+  </defs>
+  <g filter="url(#softShadow)">
+      <circle cx="64" cy="64" r="59" fill="#2A2421" fill-opacity=".93" stroke="#9A7747" stroke-width="3"/>
+      <circle cx="64" cy="64" r="51" fill="none" stroke="#D7C9B0" stroke-opacity=".22" stroke-width="1.4"/>
+      <path d="M64 10V18M64 110V118M10 64H18M110 64H118" stroke="#C9A969" stroke-width="1.5" opacity=".55"/>
+      <path d="M38 31H97L112 46V108L101 119H47L32 104V46Z" fill="none" stroke="#D7C9B0" stroke-width="4" stroke-dasharray="8 6"/>
+     <path d="M47 54H98V101H47Z" fill="#2A2421" stroke="#9A7747" stroke-width="2"/>
+     <path d="M58 63L86 92M86 63L58 92" stroke="#E8DDC8" stroke-width="7" stroke-linecap="round"/>
+     <text x="72" y="134" text-anchor="middle" fill="#94A99A" font-family="Arial Narrow, sans-serif" font-size="10" font-weight="700" letter-spacing="2">EMPTY</text>
+    </g>
+</svg>

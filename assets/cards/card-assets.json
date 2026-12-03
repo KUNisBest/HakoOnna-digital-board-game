@@ -23,8 +23,9 @@
     "pngColorType": "RGBA",
     "officialArt": "pending for every card",
     "cardBackStatus": "provisional",
-    "formalEnglishOnly": true,
-    "internalChineseOnFaces": false
+    "officialFacesEnglishOnly": true,
+    "internalChineseOnFaces": false,
+    "privateHouseRuleFaces": "User-confirmed private house-rule text only; never treated as official card copy."
   },
   "summary": {
     "stableIds": 44,
@@ -42,7 +43,9 @@
       "pending": 16,
       "conflict": 2
     },
-    "formalCardFaces": 26,
+    "artPreviewFaces": 29,
+    "confirmedOfficialFaces": 26,
+    "privateHouseRuleFaces": 3,
     "reviewOnlyCards": 18,
     "cardBacks": 5
   },
@@ -52,7 +55,8 @@
     "flavorText": "All flavorText values are null because no official flavor copy is confirmed.",
     "cardBacks": "All five backs are anonymous provisional originals, not official physical card backs.",
     "reviewIsolation": "PENDING and CONFLICT wording exists only under exports/review and card-review-preview.png.",
-    "noisePreservation": "Legacy Noise RGB PNGs remain unchanged; canonical RGBA copies preserve their RGB pixels."
+    "noisePreservation": "Legacy Noise RGB PNGs remain unchanged; canonical RGBA copies preserve their RGB pixels.",
+    "privateHouseRules": "V04-V06 names and text are read from server/src/game/story.ts; official fields and verification remain pending/null."
   },
   "cardBacks": [
     {
@@ -755,19 +759,30 @@
       "officialText": null,
       "flavorText": null,
       "warningText": null,
-      "frontPath": null,
+      "frontPath": "assets/cards/exports/card-V04-1440x2160.png",
       "reviewPath": "assets/cards/exports/review/card-V04-REVIEW-1440x2160.png",
-      "sourceSvgPath": "assets/cards/visitor-items/V04-review-placeholder.svg",
+      "sourceSvgPath": "assets/cards/visitor-items/V04-front.svg",
       "legacyFrontPath": null,
       "backPath": "assets/cards/exports/card-BACK-VISITOR-ITEM-1440x2160.png",
       "cardBackId": "BACK-VISITOR-ITEM",
       "verification": "pending",
-      "artStatus": "internal-review-only",
-      "source": "RULEBOOK pp.2-3,5,24",
-      "notes": "Stable ID and empty layout slot are retained; official name, text, and illustration remain unavailable.",
-      "productionPreviewAllowed": false,
+      "artStatus": "private-house-rule-art-complete-official-art-pending",
+      "source": "server/src/game/story.ts private houseRule v0.1; official face source pending",
+      "notes": "Original private house-rule face. The rule text is user-confirmed and sourced from the production game data; official card name, text, number, illustration, and verification remain pending.",
+      "productionPreviewAllowed": true,
       "reviewPreviewAllowed": true,
-      "verificationBasis": "Official face content is unavailable; stable ID and empty slot retained."
+      "verificationBasis": "Private house-rule name and text are user-confirmed in server/src/game/story.ts; official face content and verification remain pending.",
+      "houseRule": {
+        "houseRuleName": "Camera / 相机",
+        "houseRuleText": "主动作，使用一次。选择任意一个公开房间，仅告知使用者该房间当前 Shadow 中是否至少存在一张 Diary tile；不提供编号、所在 Shadow、数量、叠放顺序或其他板块内容。",
+        "houseRuleVersion": "0.1",
+        "houseRuleApproval": "user-confirmed",
+        "source": "private-house-rule",
+        "warningText": "IF THE HAKO ONNA IS IN YOUR ROOM, YOU DIE.\nTHE ITEM DOES NOT RESOLVE."
+      },
+      "houseRuleWarningText": "IF THE HAKO ONNA IS IN YOUR ROOM, YOU DIE.\nTHE ITEM DOES NOT RESOLVE.",
+      "officialProductionReady": false,
+      "artProductionScope": "private-house-rule"
     },
     {
       "id": "V05",
@@ -778,19 +793,30 @@
       "officialText": null,
       "flavorText": null,
       "warningText": null,
-      "frontPath": null,
+      "frontPath": "assets/cards/exports/card-V05-1440x2160.png",
       "reviewPath": "assets/cards/exports/review/card-V05-REVIEW-1440x2160.png",
-      "sourceSvgPath": "assets/cards/visitor-items/V05-review-placeholder.svg",
+      "sourceSvgPath": "assets/cards/visitor-items/V05-front.svg",
       "legacyFrontPath": null,
       "backPath": "assets/cards/exports/card-BACK-VISITOR-ITEM-1440x2160.png",
       "cardBackId": "BACK-VISITOR-ITEM",
       "verification": "pending",
-      "artStatus": "internal-review-only",
-      "source": "RULEBOOK pp.2-3,5,24",
-      "notes": "Stable ID and empty layout slot are retained; official name, text, and illustration remain unavailable.",
-      "productionPreviewAllowed": false,
+      "artStatus": "private-house-rule-art-complete-official-art-pending",
+      "source": "server/src/game/story.ts private houseRule v0.1; official face source pending",
+      "notes": "Original private house-rule face. The rule text is user-confirmed and sourced from the production game data; official card name, text, number, illustration, and verification remain pending.",
+      "productionPreviewAllowed": true,
       "reviewPreviewAllowed": true,
-      "verificationBasis": "Official face content is unavailable; stable ID and empty slot retained."
+      "verificationBasis": "Private house-rule name and text are user-confirmed in server/src/game/story.ts; official face content and verification remain pending.",
+      "houseRule": {
+        "houseRuleName": "Flashlight / 手电筒",
+        "houseRuleText": "主动作，使用一次。选择自己当前房间中一个有板块的 Shadow，仅向使用者返回该 Shadow 当前全部真实叠放板块；不触发板块效果，不改变板块、朝向或其他玩家可见信息。发现敌人不会使使用者死亡，但本次主行动立即结束。",
+        "houseRuleVersion": "0.1",
+        "houseRuleApproval": "user-confirmed",
+        "source": "private-house-rule",
+        "warningText": "IF THE HAKO ONNA IS IN YOUR ROOM, YOU DIE.\nTHE ITEM DOES NOT RESOLVE."
+      },
+      "houseRuleWarningText": "IF THE HAKO ONNA IS IN YOUR ROOM, YOU DIE.\nTHE ITEM DOES NOT RESOLVE.",
+      "officialProductionReady": false,
+      "artProductionScope": "private-house-rule"
     },
     {
       "id": "V06",
@@ -801,19 +827,30 @@
       "officialText": null,
       "flavorText": null,
       "warningText": null,
-      "frontPath": null,
+      "frontPath": "assets/cards/exports/card-V06-1440x2160.png",
       "reviewPath": "assets/cards/exports/review/card-V06-REVIEW-1440x2160.png",
-      "sourceSvgPath": "assets/cards/visitor-items/V06-review-placeholder.svg",
+      "sourceSvgPath": "assets/cards/visitor-items/V06-front.svg",
       "legacyFrontPath": null,
       "backPath": "assets/cards/exports/card-BACK-VISITOR-ITEM-1440x2160.png",
       "cardBackId": "BACK-VISITOR-ITEM",
       "verification": "pending",
-      "artStatus": "internal-review-only",
-      "source": "RULEBOOK pp.2-3,5,24",
-      "notes": "Stable ID and empty layout slot are retained; official name, text, and illustration remain unavailable.",
-      "productionPreviewAllowed": false,
+      "artStatus": "private-house-rule-art-complete-official-art-pending",
+      "source": "server/src/game/story.ts private houseRule v0.1; official face source pending",
+      "notes": "Original private house-rule face. The rule text is user-confirmed and sourced from the production game data; official card name, text, number, illustration, and verification remain pending.",
+      "productionPreviewAllowed": true,
       "reviewPreviewAllowed": true,
-      "verificationBasis": "Official face content is unavailable; stable ID and empty slot retained."
+      "verificationBasis": "Private house-rule name and text are user-confirmed in server/src/game/story.ts; official face content and verification remain pending.",
+      "houseRule": {
+        "houseRuleName": "Crowbar / 撬棍",
+        "houseRuleText": "主动作，使用一次。若当前房间连接上存在 Door Barrier，则移除该 Barrier；没有合法 Barrier 时不可使用。移除 Barrier 不改变 P03 的历史激活限制。",
+        "houseRuleVersion": "0.1",
+        "houseRuleApproval": "user-confirmed",
+        "source": "private-house-rule",
+        "warningText": "IF THE HAKO ONNA IS IN YOUR ROOM, YOU DIE.\nTHE ITEM DOES NOT RESOLVE."
+      },
+      "houseRuleWarningText": "IF THE HAKO ONNA IS IN YOUR ROOM, YOU DIE.\nTHE ITEM DOES NOT RESOLVE.",
+      "officialProductionReady": false,
+      "artProductionScope": "private-house-rule"
     },
     {
       "id": "V07",

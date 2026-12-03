@@ -1,0 +1,1173 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-03",
+  "baseline": "Private visual language for the Hako Onna digital table",
+  "scope": "Reusable SVG UI artwork only; no client integration is performed by this package.",
+  "palette": {
+    "ink": "#171514",
+    "charcoal": "#2A2421",
+    "paper": "#D7C9B0",
+    "paperLight": "#E8DDC8",
+    "brass": "#9A7747",
+    "brassLight": "#C9A969",
+    "blood": "#8E2027",
+    "bloodDark": "#5A171B",
+    "sage": "#61746A",
+    "sageLight": "#94A99A",
+    "offWhite": "#ECE4D6"
+  },
+  "exportScale": 2,
+  "transparentBackgrounds": true,
+  "externalAssets": false,
+  "assetCount": 27,
+  "categories": {
+    "badge": 1,
+    "step": 5,
+    "choice": 3,
+    "banner": 1,
+    "panel": 1,
+    "power-status": 8,
+    "status": 8
+  },
+  "previews": [
+    "assets/ui/preview/ui-preview.png",
+    "assets/ui/preview/ui-mobile-preview.png",
+    "assets/ui/preview/ui-state-composition-preview.png"
+  ],
+  "assets": [
+    {
+      "id": "badge-private-house-rule",
+      "title": "私人房规徽标",
+      "category": "badge",
+      "purpose": "标记 V04-V06 与私人房规界面，绝不表示官方卡牌确认。",
+      "svgPath": "assets/ui/svg/badges/badge-private-house-rule.svg",
+      "pngPath": "assets/ui/exports/badges/badge-private-house-rule@2x.png",
+      "transparent": true,
+      "recommendedCssSize": {
+        "width": 230,
+        "height": 48
+      },
+      "designSize": {
+        "width": 460,
+        "height": 96
+      },
+      "exportSize": {
+        "width": 920,
+        "height": 192
+      },
+      "exportScale": 2,
+      "verification": {
+        "status": "verified-structure-and-render",
+        "transparentPng": true,
+        "externalImages": false,
+        "externalFonts": false,
+        "checks": [
+          "SVG exists and contains a matching viewBox",
+          "PNG dimensions match 2x design size",
+          "PNG is 8-bit RGBA",
+          "Asset has no external image references"
+        ]
+      },
+      "notes": "",
+      "png": {
+        "width": 920,
+        "height": 192,
+        "bitDepth": 8,
+        "colorType": 6,
+        "sha256": "10BA761DAA99AC3A05D2A18671C2EA6AA8E7B12CF7735998FC0E737C89CFE7FA"
+      }
+    },
+    {
+      "id": "step-safe",
+      "title": "Safe",
+      "category": "step",
+      "purpose": "表示 Safe 打开与三位 Combination 决策步骤。",
+      "svgPath": "assets/ui/svg/steps/step-safe.svg",
+      "pngPath": "assets/ui/exports/steps/step-safe@2x.png",
+      "transparent": true,
+      "recommendedCssSize": {
+        "width": 56,
+        "height": 56
+      },
+      "designSize": {
+        "width": 128,
+        "height": 128
+      },
+      "exportSize": {
+        "width": 256,
+        "height": 256
+      },
+      "exportScale": 2,
+      "verification": {
+        "status": "verified-structure-and-render",
+        "transparentPng": true,
+        "externalImages": false,
+        "externalFonts": false,
+        "checks": [
+          "SVG exists and contains a matching viewBox",
+          "PNG dimensions match 2x design size",
+          "PNG is 8-bit RGBA",
+          "Asset has no external image references"
+        ]
+      },
+      "notes": "",
+      "png": {
+        "width": 256,
+        "height": 256,
+        "bitDepth": 8,
+        "colorType": 6,
+        "sha256": "E59F24B8D7B8560C49BD0D043A9BF2B1491C0149446F757432A80CE0357ED114"
+      }
+    },
+    {
+      "id": "step-diary-reward",
+      "title": "V13 Diary reward",
+      "category": "step",
+      "purpose": "表示 V13 揭示 Diary 后取得未使用 Visitor Item 的奖励步骤。",
+      "svgPath": "assets/ui/svg/steps/step-diary-reward.svg",
+      "pngPath": "assets/ui/exports/steps/step-diary-reward@2x.png",
+      "transparent": true,
+      "recommendedCssSize": {
+        "width": 56,
+        "height": 56
+      },
+      "designSize": {
+        "width": 128,
+        "height": 128
+      },
+      "exportSize": {
+        "width": 256,
+        "height": 256
+      },
+      "exportScale": 2,
+      "verification": {
+        "status": "verified-structure-and-render",
+        "transparentPng": true,
+        "externalImages": false,
+        "externalFonts": false,
+        "checks": [
+          "SVG exists and contains a matching viewBox",
+          "PNG dimensions match 2x design size",
+          "PNG is 8-bit RGBA",
+          "Asset has no external image references"
+        ]
+      },
+      "notes": "",
+      "png": {
+        "width": 256,
+        "height": 256,
+        "bitDepth": 8,
+        "colorType": 6,
+        "sha256": "5C8ACF540EE711A4C34DB1DFF4A4A32EFD287E18B18655A3BF1DE49E015A6BF0"
+      }
+    },
+    {
+      "id": "step-portable",
+      "title": "Portable",
+      "category": "step",
+      "purpose": "表示可携带 Story tile 的整组拿走或留下步骤。",
+      "svgPath": "assets/ui/svg/steps/step-portable.svg",
+      "pngPath": "assets/ui/exports/steps/step-portable@2x.png",
+      "transparent": true,
+      "recommendedCssSize": {
+        "width": 56,
+        "height": 56
+      },
+      "designSize": {
+        "width": 128,
+        "height": 128
+      },
+      "exportSize": {
+        "width": 256,
+        "height": 256
+      },
+      "exportScale": 2,
+      "verification": {
+        "status": "verified-structure-and-render",
+        "transparentPng": true,
+        "externalImages": false,
+        "externalFonts": false,
+        "checks": [
+          "SVG exists and contains a matching viewBox",
+          "PNG dimensions match 2x design size",
+          "PNG is 8-bit RGBA",
+          "Asset has no external image references"
+        ]
+      },
+      "notes": "",
+      "png": {
+        "width": 256,
+        "height": 256,
+        "bitDepth": 8,
+        "colorType": 6,
+        "sha256": "278B8BFD44415F8C7497AD6BB4AD6877D20BD9056D3DD611599A31E4F957EB54"
+      }
+    },
+    {
+      "id": "step-replacement",
+      "title": "Replacement",
+      "category": "step",
+      "purpose": "表示被移除的 Shadow 板块逐张补位。",
+      "svgPath": "assets/ui/svg/steps/step-replacement.svg",
+      "pngPath": "assets/ui/exports/steps/step-replacement@2x.png",
+      "transparent": true,
+      "recommendedCssSize": {
+        "width": 56,
+        "height": 56
+      },
+      "designSize": {
+        "width": 128,
+        "height": 128
+      },
+      "exportSize": {
+        "width": 256,
+        "height": 256
+      },
+      "exportScale": 2,
+      "verification": {
+        "status": "verified-structure-and-render",
+        "transparentPng": true,
+        "externalImages": false,
+        "externalFonts": false,
+        "checks": [
+          "SVG exists and contains a matching viewBox",
+          "PNG dimensions match 2x design size",
+          "PNG is 8-bit RGBA",
+          "Asset has no external image references"
+        ]
+      },
+      "notes": "",
+      "png": {
+        "width": 256,
+        "height": 256,
+        "bitDepth": 8,
+        "colorType": 6,
+        "sha256": "0257E8819ECD42DAC914CF2BF364336AB6259945543AAF337421F6C5F09343F6"
+      }
+    },
+    {
+      "id": "step-complete",
+      "title": "Complete",
+      "category": "step",
+      "purpose": "表示 Safe、奖励、Portable 与补位链已完成。",
+      "svgPath": "assets/ui/svg/steps/step-complete.svg",
+      "pngPath": "assets/ui/exports/steps/step-complete@2x.png",
+      "transparent": true,
+      "recommendedCssSize": {
+        "width": 56,
+        "height": 56
+      },
+      "designSize": {
+        "width": 128,
+        "height": 128
+      },
+      "exportSize": {
+        "width": 256,
+        "height": 256
+      },
+      "exportScale": 2,
+      "verification": {
+        "status": "verified-structure-and-render",
+        "transparentPng": true,
+        "externalImages": false,
+        "externalFonts": false,
+        "checks": [
+          "SVG exists and contains a matching viewBox",
+          "PNG dimensions match 2x design size",
+          "PNG is 8-bit RGBA",
+          "Asset has no external image references"
+        ]
+      },
+      "notes": "",
+      "png": {
+        "width": 256,
+        "height": 256,
+        "bitDepth": 8,
+        "colorType": 6,
+        "sha256": "3CB990A06F035727A4345CAB567CA9CBED8AD685C177984EED7B055524C5CCD8"
+      }
+    },
+    {
+      "id": "choice-empty-tile",
+      "title": "Empty tile",
+      "category": "choice",
+      "purpose": "补位时选择使用真实 Empty 板块。",
+      "svgPath": "assets/ui/svg/choices/choice-empty-tile.svg",
+      "pngPath": "assets/ui/exports/choices/choice-empty-tile@2x.png",
+      "transparent": true,
+      "recommendedCssSize": {
+        "width": 64,
+        "height": 64
+      },
+      "designSize": {
+        "width": 128,
+        "height": 128
+      },
+      "exportSize": {
+        "width": 256,
+        "height": 256
+      },
+      "exportScale": 2,
+      "verification": {
+        "status": "verified-structure-and-render",
+        "transparentPng": true,
+        "externalImages": false,
+        "externalFonts": false,
+        "checks": [
+          "SVG exists and contains a matching viewBox",
+          "PNG dimensions match 2x design size",
+          "PNG is 8-bit RGBA",
+          "Asset has no external image references"
+        ]
+      },
+      "notes": "",
+      "png": {
+        "width": 256,
+        "height": 256,
+        "bitDepth": 8,
+        "colorType": 6,
+        "sha256": "8F5F4F69A901749E7C5B57C88884A5E133C9B0A2B87CC7176AF1F1EEB9403C77"
+      }
+    },
+    {
+      "id": "choice-own-story-tile",
+      "title": "Own Story tile",
+      "category": "choice",
+      "purpose": "补位时选择自己持有且当前可放弃的 Story tile。",
+      "svgPath": "assets/ui/svg/choices/choice-own-story-tile.svg",
+      "pngPath": "assets/ui/exports/choices/choice-own-story-tile@2x.png",
+      "transparent": true,
+      "recommendedCssSize": {
+        "width": 56,
+        "height": 56
+      },
+      "designSize": {
+        "width": 128,
+        "height": 128
+      },
+      "exportSize": {
+        "width": 256,
+        "height": 256
+      },
+      "exportScale": 2,
+      "verification": {
+        "status": "verified-structure-and-render",
+        "transparentPng": true,
+        "externalImages": false,
+        "externalFonts": false,
+        "checks": [
+          "SVG exists and contains a matching viewBox",
+          "PNG dimensions match 2x design size",
+          "PNG is 8-bit RGBA",
+          "Asset has no external image references"
+        ]
+      },
+      "notes": "",
+      "png": {
+        "width": 256,
+        "height": 256,
+        "bitDepth": 8,
+        "colorType": 6,
+        "sha256": "032C5390B1482599F74E92E3F4A33587898D8790B1EE789DA172CDADB22ED233"
+      }
+    },
+    {
+      "id": "choice-skip-replacement",
+      "title": "No replacement",
+      "category": "choice",
+      "purpose": "明确选择不补位，保留空 Shadow。",
+      "svgPath": "assets/ui/svg/choices/choice-skip-replacement.svg",
+      "pngPath": "assets/ui/exports/choices/choice-skip-replacement@2x.png",
+      "transparent": true,
+      "recommendedCssSize": {
+        "width": 56,
+        "height": 56
+      },
+      "designSize": {
+        "width": 128,
+        "height": 128
+      },
+      "exportSize": {
+        "width": 256,
+        "height": 256
+      },
+      "exportScale": 2,
+      "verification": {
+        "status": "verified-structure-and-render",
+        "transparentPng": true,
+        "externalImages": false,
+        "externalFonts": false,
+        "checks": [
+          "SVG exists and contains a matching viewBox",
+          "PNG dimensions match 2x design size",
+          "PNG is 8-bit RGBA",
+          "Asset has no external image references"
+        ]
+      },
+      "notes": "",
+      "png": {
+        "width": 256,
+        "height": 256,
+        "bitDepth": 8,
+        "colorType": 6,
+        "sha256": "D4CB0EEEA9041AD48B78F86C94ED62F61B864D3FB7E82D981A7986F50EAF38F2"
+      }
+    },
+    {
+      "id": "banner-hako-onna-revealed",
+      "title": "Hako Onna revealed",
+      "category": "banner",
+      "purpose": "公开敌人揭示横幅；用箱中睁眼表达揭示，不复刻官方角色。",
+      "svgPath": "assets/ui/svg/banners/banner-hako-onna-revealed.svg",
+      "pngPath": "assets/ui/exports/banners/banner-hako-onna-revealed@2x.png",
+      "transparent": true,
+      "recommendedCssSize": {
+        "width": 480,
+        "height": 90
+      },
+      "designSize": {
+        "width": 960,
+        "height": 180
+      },
+      "exportSize": {
+        "width": 1920,
+        "height": 360
+      },
+      "exportScale": 2,
+      "verification": {
+        "status": "verified-structure-and-render",
+        "transparentPng": true,
+        "externalImages": false,
+        "externalFonts": false,
+        "checks": [
+          "SVG exists and contains a matching viewBox",
+          "PNG dimensions match 2x design size",
+          "PNG is 8-bit RGBA",
+          "Asset has no external image references"
+        ]
+      },
+      "notes": "",
+      "png": {
+        "width": 1920,
+        "height": 360,
+        "bitDepth": 8,
+        "colorType": 6,
+        "sha256": "E973C5F9A5C622F3537B1131FF40BFE4DFE7F285FEC46B48C835646A2C3839D9"
+      }
+    },
+    {
+      "id": "panel-discarded-items-public",
+      "title": "Discarded items public reveal",
+      "category": "panel",
+      "purpose": "死亡或永久移出时公开物品的档案封套面板。",
+      "svgPath": "assets/ui/svg/panels/panel-discarded-items-public.svg",
+      "pngPath": "assets/ui/exports/panels/panel-discarded-items-public@2x.png",
+      "transparent": true,
+      "recommendedCssSize": {
+        "width": 280,
+        "height": 170
+      },
+      "designSize": {
+        "width": 560,
+        "height": 340
+      },
+      "exportSize": {
+        "width": 1120,
+        "height": 680
+      },
+      "exportScale": 2,
+      "verification": {
+        "status": "verified-structure-and-render",
+        "transparentPng": true,
+        "externalImages": false,
+        "externalFonts": false,
+        "checks": [
+          "SVG exists and contains a matching viewBox",
+          "PNG dimensions match 2x design size",
+          "PNG is 8-bit RGBA",
+          "Asset has no external image references"
+        ]
+      },
+      "notes": "",
+      "png": {
+        "width": 1120,
+        "height": 680,
+        "bitDepth": 8,
+        "colorType": 6,
+        "sha256": "59B4DD55B1AF1A02F3CC5348DE576F29BF550B7D9D1B5553C41736402EC0ECB5"
+      }
+    },
+    {
+      "id": "status-p10-inactive",
+      "title": "P10 inactive",
+      "category": "power-status",
+      "purpose": "P10 尚未使用时的状态图标。",
+      "svgPath": "assets/ui/svg/status/status-p10-inactive.svg",
+      "pngPath": "assets/ui/exports/status/status-p10-inactive@2x.png",
+      "transparent": true,
+      "recommendedCssSize": {
+        "width": 80,
+        "height": 80
+      },
+      "designSize": {
+        "width": 192,
+        "height": 192
+      },
+      "exportSize": {
+        "width": 384,
+        "height": 384
+      },
+      "exportScale": 2,
+      "verification": {
+        "status": "verified-structure-and-render",
+        "transparentPng": true,
+        "externalImages": false,
+        "externalFonts": false,
+        "checks": [
+          "SVG exists and contains a matching viewBox",
+          "PNG dimensions match 2x design size",
+          "PNG is 8-bit RGBA",
+          "Asset has no external image references"
+        ]
+      },
+      "notes": "",
+      "png": {
+        "width": 384,
+        "height": 384,
+        "bitDepth": 8,
+        "colorType": 6,
+        "sha256": "89594CF62AFB4E0A37EEC239BD982B8E1E9C9B75CCE9BE712EB9B7491D61C727"
+      }
+    },
+    {
+      "id": "status-p10-active",
+      "title": "P10 active",
+      "category": "power-status",
+      "purpose": "P10 持续强制访客向 Living Room 移动。",
+      "svgPath": "assets/ui/svg/status/status-p10-active.svg",
+      "pngPath": "assets/ui/exports/status/status-p10-active@2x.png",
+      "transparent": true,
+      "recommendedCssSize": {
+        "width": 80,
+        "height": 80
+      },
+      "designSize": {
+        "width": 192,
+        "height": 192
+      },
+      "exportSize": {
+        "width": 384,
+        "height": 384
+      },
+      "exportScale": 2,
+      "verification": {
+        "status": "verified-structure-and-render",
+        "transparentPng": true,
+        "externalImages": false,
+        "externalFonts": false,
+        "checks": [
+          "SVG exists and contains a matching viewBox",
+          "PNG dimensions match 2x design size",
+          "PNG is 8-bit RGBA",
+          "Asset has no external image references"
+        ]
+      },
+      "notes": "",
+      "png": {
+        "width": 384,
+        "height": 384,
+        "bitDepth": 8,
+        "colorType": 6,
+        "sha256": "118BD41D1BB011105E507B4B5ED0996B5FBC95750C322E0E01D44691A22E993A"
+      }
+    },
+    {
+      "id": "status-p10-complete",
+      "title": "P10 complete",
+      "category": "power-status",
+      "purpose": "已有访客抵达 Living Room，P10 完成。",
+      "svgPath": "assets/ui/svg/status/status-p10-complete.svg",
+      "pngPath": "assets/ui/exports/status/status-p10-complete@2x.png",
+      "transparent": true,
+      "recommendedCssSize": {
+        "width": 80,
+        "height": 80
+      },
+      "designSize": {
+        "width": 192,
+        "height": 192
+      },
+      "exportSize": {
+        "width": 384,
+        "height": 384
+      },
+      "exportScale": 2,
+      "verification": {
+        "status": "verified-structure-and-render",
+        "transparentPng": true,
+        "externalImages": false,
+        "externalFonts": false,
+        "checks": [
+          "SVG exists and contains a matching viewBox",
+          "PNG dimensions match 2x design size",
+          "PNG is 8-bit RGBA",
+          "Asset has no external image references"
+        ]
+      },
+      "notes": "",
+      "png": {
+        "width": 384,
+        "height": 384,
+        "bitDepth": 8,
+        "colorType": 6,
+        "sha256": "C670185DBFEDFBB60102710358AFEBE455695EEB156D9E3E110D51AEB24DD497"
+      }
+    },
+    {
+      "id": "status-p10-already-reached",
+      "title": "P10 already reached at activation",
+      "category": "power-status",
+      "purpose": "激活前已有访客在 Living Room 的待决/拒绝状态。",
+      "svgPath": "assets/ui/svg/status/status-p10-already-reached.svg",
+      "pngPath": "assets/ui/exports/status/status-p10-already-reached@2x.png",
+      "transparent": true,
+      "recommendedCssSize": {
+        "width": 80,
+        "height": 80
+      },
+      "designSize": {
+        "width": 192,
+        "height": 192
+      },
+      "exportSize": {
+        "width": 384,
+        "height": 384
+      },
+      "exportScale": 2,
+      "verification": {
+        "status": "verified-structure-and-render",
+        "transparentPng": true,
+        "externalImages": false,
+        "externalFonts": false,
+        "checks": [
+          "SVG exists and contains a matching viewBox",
+          "PNG dimensions match 2x design size",
+          "PNG is 8-bit RGBA",
+          "Asset has no external image references"
+        ]
+      },
+      "notes": "",
+      "png": {
+        "width": 384,
+        "height": 384,
+        "bitDepth": 8,
+        "colorType": 6,
+        "sha256": "C63610D16B320EC7D39BC3798A283E7126856820506BA437F1E31F1DF8689A0C"
+      }
+    },
+    {
+      "id": "status-p08-bound",
+      "title": "P08 bound",
+      "category": "power-status",
+      "purpose": "Mary 持有者被 P08 绑定并要求每回合两次避噪。",
+      "svgPath": "assets/ui/svg/status/status-p08-bound.svg",
+      "pngPath": "assets/ui/exports/status/status-p08-bound@2x.png",
+      "transparent": true,
+      "recommendedCssSize": {
+        "width": 80,
+        "height": 80
+      },
+      "designSize": {
+        "width": 192,
+        "height": 192
+      },
+      "exportSize": {
+        "width": 384,
+        "height": 384
+      },
+      "exportScale": 2,
+      "verification": {
+        "status": "verified-structure-and-render",
+        "transparentPng": true,
+        "externalImages": false,
+        "externalFonts": false,
+        "checks": [
+          "SVG exists and contains a matching viewBox",
+          "PNG dimensions match 2x design size",
+          "PNG is 8-bit RGBA",
+          "Asset has no external image references"
+        ]
+      },
+      "notes": "",
+      "png": {
+        "width": 384,
+        "height": 384,
+        "bitDepth": 8,
+        "colorType": 6,
+        "sha256": "93B70A98C66B4A6B853C2597CE499C178BCC5BD0ED9D651B5D012B974908F673"
+      }
+    },
+    {
+      "id": "status-p08-mary-stolen",
+      "title": "P08 Mary stolen",
+      "category": "power-status",
+      "purpose": "P07 抢走 Mary 后的 pending 状态。",
+      "svgPath": "assets/ui/svg/status/status-p08-mary-stolen.svg",
+      "pngPath": "assets/ui/exports/status/status-p08-mary-stolen@2x.png",
+      "transparent": true,
+      "recommendedCssSize": {
+        "width": 80,
+        "height": 80
+      },
+      "designSize": {
+        "width": 192,
+        "height": 192
+      },
+      "exportSize": {
+        "width": 384,
+        "height": 384
+      },
+      "exportScale": 2,
+      "verification": {
+        "status": "verified-structure-and-render",
+        "transparentPng": true,
+        "externalImages": false,
+        "externalFonts": false,
+        "checks": [
+          "SVG exists and contains a matching viewBox",
+          "PNG dimensions match 2x design size",
+          "PNG is 8-bit RGBA",
+          "Asset has no external image references"
+        ]
+      },
+      "notes": "",
+      "png": {
+        "width": 384,
+        "height": 384,
+        "bitDepth": 8,
+        "colorType": 6,
+        "sha256": "D58C009E172474CB8161BCCC234E824D72539EE95D49899D45BEF88828423468"
+      }
+    },
+    {
+      "id": "status-p08-recipient-dead",
+      "title": "P08 recipient dead",
+      "category": "power-status",
+      "purpose": "P08 接收者死亡，卡牌位置待决。",
+      "svgPath": "assets/ui/svg/status/status-p08-recipient-dead.svg",
+      "pngPath": "assets/ui/exports/status/status-p08-recipient-dead@2x.png",
+      "transparent": true,
+      "recommendedCssSize": {
+        "width": 80,
+        "height": 80
+      },
+      "designSize": {
+        "width": 192,
+        "height": 192
+      },
+      "exportSize": {
+        "width": 384,
+        "height": 384
+      },
+      "exportScale": 2,
+      "verification": {
+        "status": "verified-structure-and-render",
+        "transparentPng": true,
+        "externalImages": false,
+        "externalFonts": false,
+        "checks": [
+          "SVG exists and contains a matching viewBox",
+          "PNG dimensions match 2x design size",
+          "PNG is 8-bit RGBA",
+          "Asset has no external image references"
+        ]
+      },
+      "notes": "",
+      "png": {
+        "width": 384,
+        "height": 384,
+        "bitDepth": 8,
+        "colorType": 6,
+        "sha256": "188AE06E59C70ADEBC912B91227BF12CA6C2F277109A0F0C097D186F8A4F6610"
+      }
+    },
+    {
+      "id": "status-p08-returned-to-hako-hand",
+      "title": "P08 returned to Hako hand",
+      "category": "power-status",
+      "purpose": "没有存活 Mary 持有者时，P08 返回箱女手牌。",
+      "svgPath": "assets/ui/svg/status/status-p08-returned-to-hako-hand.svg",
+      "pngPath": "assets/ui/exports/status/status-p08-returned-to-hako-hand@2x.png",
+      "transparent": true,
+      "recommendedCssSize": {
+        "width": 80,
+        "height": 80
+      },
+      "designSize": {
+        "width": 192,
+        "height": 192
+      },
+      "exportSize": {
+        "width": 384,
+        "height": 384
+      },
+      "exportScale": 2,
+      "verification": {
+        "status": "verified-structure-and-render",
+        "transparentPng": true,
+        "externalImages": false,
+        "externalFonts": false,
+        "checks": [
+          "SVG exists and contains a matching viewBox",
+          "PNG dimensions match 2x design size",
+          "PNG is 8-bit RGBA",
+          "Asset has no external image references"
+        ]
+      },
+      "notes": "",
+      "png": {
+        "width": 384,
+        "height": 384,
+        "bitDepth": 8,
+        "colorType": 6,
+        "sha256": "8635883C2F83935C2691D3B33854EF09B7DBA0FED512EB1B15A263B32EEDBCE9"
+      }
+    },
+    {
+      "id": "status-current-actor",
+      "title": "Current actor",
+      "category": "status",
+      "purpose": "当前行动者。",
+      "svgPath": "assets/ui/svg/status/status-current-actor.svg",
+      "pngPath": "assets/ui/exports/status/status-current-actor@2x.png",
+      "transparent": true,
+      "recommendedCssSize": {
+        "width": 56,
+        "height": 56
+      },
+      "designSize": {
+        "width": 128,
+        "height": 128
+      },
+      "exportSize": {
+        "width": 256,
+        "height": 256
+      },
+      "exportScale": 2,
+      "verification": {
+        "status": "verified-structure-and-render",
+        "transparentPng": true,
+        "externalImages": false,
+        "externalFonts": false,
+        "checks": [
+          "SVG exists and contains a matching viewBox",
+          "PNG dimensions match 2x design size",
+          "PNG is 8-bit RGBA",
+          "Asset has no external image references"
+        ]
+      },
+      "notes": "",
+      "png": {
+        "width": 256,
+        "height": 256,
+        "bitDepth": 8,
+        "colorType": 6,
+        "sha256": "9AC07D91311EC6B83EE7AC003914D79232DE59D880CCFC1EFE81D6C05295B57A"
+      }
+    },
+    {
+      "id": "status-waiting-for-player",
+      "title": "Waiting for player",
+      "category": "status",
+      "purpose": "等待另一名玩家操作。",
+      "svgPath": "assets/ui/svg/status/status-waiting-for-player.svg",
+      "pngPath": "assets/ui/exports/status/status-waiting-for-player@2x.png",
+      "transparent": true,
+      "recommendedCssSize": {
+        "width": 56,
+        "height": 56
+      },
+      "designSize": {
+        "width": 128,
+        "height": 128
+      },
+      "exportSize": {
+        "width": 256,
+        "height": 256
+      },
+      "exportScale": 2,
+      "verification": {
+        "status": "verified-structure-and-render",
+        "transparentPng": true,
+        "externalImages": false,
+        "externalFonts": false,
+        "checks": [
+          "SVG exists and contains a matching viewBox",
+          "PNG dimensions match 2x design size",
+          "PNG is 8-bit RGBA",
+          "Asset has no external image references"
+        ]
+      },
+      "notes": "",
+      "png": {
+        "width": 256,
+        "height": 256,
+        "bitDepth": 8,
+        "colorType": 6,
+        "sha256": "CF25C1335408ED4545F14B26BA6FEDDB505D8D0B2E0C30063D19457F7D9E5C14"
+      }
+    },
+    {
+      "id": "status-disconnected-waiting",
+      "title": "Disconnected waiting",
+      "category": "status",
+      "purpose": "玩家掉线，流程等待重连。",
+      "svgPath": "assets/ui/svg/status/status-disconnected-waiting.svg",
+      "pngPath": "assets/ui/exports/status/status-disconnected-waiting@2x.png",
+      "transparent": true,
+      "recommendedCssSize": {
+        "width": 56,
+        "height": 56
+      },
+      "designSize": {
+        "width": 128,
+        "height": 128
+      },
+      "exportSize": {
+        "width": 256,
+        "height": 256
+      },
+      "exportScale": 2,
+      "verification": {
+        "status": "verified-structure-and-render",
+        "transparentPng": true,
+        "externalImages": false,
+        "externalFonts": false,
+        "checks": [
+          "SVG exists and contains a matching viewBox",
+          "PNG dimensions match 2x design size",
+          "PNG is 8-bit RGBA",
+          "Asset has no external image references"
+        ]
+      },
+      "notes": "",
+      "png": {
+        "width": 256,
+        "height": 256,
+        "bitDepth": 8,
+        "colorType": 6,
+        "sha256": "31A6A711B4C30BD532D41CB5FF81E34278D7D5EDB86F6DA4C335230A229F2F6B"
+      }
+    },
+    {
+      "id": "status-legal-target",
+      "title": "Legal target",
+      "category": "status",
+      "purpose": "当前可选择的目标。",
+      "svgPath": "assets/ui/svg/status/status-legal-target.svg",
+      "pngPath": "assets/ui/exports/status/status-legal-target@2x.png",
+      "transparent": true,
+      "recommendedCssSize": {
+        "width": 56,
+        "height": 56
+      },
+      "designSize": {
+        "width": 128,
+        "height": 128
+      },
+      "exportSize": {
+        "width": 256,
+        "height": 256
+      },
+      "exportScale": 2,
+      "verification": {
+        "status": "verified-structure-and-render",
+        "transparentPng": true,
+        "externalImages": false,
+        "externalFonts": false,
+        "checks": [
+          "SVG exists and contains a matching viewBox",
+          "PNG dimensions match 2x design size",
+          "PNG is 8-bit RGBA",
+          "Asset has no external image references"
+        ]
+      },
+      "notes": "",
+      "png": {
+        "width": 256,
+        "height": 256,
+        "bitDepth": 8,
+        "colorType": 6,
+        "sha256": "6FF5CB2F4910AB412AB1F1D045FFF21D5C7DC49B9B348123863F49D656AD110A"
+      }
+    },
+    {
+      "id": "status-unavailable",
+      "title": "Unavailable",
+      "category": "status",
+      "purpose": "目标或操作当前不可用。",
+      "svgPath": "assets/ui/svg/status/status-unavailable.svg",
+      "pngPath": "assets/ui/exports/status/status-unavailable@2x.png",
+      "transparent": true,
+      "recommendedCssSize": {
+        "width": 56,
+        "height": 56
+      },
+      "designSize": {
+        "width": 128,
+        "height": 128
+      },
+      "exportSize": {
+        "width": 256,
+        "height": 256
+      },
+      "exportScale": 2,
+      "verification": {
+        "status": "verified-structure-and-render",
+        "transparentPng": true,
+        "externalImages": false,
+        "externalFonts": false,
+        "checks": [
+          "SVG exists and contains a matching viewBox",
+          "PNG dimensions match 2x design size",
+          "PNG is 8-bit RGBA",
+          "Asset has no external image references"
+        ]
+      },
+      "notes": "",
+      "png": {
+        "width": 256,
+        "height": 256,
+        "bitDepth": 8,
+        "colorType": 6,
+        "sha256": "F41915193C2D3AF7FD31ACDB0A8DD03244F5C93772B47E6C104336B0F7AEC437"
+      }
+    },
+    {
+      "id": "status-confirmed",
+      "title": "Confirmed",
+      "category": "status",
+      "purpose": "已确认或结算完成。",
+      "svgPath": "assets/ui/svg/status/status-confirmed.svg",
+      "pngPath": "assets/ui/exports/status/status-confirmed@2x.png",
+      "transparent": true,
+      "recommendedCssSize": {
+        "width": 56,
+        "height": 56
+      },
+      "designSize": {
+        "width": 128,
+        "height": 128
+      },
+      "exportSize": {
+        "width": 256,
+        "height": 256
+      },
+      "exportScale": 2,
+      "verification": {
+        "status": "verified-structure-and-render",
+        "transparentPng": true,
+        "externalImages": false,
+        "externalFonts": false,
+        "checks": [
+          "SVG exists and contains a matching viewBox",
+          "PNG dimensions match 2x design size",
+          "PNG is 8-bit RGBA",
+          "Asset has no external image references"
+        ]
+      },
+      "notes": "",
+      "png": {
+        "width": 256,
+        "height": 256,
+        "bitDepth": 8,
+        "colorType": 6,
+        "sha256": "2F6A823835E3BC6626F9A76CD363A856563E1BA86632980AE0C0B1C6153995F6"
+      }
+    },
+    {
+      "id": "status-private-result",
+      "title": "Private result",
+      "category": "status",
+      "purpose": "仅当前查看者可见的结果。",
+      "svgPath": "assets/ui/svg/status/status-private-result.svg",
+      "pngPath": "assets/ui/exports/status/status-private-result@2x.png",
+      "transparent": true,
+      "recommendedCssSize": {
+        "width": 56,
+        "height": 56
+      },
+      "designSize": {
+        "width": 128,
+        "height": 128
+      },
+      "exportSize": {
+        "width": 256,
+        "height": 256
+      },
+      "exportScale": 2,
+      "verification": {
+        "status": "verified-structure-and-render",
+        "transparentPng": true,
+        "externalImages": false,
+        "externalFonts": false,
+        "checks": [
+          "SVG exists and contains a matching viewBox",
+          "PNG dimensions match 2x design size",
+          "PNG is 8-bit RGBA",
+          "Asset has no external image references"
+        ]
+      },
+      "notes": "",
+      "png": {
+        "width": 256,
+        "height": 256,
+        "bitDepth": 8,
+        "colorType": 6,
+        "sha256": "D1AF81ED24D0D68A82322F325E00712CDC9C4291A72F7D9F79EBFC28722AEFC0"
+      }
+    },
+    {
+      "id": "status-public-result",
+      "title": "Public result",
+      "category": "status",
+      "purpose": "已公开揭示的结果。",
+      "svgPath": "assets/ui/svg/status/status-public-result.svg",
+      "pngPath": "assets/ui/exports/status/status-public-result@2x.png",
+      "transparent": true,
+      "recommendedCssSize": {
+        "width": 56,
+        "height": 56
+      },
+      "designSize": {
+        "width": 128,
+        "height": 128
+      },
+      "exportSize": {
+        "width": 256,
+        "height": 256
+      },
+      "exportScale": 2,
+      "verification": {
+        "status": "verified-structure-and-render",
+        "transparentPng": true,
+        "externalImages": false,
+        "externalFonts": false,
+        "checks": [
+          "SVG exists and contains a matching viewBox",
+          "PNG dimensions match 2x design size",
+          "PNG is 8-bit RGBA",
+          "Asset has no external image references"
+        ]
+      },
+      "notes": "",
+      "png": {
+        "width": 256,
+        "height": 256,
+        "bitDepth": 8,
+        "colorType": 6,
+        "sha256": "FC9C0173E65AC430D29E0C37D0B04FEA2AE5BD587C672AFE2E22CA3301CD3EEF"
+      }
+    }
+  ]
+}
