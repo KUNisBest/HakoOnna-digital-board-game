@@ -519,6 +519,7 @@ test("V04 Camera includes dynamic Suitcase Shadows and rejects P10 or same-room 
     triggerTurnId: "p10-turn",
     targetRoomId: "living-room",
     completedByPlayerId: null,
+    completedAtActivation: false,
   };
   assert.equal(
     p10.rooms.getSnapshot(ROOM_CODE, p10.host.session.playerId)
@@ -814,6 +815,7 @@ test("V05 Flashlight is preserved by P06/P07 and blocked by P10", () => {
     triggerTurnId: "p10-turn",
     targetRoomId: "living-room",
     completedByPlayerId: null,
+    completedAtActivation: false,
   };
   assert.throws(
     () =>
@@ -990,6 +992,7 @@ test("V06 Crowbar is blocked by P10 Move-only", () => {
     triggerTurnId: "v06-p10-turn",
     targetRoomId: "living-room",
     completedByPlayerId: null,
+    completedAtActivation: false,
   };
   assert.throws(
     () =>

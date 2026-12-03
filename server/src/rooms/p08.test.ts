@@ -7,7 +7,11 @@ import {
 } from "@hako/shared";
 
 import type { BoardState } from "../game/board.ts";
-import { createPowerState, type PowerState } from "../game/powers.ts";
+import {
+  createPowerState,
+  returnP08BindingToHand,
+  type PowerState,
+} from "../game/powers.ts";
 import {
   canVisitorRelinquishTile,
   createStoryState,
@@ -43,6 +47,28 @@ function giveTileFromBoard(
     ...(story.carried[playerId] ?? []),
     tileId,
   ];
+}
+
+function placeHakoInCurrentRoom(
+  context: ReturnType<typeof createP08Room>,
+  playerId: string,
+): string {
+  const roomId = context.getBoard().positions[playerId];
+  assert.ok(roomId);
+  const slot = context
+    .getBoard()
+    .shadowSlots.find((candidate) => candidate.roomId === roomId);
+  assert.ok(slot);
+  for (const tileIds of Object.values(context.getStory().slots)) {
+    const index = tileIds.indexOf("ST-HAKO-01");
+    if (index >= 0) {
+      tileIds.splice(index, 1);
+    }
+  }
+  context.getStory().slots[slot.shadowId] = ["ST-HAKO-01"];
+  context.getStory().hakoShadowId = slot.shadowId;
+  context.getBoard().hakoRoomId = roomId;
+  return slot.shadowId;
 }
 
 function ruleError(code: string) {
@@ -300,6 +326,96 @@ test("a future P08 recipient starts at 0/2, can only flip, reconnects, and unloc
   );
 });
 
+test("a Hako Onna Peek that kills the P08 recipient ends the binding and returns P08", () => {
+  const context = createP08Room();
+  const hostId = context.host.session.playerId;
+  giveTileFromBoard(context.getStory(), hostId, MARY);
+  enterMainAction(context);
+  declareHostMove(context, "hako-peek");
+  useP08(context, "p08-hako-peek-bind");
+  context.rooms.performAction("PEIGHT", hostId, {
+    type: "noise.flip",
+    cardPosition: 1,
+    actionId: "p08-hako-peek-second-noise",
+  });
+  const hakoShadowId = placeHakoInCurrentRoom(context, hostId);
+
+  context.rooms.performAction("PEIGHT", hostId, {
+    type: "visitor.action.declare",
+    action: { type: "peek", shadowId: hakoShadowId },
+    actionId: "p08-hako-peek-declare",
+  });
+  context.rooms.performAction("PEIGHT", context.hako.session.playerId, {
+    type: "power.p06.decline",
+    actionId: "p08-hako-peek-no-interrupt",
+  });
+  const death = context.rooms.performAction("PEIGHT", hostId, {
+    type: "visitor.action.resolve",
+    actionId: "p08-hako-peek-resolve",
+  }).snapshot;
+
+  assert.equal(death.p08Binding, null);
+  assert.equal(death.game?.visitorOrder.includes(hostId), false);
+  assert.equal(
+    context.getPowers().hand.filter((cardId) => cardId === "P08").length,
+    1,
+  );
+  assert.ok(death.lastP08Interrupt);
+  assert.ok(death.lastPeek?.visitorDied);
+  const duplicate = context.rooms.performAction("PEIGHT", hostId, {
+    type: "visitor.action.resolve",
+    actionId: "p08-hako-peek-resolve",
+  });
+  assert.equal(duplicate.duplicate, true);
+  assert.equal(
+    context.getPowers().hand.filter((cardId) => cardId === "P08").length,
+    1,
+  );
+});
+
+test("a wrong-weakness death also returns P08 instead of leaving a pending binding", () => {
+  const context = createP08Room();
+  const hostId = context.host.session.playerId;
+  giveTileFromBoard(context.getStory(), hostId, MARY);
+  enterMainAction(context);
+  declareHostMove(context, "wrong-weakness");
+  useP08(context, "p08-wrong-weakness-bind");
+  context.rooms.performAction("PEIGHT", hostId, {
+    type: "noise.flip",
+    cardPosition: 1,
+    actionId: "p08-wrong-weakness-second-noise",
+  });
+  const hakoShadowId = placeHakoInCurrentRoom(context, hostId);
+  context.getStory().weaknessTileId = "ST-WEAKNESS-01";
+  giveTileFromBoard(context.getStory(), hostId, "ST-ITEM-09");
+
+  context.rooms.performAction("PEIGHT", hostId, {
+    type: "visitor.action.declare",
+    action: {
+      type: "useItem",
+      itemId: "ST-ITEM-09",
+      shadowId: hakoShadowId,
+    },
+    actionId: "p08-wrong-weakness-declare",
+  });
+  context.rooms.performAction("PEIGHT", context.hako.session.playerId, {
+    type: "power.p06.decline",
+    actionId: "p08-wrong-weakness-no-interrupt",
+  });
+  const death = context.rooms.performAction("PEIGHT", hostId, {
+    type: "visitor.action.resolve",
+    actionId: "p08-wrong-weakness-resolve",
+  }).snapshot;
+
+  assert.equal(death.p08Binding, null);
+  assert.equal(death.lastDangerousItemUse?.userDied, true);
+  assert.equal(
+    context.getPowers().hand.filter((cardId) => cardId === "P08").length,
+    1,
+  );
+  assert.ok(death.lastP08Interrupt);
+});
+
 test("P08 without Mary returns the physical card to the Hako hand and preserves the original action choice", () => {
   const context = createP08Room();
   enterMainAction(context);
@@ -401,7 +517,7 @@ test("P08 rejects invalid users, timing, unset cards, and forged target fields w
   );
 });
 
-test("P07 can steal Mary but P08 remains assigned to its original visitor and is marked pending follow-up", () => {
+test("P07 can steal Mary while P08 keeps the original recipient and the two-noise requirement", () => {
   const context = createP08Room({
     alsoSetP07: true,
     selectRandomStoryTile: (tileIds) => {
@@ -442,17 +558,136 @@ test("P07 can steal Mary but P08 remains assigned to its original visitor and is
     MARY,
   );
   assert.equal(after.p08Binding?.recipientPlayerId, hostId);
-  assert.equal(after.p08Binding?.maryLinkStatus, "moved-pending");
+  assert.equal(after.p08Binding?.maryLinkStatus, "stolen");
   assert.equal(after.p08Binding?.cardLocation, "recipient");
+  assert.equal(after.p08Binding?.status, "active");
+  assert.equal(after.p08Binding?.requiredNoiseSuccesses, 2);
+  assert.ok(after.p08Binding?.message.includes("仍绑定原访客"));
+  assert.equal(context.getPowers().hand.includes("P08"), false);
+  assert.equal(
+    canVisitorRelinquishTile(context.getStory(), hostId, MARY),
+    true,
+  );
   assert.equal(
     Object.values(context.getStory().carried)
       .flat()
       .filter((tileId) => tileId === MARY).length,
     0,
   );
+
+  giveTileFromBoard(context.getStory(), hostId, MARY);
+  const restored = context.rooms.getSnapshot("PEIGHT", hostId);
+  assert.equal(restored.p08Binding?.maryLinkStatus, "held");
+  assert.equal(
+    canVisitorRelinquishTile(context.getStory(), hostId, MARY),
+    false,
+  );
 });
 
-test("Mary is centrally locked while P08 is active and death moves the card location to pending", () => {
+test("after Mary is stolen the original recipient still advances 0/2, 1/2, and 2/2", () => {
+  const context = createP08Room({
+    alsoSetP07: true,
+    selectRandomStoryTile: (tileIds) => {
+      assert.deepEqual(tileIds, [MARY]);
+      return MARY;
+    },
+  });
+  const hostId = context.host.session.playerId;
+  const secondId = context.second.session.playerId;
+  const thirdId = context.third.session.playerId;
+  giveTileFromBoard(context.getStory(), hostId, MARY);
+  enterMainAction(context);
+  declareHostMove(context, "stolen-progress");
+  useP08(context, "p08-stolen-progress-bind");
+  context.rooms.performAction("PEIGHT", context.hako.session.playerId, {
+    type: "power.p06.decline",
+    actionId: "p08-stolen-progress-finish-chain",
+  });
+  context.rooms.performAction("PEIGHT", hostId, {
+    type: "noise.flip",
+    cardPosition: 1,
+    actionId: "p08-stolen-progress-second",
+  });
+  declareHostMove(context, "stolen-progress-steal");
+  const stolen = context.rooms.performAction(
+    "PEIGHT",
+    context.hako.session.playerId,
+    {
+      type: "power.p07.stealRandomTile",
+      actionId: "p08-stolen-progress-p07",
+    },
+  ).snapshot;
+  assert.equal(stolen.p08Binding?.maryLinkStatus, "stolen");
+  assert.equal(stolen.p08Binding?.completedNoiseSuccesses, 2);
+
+  context.rooms.performAction("PEIGHT", hostId, {
+    type: "turn.endVisitor",
+    actionId: "p08-stolen-progress-host-end",
+  });
+  context.rooms.performAction("PEIGHT", secondId, {
+    type: "noise.flip",
+    cardPosition: 2,
+    actionId: "p08-stolen-progress-second-turn",
+  });
+  context.rooms.performAction("PEIGHT", secondId, {
+    type: "turn.endVisitor",
+    actionId: "p08-stolen-progress-second-end",
+  });
+  context.rooms.performAction("PEIGHT", thirdId, {
+    type: "noise.flip",
+    cardPosition: 3,
+    actionId: "p08-stolen-progress-third-turn",
+  });
+  context.rooms.performAction("PEIGHT", thirdId, {
+    type: "turn.endVisitor",
+    actionId: "p08-stolen-progress-third-end",
+  });
+
+  const zero = context.rooms.getSnapshot("PEIGHT", hostId);
+  assert.equal(zero.game?.phase, "VISITOR_NOISE_STEP");
+  assert.equal(zero.p08Binding?.completedNoiseSuccesses, 0);
+  assert.equal(zero.p08Binding?.maryLinkStatus, "stolen");
+  const one = context.rooms.performAction("PEIGHT", hostId, {
+    type: "noise.flip",
+    cardPosition: 4,
+    actionId: "p08-stolen-progress-one",
+  }).snapshot;
+  assert.equal(one.p08Binding?.completedNoiseSuccesses, 1);
+  const two = context.rooms.performAction("PEIGHT", hostId, {
+    type: "noise.flip",
+    cardPosition: 5,
+    actionId: "p08-stolen-progress-two",
+  }).snapshot;
+  assert.equal(two.p08Binding?.completedNoiseSuccesses, 1);
+  assert.equal(two.game?.phase, "HAKO_TURN");
+  for (const [index, subPhase] of [
+    "POWER_SET",
+    "POWER_ACTIVATE",
+    "MOVE",
+    "HAKO_TURN_END",
+  ].entries()) {
+    context.rooms.performAction("PEIGHT", context.hako.session.playerId, {
+      type: "hako.advanceSubPhase",
+      actionId: `p08-stolen-progress-subphase-${index}-${subPhase}`,
+    });
+  }
+  context.rooms.performAction("PEIGHT", context.hako.session.playerId, {
+    type: "turn.endHakoOnna",
+    actionId: "p08-stolen-progress-hako-end",
+  });
+  const retry = context.rooms.getSnapshot("PEIGHT", hostId);
+  assert.equal(retry.game?.phase, "VISITOR_NOISE_STEP");
+  assert.equal(retry.p08Binding?.completedNoiseSuccesses, 1);
+  const finalOne = context.rooms.performAction("PEIGHT", hostId, {
+    type: "noise.flip",
+    cardPosition: 0,
+    actionId: "p08-stolen-progress-retry-one",
+  }).snapshot;
+  assert.equal(finalOne.p08Binding?.completedNoiseSuccesses, 2);
+  assert.equal(finalOne.game?.phase, "VISITOR_MAIN_ACTION");
+});
+
+test("P08 death reconciliation clears the binding and returns one card to hand", () => {
   const context = createP08Room();
   const hostId = context.host.session.playerId;
   giveTileFromBoard(context.getStory(), hostId, MARY);
@@ -474,14 +709,30 @@ test("Mary is centrally locked while P08 is active and death moves the card loca
   );
 
   discardCarriedTiles(context.getStory(), hostId);
-  reconcileP08Binding(context.getStory(), [context.second.session.playerId]);
-  assert.equal(context.getStory().p08Binding?.status, "pending");
-  assert.equal(context.getStory().p08Binding?.cardLocation, "pending");
-  assert.equal(
-    context.getStory().p08Binding?.maryLinkStatus,
-    "removed-pending",
+  const returned = reconcileP08Binding(context.getStory(), [
+    context.second.session.playerId,
+  ]);
+  assert.equal(returned, true);
+  assert.equal(context.getStory().p08Binding, null);
+  Object.assign(
+    context.getPowers(),
+    returnP08BindingToHand(context.getPowers()),
   );
-  assert.equal(context.getPowers().hand.includes("P08"), false);
+  assert.equal(
+    context.getPowers().hand.filter((cardId) => cardId === "P08").length,
+    1,
+  );
+  assert.equal(
+    reconcileP08Binding(context.getStory(), [
+      context.second.session.playerId,
+    ]),
+    false,
+  );
+  assert.equal(
+    context.getPowers().hand.filter((cardId) => cardId === "P08").length,
+    1,
+  );
+  assert.ok(context.getStory().lastP08Interrupt);
 });
 
 test("Fire Extinguisher resets noise without erasing the P08 recipient's completed first success", () => {
@@ -566,7 +817,7 @@ test("P08 snapshots expose the affected visitor but never Hako hand, set IDs, or
   assert.equal(serialized.includes("ST-ITEM-05"), true);
 });
 
-test("P05 death reconciliation marks a dead P08 recipient pending without duplicating the card", () => {
+test("P05 recipient death returns exactly one P08 to the Hako hand", () => {
   const context = createP08Room({ alsoSetP05: true });
   const thirdId = context.third.session.playerId;
   giveTileFromBoard(context.getStory(), thirdId, MARY);
@@ -575,13 +826,17 @@ test("P05 death reconciliation marks a dead P08 recipient pending without duplic
   useP08(context, "p08-p05-bind");
 
   discardCarriedTiles(context.getStory(), thirdId);
-  reconcileP08Binding(context.getStory(), [
+  const returned = reconcileP08Binding(context.getStory(), [
     context.host.session.playerId,
     context.second.session.playerId,
   ]);
-  assert.equal(context.getStory().p08Binding?.status, "pending");
-  assert.equal(context.getStory().p08Binding?.cardLocation, "pending");
-  assert.equal(context.getPowers().hand.filter((id) => id === "P08").length, 0);
+  assert.equal(returned, true);
+  assert.equal(context.getStory().p08Binding, null);
+  Object.assign(
+    context.getPowers(),
+    returnP08BindingToHand(context.getPowers()),
+  );
+  assert.equal(context.getPowers().hand.filter((id) => id === "P08").length, 1);
   assert.equal(
     context.getPowers().setPowers.left === "P08" ||
       context.getPowers().setPowers.right === "P08",
@@ -629,7 +884,7 @@ test("P08 actions require a room-level idempotency key and preserve conflict det
   );
 });
 
-test("P05 still resolves from the second P08 noise attempt and marks a dead recipient pending", () => {
+test("P05 still resolves from the second P08 noise attempt and returns P08 for a later turn", () => {
   const context = createP08Room({
     alsoSetP05: true,
     shuffleCards: () => [5, 4, 1, 2, 3, 0],
@@ -691,8 +946,30 @@ test("P05 still resolves from the second P08 noise attempt and marks a dead reci
   assert.deepEqual(trigger.lastPowerInterruptResult?.victimPlayerIds, [
     thirdId,
   ]);
-  assert.equal(trigger.p08Binding?.status, "pending");
-  assert.equal(trigger.p08Binding?.cardLocation, "pending");
+  assert.equal(trigger.p08Binding, null);
   assert.equal(trigger.game?.visitorOrder.includes(thirdId), false);
   assert.equal(context.getPowers().setPowers.right, "P05");
+  assert.equal(
+    context.getPowers().hand.filter((cardId) => cardId === "P08").length,
+    1,
+  );
+  assert.ok(trigger.lastP08Interrupt);
+
+  context.rooms.performAction("PEIGHT", context.hako.session.playerId, {
+    type: "hako.scream",
+    actionId: "p08-returned-next-turn-scream",
+  });
+  const reset = context.rooms.performAction(
+    "PEIGHT",
+    context.hako.session.playerId,
+    {
+      type: "power.set",
+      cardId: "P08",
+      slot: "left",
+      actionId: "p08-returned-next-turn-set",
+    },
+  ).snapshot;
+  assert.equal(reset.powerTable?.filledSetPowerSlots, 2);
+  assert.equal(reset.powerTable?.currentSubPhase, "POWER_ACTIVATE");
+  assert.equal(reset.game?.phase, "HAKO_TURN");
 });

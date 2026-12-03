@@ -257,10 +257,10 @@ export interface P07InterruptState {
 export interface P08BindingState {
   recipientPlayerId: string;
   maryTileId: "ST-ITEM-05";
-  cardLocation: "recipient" | "pending";
-  status: "active" | "pending";
+  cardLocation: "recipient";
+  status: "active";
   faceUp: true;
-  maryLinkStatus: "held" | "moved-pending" | "removed-pending";
+  maryLinkStatus: "held" | "stolen";
   assignedVisitorTurnId: string;
   resolvedByActionId: string;
 }
@@ -3777,11 +3777,9 @@ export function p08BindingView(
     maryLinkStatus: binding.maryLinkStatus,
     assignedVisitorTurnId: binding.assignedVisitorTurnId,
     message:
-      binding.status === "pending"
-        ? "P08 接收者已不再是存活访客，卡牌实体位置与后续效果按 pending 处理，不能自动返回手牌或复制。"
-        : binding.maryLinkStatus === "moved-pending"
-          ? "Doll Mary 已被 Hako Onna 通过 P07 抢走。P08 不跟随 Mary 移动，仍绑定原接收者；Mary 离开后的官方后续边界标记为 pending。"
-          : "该访客受 My Dear Mary 约束：每个自己的回合必须避开两次声音，且不能主动丢弃或转交 Doll Mary。",
+      binding.maryLinkStatus === "stolen"
+        ? "Doll Mary 已被抢走，但 My Dear Mary 仍绑定原访客，每个自己的回合仍需完成两次真实避噪。"
+        : "该访客受 My Dear Mary 约束：每个自己的回合必须避开两次声音，且不能主动丢弃或转交 Doll Mary。",
   };
 }
 
@@ -3791,32 +3789,30 @@ export function markP08MaryMoved(story: StoryState): void {
   if (!binding || binding.status !== "active") {
     return;
   }
-  binding.maryLinkStatus = "moved-pending";
+  binding.maryLinkStatus = "stolen";
 }
 
 /**
  * 重新核对 P08 接收者是否仍存活、是否仍持有 Mary。
- * 死亡清理把卡牌实体位置置为 pending，不推测它返回箱女手牌。
+ * 接收者死亡或转 Hakobito 时绑定结束，返回 true 供房间层把唯一
+ * P08 放回箱女手牌；lastP08Interrupt 不由本函数清除。
  */
 export function reconcileP08Binding(
   story: StoryState,
   aliveVisitorIds: readonly string[],
-): void {
+): boolean {
   const binding = story.p08Binding;
   if (!binding) {
-    return;
+    return false;
   }
   if (!aliveVisitorIds.includes(binding.recipientPlayerId)) {
-    binding.status = "pending";
-    binding.cardLocation = "pending";
-    binding.maryLinkStatus = "removed-pending";
-    return;
+    story.p08Binding = null;
+    return true;
   }
-  binding.status = "active";
-  binding.cardLocation = "recipient";
   if (hasCarried(story, binding.recipientPlayerId, DOLL_MARY_TILE_ID)) {
     binding.maryLinkStatus = "held";
   }
+  return false;
 }
 
 /** 展示不改变所有权；给予、取得与丢弃统一经过此 P08 Mary 中央保护。 */
@@ -3828,7 +3824,8 @@ export function canVisitorRelinquishTile(
   return !(
     tileId === DOLL_MARY_TILE_ID &&
     story.p08Binding?.status === "active" &&
-    story.p08Binding.recipientPlayerId === playerId
+    story.p08Binding.recipientPlayerId === playerId &&
+    hasCarried(story, playerId, DOLL_MARY_TILE_ID)
   );
 }
 

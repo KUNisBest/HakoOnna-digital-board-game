@@ -98,6 +98,7 @@ import {
   p10StateView,
   publicPowerTableView,
   publicScreamView,
+  returnP08BindingToHand,
   setP04PreviewRoom,
   screamPower,
   setPowerCard,
@@ -756,6 +757,7 @@ export class RoomManager {
 
       const nextBoard = structuredClone(room.board);
       const nextStory = structuredClone(room.story);
+      const nextPowers = structuredClone(room.powers);
       const plan = planDangerousItemUse(
         nextBoard,
         nextStory,
@@ -781,6 +783,7 @@ export class RoomManager {
           nextGame,
           nextBoard,
           nextStory,
+          nextPowers,
           playerId,
           action.shadowId,
         );
@@ -794,6 +797,7 @@ export class RoomManager {
 
       Object.assign(room.board, nextBoard);
       Object.assign(room.story, nextStory);
+      Object.assign(room.powers, nextPowers);
       room.game = nextGame;
       if (nextGame.phase !== "VISITOR_MAIN_ACTION") {
         resetPeekState(room.story);
@@ -2545,6 +2549,7 @@ export class RoomManager {
       !room.game ||
       !room.board ||
       !room.story ||
+      !room.powers ||
       victimIds.length === 0
     ) {
       return;
@@ -2558,6 +2563,7 @@ export class RoomManager {
     const nextGame = structuredClone(room.game);
     const nextBoard = structuredClone(room.board);
     const nextStory = structuredClone(room.story);
+    const nextPowers = structuredClone(room.powers);
     const deaths: Array<{
       playerId: string;
       playerName: string;
@@ -2602,7 +2608,9 @@ export class RoomManager {
     }
     nextBoard.mainActionUsed = false;
     const game = eliminateVisitors(nextGame, victims);
-    reconcileP08Binding(nextStory, game.visitorOrder);
+    if (reconcileP08Binding(nextStory, game.visitorOrder)) {
+      Object.assign(nextPowers, returnP08BindingToHand(nextPowers));
+    }
     reconcileWalkieCheckIns(nextStory, {
       aliveVisitorIds: game.visitorOrder,
       canRemainAvailable:
@@ -2610,6 +2618,7 @@ export class RoomManager {
     });
     Object.assign(room.board, nextBoard);
     Object.assign(room.story, nextStory);
+    Object.assign(room.powers, nextPowers);
     room.game = game;
     room.board.mainActionUsed = false;
     for (const death of deaths) {
@@ -3463,6 +3472,7 @@ export class RoomManager {
     const nextBoard = structuredClone(room.board);
     const nextStory = structuredClone(room.story);
     const nextGame = structuredClone(room.game);
+    const nextPowers = structuredClone(room.powers);
     const p10MoveRoomIds =
       room.powers.p10State.status === "active"
         ? movesTowardRoom(
@@ -3527,6 +3537,7 @@ export class RoomManager {
         nextGame,
         nextBoard,
         nextStory,
+        nextPowers,
         playerId,
         hakoShadowId,
       );
@@ -3540,6 +3551,7 @@ export class RoomManager {
       player.role = "hakobito";
       Object.assign(room.board, nextBoard);
       Object.assign(room.story, nextStory);
+      Object.assign(room.powers, nextPowers);
       room.game = death.game;
       room.board.mainActionUsed = false;
       room.revision += 1;
@@ -3677,6 +3689,7 @@ export class RoomManager {
         nextGame,
         nextBoard,
         nextStory,
+        nextPowers,
         playerId,
         hakoShadowId,
       );
@@ -3713,6 +3726,7 @@ export class RoomManager {
       player.role = "hakobito";
       Object.assign(room.board, nextBoard);
       Object.assign(room.story, nextStory);
+      Object.assign(room.powers, nextPowers);
       room.game = death.game;
       room.board.mainActionUsed = false;
       room.revision += 1;
@@ -3883,6 +3897,7 @@ export class RoomManager {
         nextGame,
         nextBoard,
         nextStory,
+        nextPowers,
         playerId,
         hakoShadowId,
       );
@@ -4369,6 +4384,9 @@ export class RoomManager {
     if (!room.game || !room.board || !room.story) {
       throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
     }
+    if (!room.powers) {
+      throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
+    }
     const pending = room.story.pendingInfraredReward;
     if (!pending || pending.playerId !== playerId) {
       throw new RuleError(
@@ -4656,6 +4674,7 @@ export class RoomManager {
           nextGame,
           nextBoard,
           nextStory,
+          nextPowers,
           intent.playerId,
           result.enemyTileIds.length > 0 || !sameRoomV13DiaryDeath
             ? action.shadowId
@@ -4674,6 +4693,7 @@ export class RoomManager {
       }
       Object.assign(room.board, nextBoard);
       Object.assign(room.story, nextStory);
+      Object.assign(room.powers, nextPowers);
       room.game = nextGame;
       room.revision += 1;
       room.processedActions[actionId] = signature;
@@ -4741,6 +4761,7 @@ export class RoomManager {
         nextGame,
         nextBoard,
         nextStory,
+        nextPowers,
         intent.playerId,
         action.shadowId,
       );
@@ -4752,6 +4773,7 @@ export class RoomManager {
     }
     Object.assign(room.board, nextBoard);
     Object.assign(room.story, nextStory);
+    Object.assign(room.powers, nextPowers);
     room.game = nextGame;
     room.revision += 1;
     room.processedActions[actionId] = signature;
@@ -4889,7 +4911,9 @@ export class RoomManager {
     resolveP07Steal(nextStory, action.actionId, selection);
     markInterruptOriginalActionCancelled(nextStory);
     recordPowerInterrupt(nextStory, "P07", action.actionId);
-    reconcileP08Binding(nextStory, nextGame.visitorOrder);
+    if (reconcileP08Binding(nextStory, nextGame.visitorOrder)) {
+      Object.assign(nextPowers, returnP08BindingToHand(nextPowers));
+    }
     reconcileWalkieCheckIns(nextStory, {
       aliveVisitorIds: nextGame.visitorOrder,
       canRemainAvailable: true,
@@ -5028,25 +5052,27 @@ export class RoomManager {
         "The Phone Rings 只能在访客成功避噪、公开声明主动作后的中断窗口使用。",
       );
     }
-    if (this.#visitorAlreadyInLivingRoom(room)) {
-      throw new RuleError(
-        "P10_ARRIVAL_TIMING_PENDING",
-        "P10 激活前已有存活访客位于 Living Room；官方未明确此时是否立即满足到达条件，本次不消耗 P10。",
-      );
-    }
-
     const nextStory = structuredClone(room.story);
-    const nextPowers = structuredClone(room.powers);
+    let nextPowers = structuredClone(room.powers);
     const nextGame = structuredClone(room.game);
     const nextBoard = structuredClone(room.board);
-    Object.assign(
+    nextPowers = activateP10Interrupt(
       nextPowers,
-      activateP10Interrupt(
-        nextPowers,
-        playerId,
-        nextGame.visitorTurnId,
-      ),
+      playerId,
+      nextGame.visitorTurnId,
     );
+    const arrivalPlayerId =
+      nextGame.visitorOrder.find(
+        (visitorId) =>
+          nextBoard.positions[visitorId] === "living-room",
+      ) ?? null;
+    if (arrivalPlayerId) {
+      nextPowers = completeP10ThePhoneRings(
+        nextPowers,
+        arrivalPlayerId,
+        true,
+      );
+    }
     recordPowerInterrupt(nextStory, "P10", actionId);
     markInterruptOriginalActionCancelled(nextStory);
 
@@ -5058,10 +5084,18 @@ export class RoomManager {
     room.revision += 1;
     room.processedActions[actionId] = signature;
     this.#appendLog(room, "箱女使用了 The Phone Rings。");
-    this.#appendLog(
-      room,
-      "所有存活访客必须在本回合向 Living Room 合法移动；该 Power 本局已经消耗。",
-    );
+    if (arrivalPlayerId) {
+      const arrivalPlayer = this.#requirePlayer(room, arrivalPlayerId);
+      this.#appendLog(
+        room,
+        `The Phone Rings 激活时已有人到达：${arrivalPlayer.displayName} 已位于 Living Room，效果立即 complete；原声明行动取消，当前访客恢复普通主动作。`,
+      );
+    } else {
+      this.#appendLog(
+        room,
+        "所有存活访客必须在本回合向 Living Room 合法移动；该 Power 本局已经消耗。",
+      );
+    }
     this.#touch(room);
   }
 
@@ -5073,7 +5107,7 @@ export class RoomManager {
     actionId: string,
     signature: string,
   ): void {
-    if (!room.game || !room.board || !room.story) {
+    if (!room.game || !room.board || !room.story || !room.powers) {
       throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
     }
     if (room.game.phase !== "FORCED_PEEK") {
@@ -5178,6 +5212,7 @@ export class RoomManager {
     });
     this.#settlePeekChain(nextStory, actionId);
     let nextGame = structuredClone(room.game);
+    const nextPowers = structuredClone(room.powers);
     let deathDiscarded: StoryTileSnapshot[] = [];
     let deathDiscardedVisitorItemCards: VisitorItemCardSnapshot[] = [];
     if (result.visitorDied) {
@@ -5185,6 +5220,7 @@ export class RoomManager {
         nextGame,
         nextBoard,
         nextStory,
+        nextPowers,
         playerId,
         result.enemyTileIds.length > 0 || !sameRoomV13DiaryDeath
           ? shadowId
@@ -5203,6 +5239,7 @@ export class RoomManager {
     }
     Object.assign(room.board, nextBoard);
     Object.assign(room.story, nextStory);
+    Object.assign(room.powers, nextPowers);
     room.game = nextGame;
     room.revision += 1;
     room.processedActions[actionId] = signature;
@@ -5746,22 +5783,11 @@ export class RoomManager {
       room.game.phase !== "P06_INTERRUPT_WINDOW" ||
       room.story.visitorActionIntent?.status !== "interrupt-window" ||
       !isP10Set(room.powers) ||
-      room.powers.p10State.usedThisGame ||
-      this.#visitorAlreadyInLivingRoom(room)
+      room.powers.p10State.usedThisGame
     ) {
       return false;
     }
     return true;
-  }
-
-  #visitorAlreadyInLivingRoom(room: RoomRecord): boolean {
-    if (!room.game || !room.board) {
-      return false;
-    }
-    return room.game.visitorOrder.some(
-      (visitorId) =>
-        room.board?.positions[visitorId] === "living-room",
-    );
   }
 
   /**
@@ -5770,7 +5796,7 @@ export class RoomManager {
    * 箱女可继续使用，也可明确结束窗口。
    */
   #afterInterruptResolution(room: RoomRecord): void {
-    if (!room.game || !room.story) {
+    if (!room.game || !room.story || !room.powers) {
       return;
     }
     if (room.story.visitorActionIntent) {
@@ -5867,7 +5893,7 @@ export class RoomManager {
    * 仅由杂音引擎在真正切换到下一名访客时清零。
    */
   #syncP08NoiseRequirement(room: RoomRecord): void {
-    if (!room.game || !room.story) {
+    if (!room.game || !room.story || !room.powers) {
       return;
     }
     const currentVisitor =
@@ -5881,7 +5907,9 @@ export class RoomManager {
       active ? 2 : 1,
       true,
     );
-    reconcileP08Binding(room.story, room.game.visitorOrder);
+    if (reconcileP08Binding(room.story, room.game.visitorOrder)) {
+      Object.assign(room.powers, returnP08BindingToHand(room.powers));
+    }
   }
 
   #reconcileWalkieCheckIns(room: RoomRecord): void {
@@ -6413,6 +6441,7 @@ export class RoomManager {
 
     Object.assign(room.board, resolution.board);
     Object.assign(room.story, resolution.story);
+    Object.assign(room.powers, resolution.powers);
     room.game = resolution.game;
     room.board.mainActionUsed = false;
     resetPeekState(room.story);
@@ -6689,7 +6718,7 @@ export class RoomManager {
     playerId: string,
     deathShadowId: string,
   ): void {
-    if (!room.game || !room.board || !room.story) {
+    if (!room.game || !room.board || !room.story || !room.powers) {
       throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
     }
     const player = this.#requirePlayer(room, playerId);
@@ -6697,6 +6726,7 @@ export class RoomManager {
       room.game,
       room.board,
       room.story,
+      room.powers,
       playerId,
       deathShadowId,
     );
@@ -6730,6 +6760,7 @@ export class RoomManager {
     game: NoiseGameState,
     board: BoardState,
     story: StoryState,
+    powers: PowerState,
     playerId: string,
     deathShadowId: string,
   ): {
@@ -6754,7 +6785,9 @@ export class RoomManager {
     delete board.positions[playerId];
     board.mainActionUsed = false;
     const nextGame = eliminateVisitor(game, playerId);
-    reconcileP08Binding(story, nextGame.visitorOrder);
+    if (reconcileP08Binding(story, nextGame.visitorOrder)) {
+      Object.assign(powers, returnP08BindingToHand(powers));
+    }
     reconcileWalkieCheckIns(story, {
       aliveVisitorIds: nextGame.visitorOrder,
       canRemainAvailable:
@@ -6980,6 +7013,32 @@ export class RoomManager {
           "持久化放弃请求与存活访客集合不一致，已停止恢复。",
         );
       }
+      const p08 = room.story.p08Binding;
+      if (
+        p08 &&
+        (!room.game.visitorOrder.includes(p08.recipientPlayerId) ||
+          p08.status !== "active" ||
+          p08.cardLocation !== "recipient" ||
+          !["held", "stolen"].includes(p08.maryLinkStatus))
+      ) {
+        throw new RoomError(
+          "INVALID_PERSISTED_ROOM",
+          "持久化 P08 绑定与存活访客集合不一致，已停止恢复。",
+        );
+      }
+      const p10 = room.powers?.p10State;
+      if (
+        !p10 ||
+        (p10.status === "complete" &&
+          (p10.usedThisGame !== true ||
+            typeof p10.completedByPlayerId !== "string" ||
+            typeof p10.completedAtActivation !== "boolean"))
+      ) {
+        throw new RoomError(
+          "INVALID_PERSISTED_ROOM",
+          "持久化 The Phone Rings 完成状态不完整，已停止恢复。",
+        );
+      }
     }
   }
 
@@ -7178,14 +7237,15 @@ export class RoomManager {
       const canPeek =
         !isSetup &&
         canAct &&
-        ((room.game.phase === "VISITOR_MAIN_ACTION" && !intent) ||
-          (room.game.phase === "FORCED_PEEK" &&
-            forced?.status === "pending")) &&
-        !p10Active &&
         !pending &&
         !pendingSafe &&
         !replacementPending &&
-        !room.board.mainActionUsed;
+        !room.board.mainActionUsed &&
+        ((room.game.phase === "VISITOR_MAIN_ACTION" &&
+          !intent &&
+          !p10Active) ||
+          (room.game.phase === "FORCED_PEEK" &&
+            forced?.status === "pending"));
       if (game && canAct && room.game.phase === "P06_INTERRUPT_WINDOW") {
         if (viewer.role === "hako-onna") {
           game.allowedActions = [

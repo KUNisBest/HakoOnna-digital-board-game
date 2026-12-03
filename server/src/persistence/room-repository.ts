@@ -409,6 +409,12 @@ function parseState(
       roomCode,
     );
   }
+  assertP08AndP10State(
+    parsed.game,
+    parsed.story,
+    parsed.powers,
+    roomCode,
+  );
   return {
     visitorItemPoolMode: parsed.visitorItemPoolMode,
     game: parsed.game,
@@ -416,6 +422,134 @@ function parseState(
     story: parsed.story,
     powers: parsed.powers,
   };
+}
+
+function assertP08AndP10State(
+  game: unknown,
+  story: unknown,
+  powers: unknown,
+  roomCode: string,
+): void {
+  if (story !== null && isRecord(story)) {
+    const binding = story.p08Binding;
+    if (binding !== null) {
+      if (
+        !isRecord(binding) ||
+        typeof binding.recipientPlayerId !== "string" ||
+        binding.maryTileId !== "ST-ITEM-05" ||
+        binding.cardLocation !== "recipient" ||
+        binding.status !== "active" ||
+        binding.faceUp !== true ||
+        !["held", "stolen"].includes(String(binding.maryLinkStatus)) ||
+        typeof binding.assignedVisitorTurnId !== "string" ||
+        typeof binding.resolvedByActionId !== "string"
+      ) {
+        throw corrupt(roomCode, "p08Binding 新状态结构无效");
+      }
+      if (
+        isRecord(game) &&
+        Array.isArray(game.visitorOrder) &&
+        !game.visitorOrder.includes(binding.recipientPlayerId)
+      ) {
+        throw corrupt(
+          roomCode,
+          "p08Binding 仍绑定已死亡或已转 Hakobito 的接收者",
+        );
+      }
+      if (isRecord(powers)) {
+        const p08Copies = [
+          ...(Array.isArray(powers.hand) ? powers.hand : []),
+          ...(isRecord(powers.setPowers)
+            ? Object.values(powers.setPowers)
+            : []),
+          ...(Array.isArray(powers.outOfPlay)
+            ? powers.outOfPlay.flatMap((record) =>
+                isRecord(record) ? [record.cardId] : [],
+              )
+            : []),
+        ].filter((cardId) => cardId === "P08").length;
+        if (p08Copies > 0) {
+          throw corrupt(
+            roomCode,
+            "p08Binding 与箱女 P08 牌区同时存在，物理卡牌出现重复",
+          );
+        }
+      }
+    }
+
+    const interrupt = story.lastP08Interrupt;
+    if (interrupt !== null) {
+      if (
+        !isRecord(interrupt) ||
+        typeof interrupt.actionId !== "string" ||
+        !isRecord(interrupt.result) ||
+        interrupt.result.kind !== "P08_MY_DEAR_MARY" ||
+        interrupt.result.status !== "resolved" ||
+        !["bound", "nothing-happened"].includes(
+          String(interrupt.result.outcome),
+        ) ||
+        !["recipient", "hand"].includes(
+          String(interrupt.result.cardLocation),
+        ) ||
+        interrupt.result.originalActionCancelled !== false ||
+        !["resumed", "paused-for-required-noise"].includes(
+          String(interrupt.result.originalActionState),
+        )
+      ) {
+        throw corrupt(roomCode, "lastP08Interrupt 公开历史结构无效");
+      }
+    }
+  }
+
+  if (powers !== null) {
+    if (!isRecord(powers) || !isRecord(powers.p10State)) {
+      throw corrupt(roomCode, "powers.p10State 缺失");
+    }
+    const p10 = powers.p10State;
+    if (
+      p10.cardId !== "P10" ||
+      typeof p10.usedThisGame !== "boolean" ||
+      !["inactive", "active", "complete"].includes(String(p10.status)) ||
+      p10.targetRoomId !== "living-room" ||
+      typeof p10.completedAtActivation !== "boolean" ||
+      (p10.triggeredByPlayerId !== null &&
+        typeof p10.triggeredByPlayerId !== "string") ||
+      (p10.triggerTurnId !== null &&
+        typeof p10.triggerTurnId !== "string") ||
+      (p10.completedByPlayerId !== null &&
+        typeof p10.completedByPlayerId !== "string")
+    ) {
+      throw corrupt(roomCode, "p10State 结构无效");
+    }
+    if (p10.status === "inactive") {
+      if (
+        p10.usedThisGame !== false ||
+        p10.triggeredByPlayerId !== null ||
+        p10.triggerTurnId !== null ||
+        p10.completedByPlayerId !== null ||
+        p10.completedAtActivation !== false
+      ) {
+        throw corrupt(roomCode, "P10 inactive 状态字段不一致");
+      }
+    } else if (p10.status === "active") {
+      if (
+        p10.usedThisGame !== true ||
+        typeof p10.triggeredByPlayerId !== "string" ||
+        typeof p10.triggerTurnId !== "string" ||
+        p10.completedByPlayerId !== null ||
+        p10.completedAtActivation !== false
+      ) {
+        throw corrupt(roomCode, "P10 active 状态字段不一致");
+      }
+    } else if (
+      p10.usedThisGame !== true ||
+      typeof p10.triggeredByPlayerId !== "string" ||
+      typeof p10.triggerTurnId !== "string" ||
+      typeof p10.completedByPlayerId !== "string"
+    ) {
+      throw corrupt(roomCode, "P10 complete 状态字段不完整");
+    }
+  }
 }
 
 function checksumFor(payload: ChecksumPayload): string {

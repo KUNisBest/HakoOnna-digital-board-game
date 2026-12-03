@@ -1849,7 +1849,223 @@ test("V13 same-room Diary death survives reconnect and SQLite restart", () => {
   }
 });
 
-test("state version 7 is rejected and its database file is preserved", () => {
+test("P10 activation-time completion survives reconnect and SQLite restart", () => {
+  const temporary = createTempDatabasePath();
+  let first: PersistentContext | null = null;
+  let second: PersistentContext | null = null;
+  try {
+    let boardState: BoardState | null = null;
+    let storyState: StoryState | null = null;
+    first = openPersistentManager(temporary.path, {
+      autoCompleteHakoStartSetup: true,
+      powerStateFactory: () => {
+        const powers = createPowerState({
+          shuffle: (values) => [...values],
+          initialHand: ["P10"],
+        });
+        powers.hand = [];
+        powers.setPowers = { left: "P10", right: null };
+        return powers;
+      },
+      storyStateFactory: (board) => {
+        boardState = board;
+        const story = createStoryState(board, {
+          shuffle: (values) => [...values],
+        });
+        storyState = story;
+        return story;
+      },
+    });
+    const players = createThreePlayers(first.rooms);
+    first.rooms.startGame("PERS26", players.host.session.playerId);
+    assert.ok(boardState !== null && storyState !== null);
+    const board = boardState as BoardState;
+    const story = storyState as StoryState;
+    const hostId = players.host.session.playerId;
+    const secondId = players.second.session.playerId;
+    board.positions[hostId] = "living-room";
+    board.positions[secondId] = "living-room";
+
+    first.rooms.performAction("PERS26", hostId, {
+      type: "noise.flip",
+      cardPosition: 0,
+      actionId: "p10-persist-main",
+    });
+    const targetRoomId = first.rooms.getSnapshot("PERS26", hostId).board
+      ?.availableMoves[0];
+    assert.ok(targetRoomId);
+    first.rooms.performAction("PERS26", hostId, {
+      type: "visitor.action.declare",
+      action: { type: "move", roomId: targetRoomId },
+      actionId: "p10-persist-declare",
+    });
+    const snapshot = first.rooms.performAction(
+      "PERS26",
+      players.hako.session.playerId,
+      {
+        type: "power.p10.interrupt",
+        actionId: "p10-persist-use",
+      },
+    ).snapshot;
+    assert.equal(snapshot.p10State?.status, "complete");
+    assert.equal(snapshot.p10State?.completedAtActivation, true);
+    assert.equal(snapshot.p10State?.completedByPlayerId, hostId);
+    first.rooms.close();
+    first = null;
+
+    second = openPersistentManager(temporary.path);
+    const reconnected = second.rooms.reconnect(
+      {
+        roomCode: "PERS26",
+        playerId: hostId,
+        reconnectToken: players.host.session.reconnectToken,
+      },
+      "p10-persist-reconnected",
+    ).snapshot;
+    assert.equal(reconnected.p10State?.status, "complete");
+    assert.equal(reconnected.p10State?.completedAtActivation, true);
+    assert.equal(reconnected.p10State?.completedByPlayerId, hostId);
+    assert.equal(reconnected.game?.phase, "VISITOR_MAIN_ACTION");
+    const duplicate = second.rooms.performAction("PERS26", players.hako.session.playerId, {
+      type: "power.p10.interrupt",
+      actionId: "p10-persist-use",
+    });
+    assert.equal(duplicate.duplicate, true);
+  } finally {
+    first?.rooms.close();
+    second?.rooms.close();
+    rmSync(temporary.directory, { recursive: true, force: true });
+  }
+});
+
+test("P08 recipient death and returned-card state survive SQLite restart", () => {
+  const temporary = createTempDatabasePath();
+  let first: PersistentContext | null = null;
+  let second: PersistentContext | null = null;
+  try {
+    let boardState: BoardState | null = null;
+    let storyState: StoryState | null = null;
+    first = openPersistentManager(temporary.path, {
+      autoCompleteHakoStartSetup: true,
+      powerStateFactory: () => {
+        const powers = createPowerState({
+          shuffle: (values) => [...values],
+          initialHand: ["P08"],
+        });
+        powers.hand = [];
+        powers.setPowers = { left: "P08", right: null };
+        return powers;
+      },
+      storyStateFactory: (board) => {
+        boardState = board;
+        const story = createStoryState(board, {
+          shuffle: (values) => [...values],
+        });
+        storyState = story;
+        return story;
+      },
+    });
+    const players = createThreePlayers(first.rooms);
+    first.rooms.startGame("PERS26", players.host.session.playerId);
+    assert.ok(boardState !== null && storyState !== null);
+    const board = boardState as BoardState;
+    const story = storyState as StoryState;
+    const hostId = players.host.session.playerId;
+    detachStoryTile(story, "ST-ITEM-05");
+    story.carried[hostId] = ["ST-ITEM-05"];
+
+    first.rooms.performAction("PERS26", hostId, {
+      type: "noise.flip",
+      cardPosition: 0,
+      actionId: "p08-persist-main",
+    });
+    const targetRoomId = first.rooms.getSnapshot("PERS26", hostId).board
+      ?.availableMoves[0];
+    assert.ok(targetRoomId);
+    first.rooms.performAction("PERS26", hostId, {
+      type: "visitor.action.declare",
+      action: { type: "move", roomId: targetRoomId },
+      actionId: "p08-persist-declare",
+    });
+    first.rooms.performAction("PERS26", players.hako.session.playerId, {
+      type: "power.p08.interrupt",
+      actionId: "p08-persist-bind",
+    });
+    first.rooms.performAction("PERS26", hostId, {
+      type: "noise.flip",
+      cardPosition: 1,
+      actionId: "p08-persist-second-noise",
+    });
+
+    const currentRoomId = board.positions[hostId];
+    assert.ok(currentRoomId);
+    const shadow = board.shadowSlots.find(
+      (slot) => slot.roomId === currentRoomId,
+    );
+    assert.ok(shadow);
+    detachStoryTile(story, "ST-HAKO-01");
+    story.slots[shadow.shadowId] = ["ST-HAKO-01"];
+    story.hakoShadowId = shadow.shadowId;
+    board.hakoRoomId = currentRoomId;
+
+    first.rooms.performAction("PERS26", hostId, {
+      type: "visitor.action.declare",
+      action: { type: "peek", shadowId: shadow.shadowId },
+      actionId: "p08-persist-peek",
+    });
+    first.rooms.performAction("PERS26", players.hako.session.playerId, {
+      type: "power.p06.decline",
+      actionId: "p08-persist-decline",
+    });
+    const death = first.rooms.performAction("PERS26", hostId, {
+      type: "visitor.action.resolve",
+      actionId: "p08-persist-death",
+    }).snapshot;
+    assert.equal(death.p08Binding, null);
+    assert.ok(death.lastP08Interrupt);
+    first.rooms.close();
+    first = null;
+
+    second = openPersistentManager(temporary.path);
+    const restoredRoom = second.repository
+      .loadRooms()
+      .find((room) => room.code === "PERS26");
+    assert.ok(restoredRoom?.powers);
+    assert.equal(
+      restoredRoom.powers.hand.filter((cardId) => cardId === "P08").length,
+      1,
+    );
+    assert.equal(restoredRoom.story?.p08Binding, null);
+    const hako = second.rooms.reconnect(
+      {
+        roomCode: "PERS26",
+        playerId: players.hako.session.playerId,
+        reconnectToken: players.hako.session.reconnectToken,
+      },
+      "p08-persist-reconnected-hako",
+    ).snapshot;
+    assert.equal(hako.p08Binding, null);
+    const formerRecipient = second.rooms.reconnect(
+      {
+        roomCode: "PERS26",
+        playerId: hostId,
+        reconnectToken: players.host.session.reconnectToken,
+      },
+      "p08-persist-reconnected-host",
+    ).snapshot;
+    assert.ok(formerRecipient.lastP08Interrupt);
+    assert.equal(
+      formerRecipient.lastP08Interrupt?.recipientPlayerId,
+      hostId,
+    );
+  } finally {
+    first?.rooms.close();
+    second?.rooms.close();
+    rmSync(temporary.directory, { recursive: true, force: true });
+  }
+});
+
+test("state version 8 is rejected and its database file is preserved", () => {
   const temporary = createTempDatabasePath();
   let first: PersistentContext | null = null;
   try {
@@ -1862,19 +2078,19 @@ test("state version 7 is rejected and its database file is preserved", () => {
 
     const raw = new Database(temporary.path);
     raw
-      .prepare("UPDATE rooms SET state_version = 7 WHERE code = ?")
+      .prepare("UPDATE rooms SET state_version = 8 WHERE code = ?")
       .run("PERS26");
     raw.close();
 
     assert.throws(
       () => openPersistentManager(temporary.path),
-      /状态版本 7 不受当前服务端支持/,
+      /状态版本 8 不受当前服务端支持/,
     );
     const verify = new Database(temporary.path, { readonly: true });
     const row = verify
       .prepare("SELECT state_version FROM rooms WHERE code = ?")
       .get("PERS26") as { state_version: number };
-    assert.equal(row.state_version, 7);
+    assert.equal(row.state_version, 8);
     verify.close();
   } finally {
     first?.rooms.close();

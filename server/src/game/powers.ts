@@ -85,6 +85,8 @@ export interface P10State {
   triggerTurnId: string | null;
   targetRoomId: "living-room";
   completedByPlayerId: string | null;
+  /** 私人房规：激活瞬间已有存活访客位于 Living Room。 */
+  completedAtActivation: boolean;
 }
 
 export interface PendingP04Effect {
@@ -347,6 +349,7 @@ export function createPowerState(
       triggerTurnId: null,
       targetRoomId: "living-room",
       completedByPlayerId: null,
+      completedAtActivation: false,
     },
   };
 }
@@ -923,6 +926,7 @@ export function activateP10Interrupt(
       triggeredByPlayerId,
       triggerTurnId,
       completedByPlayerId: null,
+      completedAtActivation: false,
     },
   };
 }
@@ -930,6 +934,7 @@ export function activateP10Interrupt(
 export function completeP10ThePhoneRings(
   state: PowerState,
   completedByPlayerId: string,
+  completedAtActivation = false,
 ): PowerState {
   if (state.p10State.status !== "active") {
     throw new RuleError(
@@ -943,6 +948,7 @@ export function completeP10ThePhoneRings(
       ...state.p10State,
       status: "complete",
       completedByPlayerId,
+      completedAtActivation,
     },
   };
 }
@@ -953,6 +959,36 @@ export function completeP10ThePhoneRings(
  */
 export function grantP08Interrupt(state: PowerState): PowerState {
   return consumeInterruptPower(state, "P08", false);
+}
+
+/**
+ * P08 接收者死亡或转为 Hakobito 后，卡牌返回箱女手牌。
+ * 调用方只在绑定存在且死亡清理成功时调用；该函数仍保持幂等，
+ * 并拒绝同一 Power 已处于其他状态区域时伪造第二份副本。
+ */
+export function returnP08BindingToHand(state: PowerState): PowerState {
+  const handCopies = state.hand.filter((cardId) => cardId === "P08").length;
+  const setCopies = Object.values(state.setPowers).filter(
+    (cardId) => cardId === "P08",
+  ).length;
+  const outOfPlayCopies = state.outOfPlay.filter(
+    (record) => record.cardId === "P08",
+  ).length;
+  if (handCopies > 1 || setCopies > 0 || outOfPlayCopies > 0) {
+    throw new RuleError(
+      "P08_DUPLICATE_STATE",
+      "My Dear Mary 已存在于其他牌区，不能伪造第二份返回手牌的副本。",
+    );
+  }
+  if (handCopies === 1) {
+    return state;
+  }
+  const next = {
+    ...state,
+    hand: [...state.hand, "P08"],
+  };
+  assertUniquePowerState(next);
+  return next;
 }
 
 function activateInterruptPower(
@@ -1130,12 +1166,15 @@ export function p10StateView(state: PowerState): P10StateView {
     targetRoomId: "living-room",
     targetRoomName: "Living Room",
     completedByPlayerId: p10.completedByPlayerId,
+    completedAtActivation: p10.completedAtActivation,
     message:
       p10.status === "inactive"
         ? "The Phone Rings 本局尚未使用。"
         : p10.status === "active"
           ? "The Phone Rings 正在生效。所有存活访客在自己的回合只能向 Living Room 合法移动，杂音步骤不受影响。"
-          : "已有访客进入 Living Room，The Phone Rings 效果结束；本局不能再次使用。",
+          : p10.completedAtActivation
+            ? "The Phone Rings 激活时已有人到达 Living Room，效果立即完成；本局不能再次使用。"
+            : "已有访客进入 Living Room，The Phone Rings 效果结束；本局不能再次使用。",
   };
 }
 

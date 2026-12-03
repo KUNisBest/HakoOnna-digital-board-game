@@ -570,6 +570,12 @@ test("P10 completion is distinct from one-time activation", () => {
   assert.equal(complete.p10State.status, "complete");
   assert.equal(complete.p10State.usedThisGame, true);
   assert.equal(complete.p10State.completedByPlayerId, "visitor-2");
+  assert.equal(complete.p10State.completedAtActivation, false);
+  assert.equal(
+    completeP10ThePhoneRings(active, "visitor-2", true).p10State
+      .completedAtActivation,
+    true,
+  );
   assert.throws(
     () => completeP10ThePhoneRings(complete, "visitor-3"),
     ruleError("P10_NOT_ACTIVE"),

@@ -649,12 +649,13 @@ export interface P08BindingView {
   officialName: "My Dear Mary";
   recipientPlayerId: string;
   maryTileId: "ST-ITEM-05";
-  cardLocation: "recipient" | "pending";
-  status: "active" | "pending";
+  cardLocation: "recipient";
+  status: "active";
   faceUp: true;
   requiredNoiseSuccesses: 2;
   completedNoiseSuccesses: number;
-  maryLinkStatus: "held" | "moved-pending" | "removed-pending";
+  /** held 表示仍在原接收者手中；stolen 表示已被 P07 抢离但绑定继续。 */
+  maryLinkStatus: "held" | "stolen";
   assignedVisitorTurnId: string;
   message: string;
 }
@@ -683,6 +684,7 @@ export interface P10StateView {
   targetRoomId: "living-room";
   targetRoomName: "Living Room";
   completedByPlayerId: string | null;
+  completedAtActivation: boolean;
   message: string;
 }
 

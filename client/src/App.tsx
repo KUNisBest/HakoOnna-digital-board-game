@@ -3300,8 +3300,8 @@ function P08StatusPanel({
           <small> / {binding.requiredNoiseSuccesses}</small>
         </strong>
         <em>
-          {binding.status === "pending"
-            ? "卡牌位置 pending"
+          {binding.maryLinkStatus === "stolen"
+            ? "Mary 已被抢走，双避噪仍继续"
             : isRecipient
               ? "Doll Mary 已锁定"
               : isCurrent
@@ -3375,6 +3375,8 @@ function P10StatusPanel({
         <h3>
           {state.status === "active"
             ? "所有访客必须向 Living Room 移动"
+            : state.completedAtActivation
+              ? "激活时已有人到达 Living Room"
             : `${completedBy?.displayName ?? "一名访客"}到达 Living Room`}
         </h3>
         <p>{state.message}</p>

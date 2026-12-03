@@ -6,6 +6,7 @@ import type {
 
 import { roomName, type BoardState } from "./board.ts";
 import {
+  returnP08BindingToHand,
   unlockedPowerIdsFromDiary,
   type PowerState,
 } from "./powers.ts";
@@ -41,6 +42,7 @@ export interface P05InterruptResolution {
   game: NoiseGameState;
   board: BoardState;
   story: StoryState;
+  powers: PowerState;
   result: PowerInterruptResultView;
   victimPlayerIds: string[];
 }
@@ -68,6 +70,7 @@ export function resolveP05PowerInterrupt(args: {
   const nextGame = structuredClone(game);
   const nextBoard = structuredClone(args.board);
   const nextStory = structuredClone(args.story);
+  let nextPowers = structuredClone(args.powers);
   const plan = createP05Plan(
     nextBoard,
     nextStory,
@@ -120,7 +123,9 @@ export function resolveP05PowerInterrupt(args: {
           plan.victims.map((victim) => victim.playerId),
         )
       : nextGame;
-  reconcileP08Binding(nextStory, resolvedGame.visitorOrder);
+  if (reconcileP08Binding(nextStory, resolvedGame.visitorOrder)) {
+    nextPowers = returnP08BindingToHand(nextPowers);
+  }
   const result: PowerInterruptResultView = {
     kind: "P05_IMMEDIATELY_BEHIND_YOU",
     officialName: "I'm Behind You",
@@ -150,6 +155,7 @@ export function resolveP05PowerInterrupt(args: {
     game: resolvedGame,
     board: nextBoard,
     story: nextStory,
+    powers: nextPowers,
     result,
     victimPlayerIds: result.victimPlayerIds,
   };

@@ -4,6 +4,7 @@ import test from "node:test";
 import type { GameActionPayload } from "@hako/shared";
 
 import {
+  availableMoves,
   movesTowardRoom,
   type BoardState,
 } from "../game/board.ts";
@@ -19,7 +20,6 @@ import { RuleError } from "../rules/noise.ts";
 import { RoomManager } from "./room-manager.ts";
 
 const MARY = "ST-ITEM-05";
-const HALL_DIARY = "ST-DIARY-01";
 
 function ruleError(code: string) {
   return (error: unknown) =>
@@ -504,8 +504,10 @@ test("P10 and P06 chain, then retain the forced Peek action", () => {
     .getBoard()
     .shadowSlots.find((slot) => slot.roomId === "1f-hall");
   assert.ok(hall);
-  removeTile(context.getStory(), HALL_DIARY);
-  context.getStory().slots[hall.shadowId] = [HALL_DIARY];
+  const emptyTileId = context.getStory().emptyTileIds.pop();
+  assert.ok(emptyTileId);
+  removeTile(context.getStory(), emptyTileId);
+  context.getStory().slots[hall.shadowId] = [emptyTileId];
   enterMainAction(context);
   declareFirstMove(context, "p06-chain");
   const afterP10 = useP10(context).snapshot;
@@ -523,6 +525,12 @@ test("P10 and P06 chain, then retain the forced Peek action", () => {
   assert.equal(afterP06.game?.phase, "FORCED_PEEK");
   assert.equal(afterP06.forcedPeek?.status, "pending");
   assert.equal(afterP06.p10State?.status, "active");
+  assert.equal(
+    context.rooms.getSnapshot("PTEN24", hostId).board?.shadows.find(
+      (shadow) => shadow.shadowId === hall.shadowId,
+    )?.selectable,
+    true,
+  );
   assert.deepEqual(
     afterP06.interruptChain.map((entry) => entry.cardId),
     ["P10", "P06"],
@@ -530,6 +538,119 @@ test("P10 and P06 chain, then retain the forced Peek action", () => {
   assert.equal(
     context.getBoard().positions[hostId],
     "1f-hall",
+  );
+  const forced = context.rooms.performAction(
+    "PTEN24",
+    hostId,
+    {
+      type: "power.p06.peek",
+      shadowId: hall.shadowId,
+      actionId: "p10-p06-forced-complete",
+    },
+  ).snapshot;
+  assert.equal(forced.game?.phase, "FORCED_PEEK");
+  assert.equal(forced.forcedPeek?.status, "resolved");
+  assert.deepEqual(forced.game?.allowedActions, ["turn.endVisitor"]);
+  assert.equal(forced.p10State?.status, "active");
+});
+
+test("P06 first and P10 second keep the forced Peek, then apply P10 to the next visitor", () => {
+  const context = createP10Room({ setCards: ["P06", "P10"] });
+  const hostId = context.host.session.playerId;
+  const secondId = context.second.session.playerId;
+  const hall = context
+    .getBoard()
+    .shadowSlots.find((slot) => slot.roomId === "1f-hall");
+  assert.ok(hall);
+  const emptyTileId = context.getStory().emptyTileIds.pop();
+  assert.ok(emptyTileId);
+  removeTile(context.getStory(), emptyTileId);
+  context.getStory().slots[hall.shadowId] = [emptyTileId];
+  enterMainAction(context, "p06-p10");
+  declareFirstMove(context, "p06-p10");
+
+  const afterP06 = context.rooms.performAction(
+    "PTEN24",
+    context.hako.session.playerId,
+    {
+      type: "power.p06.interrupt",
+      actionId: "p10-after-p06",
+    },
+  ).snapshot;
+  assert.equal(afterP06.game?.phase, "P06_INTERRUPT_WINDOW");
+  assert.ok(afterP06.game?.allowedActions.includes("power.p10.interrupt"));
+
+  const afterP10 = useP10(context, "p10-after-p06-use").snapshot;
+  assert.equal(afterP10.game?.phase, "FORCED_PEEK");
+  assert.equal(afterP10.p10State?.status, "active");
+  assert.equal(
+    context.rooms.getSnapshot("PTEN24", hostId).board?.shadows.find(
+      (shadow) => shadow.shadowId === hall.shadowId,
+    )?.selectable,
+    true,
+  );
+  assert.deepEqual(
+    afterP10.interruptChain.map((entry) => entry.cardId),
+    ["P06", "P10"],
+  );
+
+  const forced = context.rooms.performAction(
+    "PTEN24",
+    hostId,
+    {
+      type: "power.p06.peek",
+      shadowId: hall.shadowId,
+      actionId: "p10-forced-after-p06",
+    },
+  ).snapshot;
+  assert.equal(forced.game?.phase, "FORCED_PEEK");
+  assert.equal(forced.forcedPeek?.status, "resolved");
+  assert.deepEqual(forced.game?.allowedActions, ["turn.endVisitor"]);
+  assert.equal(forced.p10State?.status, "active");
+  assert.ok(context.getPowers().hand.includes("P06"));
+  assert.ok(context.getPowers().hand.includes("P10"));
+  assert.deepEqual(context.getPowers().setPowers, {
+    left: null,
+    right: null,
+  });
+
+  context.rooms.performAction("PTEN24", hostId, {
+    type: "turn.endVisitor",
+    actionId: "p10-p06-host-end",
+  });
+  const nextVisitor = context.rooms.getSnapshot("PTEN24", secondId);
+  assert.equal(nextVisitor.game?.phase, "VISITOR_NOISE_STEP");
+  context.rooms.performAction("PTEN24", secondId, {
+    type: "noise.flip",
+    cardPosition: 1,
+    actionId: "p10-p06-next-noise",
+  });
+  const nextMain = context.rooms.getSnapshot("PTEN24", secondId);
+  assert.equal(nextMain.game?.phase, "VISITOR_MAIN_ACTION");
+  assert.deepEqual(
+    nextMain.board?.availableMoves,
+    movesTowardRoom(
+      context.getBoard(),
+      context.getBoard().positions[secondId] ?? "",
+      "living-room",
+    ),
+  );
+  const shadow = context
+    .getBoard()
+    .shadowSlots.find(
+      (slot) =>
+        slot.roomId === context.getBoard().positions[secondId] &&
+        (context.getStory().slots[slot.shadowId]?.length ?? 0) > 0,
+    );
+  assert.ok(shadow);
+  assert.throws(
+    () =>
+      context.rooms.performAction("PTEN24", secondId, {
+        type: "visitor.action.declare",
+        action: { type: "peek", shadowId: shadow.shadowId },
+        actionId: "p10-p06-next-peek",
+      }),
+    ruleError("P10_MOVE_ONLY"),
   );
 });
 
@@ -579,7 +700,110 @@ test("P10 and P08 chain without discarding the extra-noise requirement", () => {
   assert.equal(secondNoise.p10State?.status, "active");
 });
 
-test("P10 rejects invalid users, timing, and the already-in-Living-Room boundary atomically", () => {
+test("P10 completes immediately when visitors are already in Living Room and restores normal actions", () => {
+  const context = createP10Room();
+  const hostId = context.host.session.playerId;
+  const secondId = context.second.session.playerId;
+  context.getBoard().positions[hostId] = "living-room";
+  context.getBoard().positions[secondId] = "living-room";
+  const livingRoomShadow = context
+    .getBoard()
+    .shadowSlots.find((slot) => slot.roomId === "living-room");
+  assert.ok(livingRoomShadow);
+  removeTile(context.getStory(), "ST-DIARY-02");
+  context.getStory().slots[livingRoomShadow.shadowId] = ["ST-DIARY-02"];
+
+  enterMainAction(context, "already-arrived");
+  const targetRoomId = context.rooms.getSnapshot("PTEN24", hostId).board
+    ?.availableMoves[0];
+  assert.ok(targetRoomId);
+  declare(context, { type: "move", roomId: targetRoomId }, "already-arrived");
+  const completed = useP10(
+    context,
+    "p10-already-arrived",
+  ).snapshot;
+
+  assert.equal(completed.game?.phase, "VISITOR_MAIN_ACTION");
+  assert.equal(completed.visitorAction, null);
+  assert.equal(completed.board?.mainActionUsed, false);
+  assert.equal(completed.p10State?.status, "complete");
+  assert.equal(completed.p10State?.usedThisGame, true);
+  assert.equal(completed.p10State?.completedAtActivation, true);
+  assert.equal(completed.p10State?.completedByPlayerId, hostId);
+  assert.ok(completed.p10State?.message.includes("激活时已有人到达"));
+  assert.ok(
+    completed.log.some((entry) =>
+      entry.includes("The Phone Rings 激活时已有人到达"),
+    ),
+  );
+  assert.ok(context.getPowers().hand.includes("P10"));
+  assert.deepEqual(context.getPowers().setPowers, {
+    left: null,
+    right: null,
+  });
+
+  const normalPeek = declare(
+    context,
+    { type: "peek", shadowId: livingRoomShadow.shadowId },
+    "already-arrived-normal-peek",
+  ).snapshot;
+  assert.equal(normalPeek.game?.phase, "P06_INTERRUPT_WINDOW");
+
+  const duplicate = useP10(context, "p10-already-arrived");
+  assert.equal(duplicate.duplicate, true);
+  assert.equal(duplicate.snapshot.revision, normalPeek.revision);
+  assert.equal(
+    context.rooms.getSnapshot("PTEN24", secondId).p10State
+      ?.completedByPlayerId,
+    hostId,
+  );
+});
+
+test("P10 completed at activation does not Move-lock a later visitor turn", () => {
+  const context = createP10Room();
+  const hostId = context.host.session.playerId;
+  const secondId = context.second.session.playerId;
+  context.getBoard().positions[hostId] = "living-room";
+  enterMainAction(context, "later-turn");
+  const originalTarget = context.rooms.getSnapshot("PTEN24", hostId).board
+    ?.availableMoves[0];
+  assert.ok(originalTarget);
+  declare(context, { type: "move", roomId: originalTarget }, "later-turn");
+  useP10(context, "p10-later-turn-use");
+  context.rooms.performAction("PTEN24", hostId, {
+    type: "turn.endVisitor",
+    actionId: "p10-later-turn-host-end",
+  });
+  context.rooms.performAction("PTEN24", secondId, {
+    type: "noise.flip",
+    cardPosition: 1,
+    actionId: "p10-later-turn-second-noise",
+  });
+  const second = context.rooms.getSnapshot("PTEN24", secondId);
+  const secondRoomId = context.getBoard().positions[secondId];
+  assert.ok(secondRoomId);
+  assert.deepEqual(
+    second.board?.availableMoves,
+    availableMoves(context.getBoard(), secondId),
+  );
+  const shadow = context
+    .getBoard()
+    .shadowSlots.find(
+      (slot) =>
+        slot.roomId === secondRoomId &&
+        (context.getStory().slots[slot.shadowId]?.length ?? 0) > 0,
+    );
+  assert.ok(shadow);
+  const declared = context.rooms.performAction("PTEN24", secondId, {
+    type: "visitor.action.declare",
+    action: { type: "peek", shadowId: shadow.shadowId },
+    actionId: "p10-later-turn-second-peek",
+  }).snapshot;
+  assert.equal(declared.game?.phase, "P06_INTERRUPT_WINDOW");
+  assert.equal(declared.p10State?.status, "complete");
+});
+
+test("P10 rejects invalid users and timing without consuming the card", () => {
   const missing = createP10Room({ setCards: [] });
   enterMainAction(missing, "missing");
   declareFirstMove(missing, "missing");
@@ -606,24 +830,6 @@ test("P10 rejects invalid users, timing, and the already-in-Living-Room boundary
   );
   assert.equal(foreign.getPowers().p10State.usedThisGame, false);
 
-  const boundary = createP10Room();
-  const hostId = boundary.host.session.playerId;
-  boundary.getBoard().positions[hostId] = "living-room";
-  enterMainAction(boundary, "boundary");
-  const roomId = boundary.rooms.getSnapshot("PTEN24", hostId).board
-    ?.availableMoves[0];
-  assert.ok(roomId);
-  declare(
-    boundary,
-    { type: "move", roomId },
-    "boundary",
-  );
-  assert.throws(
-    () => useP10(boundary, "p10-boundary"),
-    ruleError("P10_ARRIVAL_TIMING_PENDING"),
-  );
-  assert.equal(boundary.getPowers().p10State.usedThisGame, false);
-  assert.equal(boundary.getPowers().setPowers.left, "P10");
 });
 
 test("P10 is unavailable before declaration or on a skipped turn without consuming the card", () => {
