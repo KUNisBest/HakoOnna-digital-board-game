@@ -1083,6 +1083,12 @@ export interface HakoTurnView {
   power: HakoPowerTurnView;
 }
 
+/** 箱女本人持续可见的私有栏信息；普通访客始终收到 null。 */
+export interface HakoPrivateView {
+  currentRoomId: string;
+  weaknessTile: StoryTileSnapshot;
+}
+
 export type HakobitoMovePreview = HakoMovePreview;
 
 export interface HakobitoTurnView {
@@ -1231,6 +1237,8 @@ export interface RoomSnapshot {
   freeAction: FreeActionAvailabilityView | null;
   /** 仅在箱女本人的 HAKO_TURN 中带有秘密位置和预览。 */
   hakoOnnaState: HakoTurnView | null;
+  /** 仅箱女本人可见的持续信息；访客快照始终为 null。 */
+  hakoPrivateInfo: HakoPrivateView | null;
   /** 仅发送给对应死亡玩家本人。 */
   hakobitoState: HakobitoTurnView | null;
   /** 公开桌面状态：不包含手牌、牌堆顺序或 Set Power 的卡牌 ID。 */

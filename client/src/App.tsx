@@ -49,7 +49,6 @@ import type {
   VisitorItemCardSnapshot,
   VisitorItemPoolMode,
   VisitorItemSetupView,
-  VisitorItemTableEntryView,
 } from "@hako/shared";
 
 import { mapTileAsset } from "./mapAssets.ts";
@@ -63,19 +62,29 @@ import {
   visitorPawnAssetFor,
 } from "./tableAssets.ts";
 import { UiIcon } from "./UiIcon.tsx";
+import { CardInspectDialog } from "./CardInspectDialog.tsx";
+import {
+  powerInspectContent,
+  storyTileInspectContent,
+  visitorItemInspectContent,
+} from "./cardInspectCopy.ts";
 import {
   p08BindingUiAsset,
   p08InterruptUiAsset,
   p10StatusUiAsset,
 } from "./uiAssets.ts";
-import { FreeActionsPanel } from "./FreeActionsPanel.tsx";
+import { GameSidebar } from "./GameSidebar.tsx";
+import {
+  powerInitialCandidateStatus,
+  powerSidebarStatus,
+} from "./gameSidebarModel.ts";
 import {
   ReplacementPanel,
   ReplacementStatusPanel,
 } from "./ReplacementPanel.tsx";
 import { SurrenderPanel } from "./SurrenderPanel.tsx";
-import { VisitorItemsPanel } from "./VisitorItemsPanel.tsx";
 import {
+  visiblePowerCardAsset,
   visitorItemCardAsset,
   visitorItemCardBackAsset,
 } from "./visitorItemAssets.ts";
@@ -105,11 +114,13 @@ export function App() {
   const [useForcedPeekGoggles, setUseForcedPeekGoggles] =
     useState(false);
   const [p07SheetOpen, setP07SheetOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [hakoStartPreview, setHakoStartPreview] =
     useState<HakoStartPreview | null>(null);
   const [p04Preview, setP04Preview] = useState<P04RoomPreview | null>(null);
   const sessionRef = useRef<ClientSession | null>(null);
   const boundSessionRef = useRef(false);
+  const sidebarToggleRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     const onSnapshot = (next: RoomSnapshot) => {
@@ -523,9 +534,6 @@ export function App() {
     : currentActor && !currentActor.connected
       ? "status-disconnected-waiting"
       : "status-waiting-for-player";
-  const nonItemTiles = snapshot.yourTiles.filter(
-    (tile) => tile.category !== "item",
-  );
   const safeAttemptShadowId = snapshot.safeAttempt?.shadowId ?? null;
   const canUseDangerous =
     Boolean(snapshot.you.canAct) &&
@@ -605,95 +613,43 @@ export function App() {
         />
       ) : game ? (
         <section className="game-layout">
-          <aside className="players-rail">
-            <p className="rail-title">在场者</p>
-            {snapshot.players.map((player) => (
-              <div
-                className={`player-row${
-                  player.playerId === game.actorId ||
-                  (game.phase === "HAKO_TURN" &&
-                    (player.role === "hako-onna" ||
-                      player.role === "hakobito"))
-                    ? " active"
-                    : ""
-                }`}
-                key={player.playerId}
-              >
-                <span className="presence-dot" data-online={player.connected} />
-                <div>
-                  <strong>{player.displayName}</strong>
-                  <small>
-                    {roleLabel(player.role)}
-                    {player.playerId === snapshot.you.playerId
-                      ? " · 你"
-                      : ""}
-                  </small>
-                </div>
-              </div>
-            ))}
-            <div className="rail-note">
-              <span>第 {game.noise.round} 轮</span>
-              <span>总和</span>
-              <strong>{game.noise.revealedTotal}</strong>
-            </div>
-            {snapshot.yourTiles.length > 0 ||
-            snapshot.yourVisitorItemCards.length > 0 ? (
-              <div className="carried-panel">
-                <p className="rail-title">你的持有 · 仅你可见</p>
-                {snapshot.yourVisitorItemCards.length > 0 ? (
-                  <>
-                    <p className="carried-subtitle">Visitor Item cards</p>
-                    {snapshot.yourVisitorItemCards.map((card) => (
-                      <div className="visitor-card-item" key={card.id}>
-                        <span>
-                          {card.officialNumber
-                            ? `V${card.officialNumber.padStart(2, "0")}`
-                            : card.id}
-                        </span>
-                        <strong>{visitorItemCardName(card)}</strong>
-                      </div>
-                    ))}
-                  </>
-                ) : null}
-                {snapshot.yourItems.length > 0 ? (
-                  <>
-                    <p className="carried-subtitle">物品</p>
-                    {snapshot.yourItems.map((tile) => {
-                      const dangerousItemId = isDangerousItemId(tile.id)
-                        ? tile.id
-                        : null;
-                      const maryLocked =
-                        tile.id === "ST-ITEM-05" &&
-                        snapshot.p08Binding?.status === "active" &&
-                        snapshot.p08Binding.recipientPlayerId ===
-                          snapshot.you.playerId;
-                      return (
-                        <CarriedTile
-                          tile={tile}
-                          key={tile.id}
-                          locked={maryLocked}
-                          {...(canUseDangerous && dangerousItemId
-                            ? {
-                                onUse: () =>
-                                  setSelectedDangerousItemId(dangerousItemId),
-                              }
-                            : {})}
-                        />
-                      );
-                    })}
-                  </>
-                ) : null}
-                {nonItemTiles.length > 0 ? (
-                  <>
-                    <p className="carried-subtitle">其他调查板块</p>
-                    {nonItemTiles.map((tile) => (
-                      <CarriedTile tile={tile} key={tile.id} />
-                    ))}
-                  </>
-                ) : null}
-              </div>
-            ) : null}
-          </aside>
+          <button
+            ref={sidebarToggleRef}
+            type="button"
+            className="game-sidebar-toggle"
+            aria-expanded={sidebarOpen}
+            aria-controls="game-sidebar"
+            onClick={() => setSidebarOpen(true)}
+          >
+            物品与能力
+          </button>
+          <GameSidebar
+            snapshot={snapshot}
+            busy={busy}
+            open={sidebarOpen}
+            onClose={() => {
+              setSidebarOpen(false);
+              sidebarToggleRef.current?.focus();
+            }}
+            onAction={(action) => void handleAction(action)}
+            onUseDangerousItem={(tileId) => {
+              if (isDangerousItemId(tileId)) {
+                setSelectedDangerousItemId(tileId);
+              }
+            }}
+            canUseDangerousItem={canUseDangerous}
+          />
+          {sidebarOpen ? (
+            <button
+              type="button"
+              className="game-sidebar-backdrop"
+              aria-label="关闭物品与能力侧栏"
+              onClick={() => {
+                setSidebarOpen(false);
+                sidebarToggleRef.current?.focus();
+              }}
+            />
+          ) : null}
 
           <section className="table-stage">
             {game.phase === "GAME_OVER" ? (
@@ -836,30 +792,6 @@ export function App() {
                 status={snapshot.pendingReplacementStatus}
               />
             ) : null}
-
-            {snapshot.you.role === "visitor" &&
-            game.phase !== "HAKO_TURN" &&
-            game.phase !== "GAME_OVER" &&
-            !snapshot.pendingReplacement ? (
-              <FreeActionsPanel
-                snapshot={snapshot}
-                busy={busy}
-                onAction={(action) => void handleAction(action)}
-              />
-            ) : null}
-
-            {!snapshot.pendingReplacement ? (
-              <VisitorItemsPanel
-                snapshot={snapshot}
-                busy={busy}
-                onAction={(action) => void handleAction(action)}
-              />
-            ) : null}
-
-            <VisitorItemTablePanel
-              entries={snapshot.visitorItemTable}
-              poolMode={snapshot.visitorItemPoolMode}
-            />
 
             {snapshot.lastPublicEnemyReveal ? (
               <PublicEnemyRevealPanel
@@ -1806,35 +1738,28 @@ function VisitorItemSetupPanel({
   onAction: (action: GameActionPayload) => void;
 }) {
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
+  const [inspectedCard, setInspectedCard] = useState<{
+    card: VisitorItemCardSnapshot;
+    returnFocus: HTMLButtonElement;
+  } | null>(null);
   const selectedCard =
     setup.remainingCards.find((card) => card.id === selectedCardId) ?? null;
   const poolModeLabel =
     setup.poolMode === "house-unused-pool"
       ? "私人房规：未选卡保留为 V13 未使用牌池"
       : "标准：未选卡移出游戏";
-  const renderCard = (card: VisitorItemCardSnapshot) => {
+  const renderCardArt = (card: VisitorItemCardSnapshot) => {
     const asset = visitorItemCardAsset(card.id);
-    return (
-      <>
-        {asset ? (
-          <img
-            src={asset}
-            alt={`${visitorItemCardName(card)} 正面`}
-            loading="lazy"
-          />
-        ) : (
-          <span className="visitor-item-setup-placeholder" aria-hidden="true">
-            {card.id}
-          </span>
-        )}
-        <span className="visitor-item-setup-card-copy">
-          <strong>{visitorItemCardName(card)}</strong>
-          <small>{card.id} · 基础 Visitor Item</small>
-          {card.houseRule ? (
-            <em className="house-rule-badge">私人房规</em>
-          ) : null}
-        </span>
-      </>
+    return asset ? (
+      <img
+        src={asset}
+        alt={`${visitorItemCardName(card)} 正面`}
+        loading="lazy"
+      />
+    ) : (
+      <span className="visitor-item-setup-placeholder" aria-hidden="true">
+        {card.id}
+      </span>
     );
   };
 
@@ -1894,24 +1819,48 @@ function VisitorItemSetupPanel({
         <span>{setup.remainingCards.length} 张</span>
       </div>
       <div className="visitor-item-setup-grid">
-        {setup.remainingCards.map((card) =>
-          setup.canChoose ? (
+        {setup.remainingCards.map((card) => (
+          <article
+            className={`visitor-item-setup-card${
+              selectedCardId === card.id ? " selected" : ""
+            }`}
+            key={card.id}
+          >
             <button
-              key={card.id}
               type="button"
-              className={selectedCardId === card.id ? "selected" : ""}
-              aria-pressed={selectedCardId === card.id}
-              disabled={busy}
-              onClick={() => setSelectedCardId(card.id)}
+              className="visitor-item-setup-card-art"
+              aria-haspopup="dialog"
+              aria-label={`查看 Visitor Item 候选 ${visitorItemCardName(card)}`}
+              onClick={(event) =>
+                setInspectedCard({
+                  card,
+                  returnFocus: event.currentTarget,
+                })
+              }
             >
-              {renderCard(card)}
+              {renderCardArt(card)}
+              <span>查看卡面</span>
             </button>
-          ) : (
-            <div className="visitor-item-setup-card" key={card.id}>
-              {renderCard(card)}
-            </div>
-          ),
-        )}
+            <span className="visitor-item-setup-card-copy">
+              <strong>{visitorItemCardName(card)}</strong>
+              <small>{card.id} · 基础 Visitor Item</small>
+              {card.houseRule ? (
+                <em className="house-rule-badge">私人房规</em>
+              ) : null}
+            </span>
+            {setup.canChoose ? (
+              <button
+                type="button"
+                className="visitor-item-setup-select"
+                aria-pressed={selectedCardId === card.id}
+                disabled={busy}
+                onClick={() => setSelectedCardId(card.id)}
+              >
+                {selectedCardId === card.id ? "已选择" : "选择此卡"}
+              </button>
+            ) : null}
+          </article>
+        ))}
       </div>
 
       {setup.canChoose ? (
@@ -1948,6 +1897,27 @@ function VisitorItemSetupPanel({
             : `等待 ${setup.currentChooserPlayerName ?? "当前访客"} 重连后继续选择。`}
         </p>
       )}
+      {inspectedCard ? (
+        <CardInspectDialog
+          content={visitorItemInspectContent(inspectedCard.card)}
+          imageUrl={visitorItemCardAsset(inspectedCard.card.id)}
+          status="初始 Visitor Item 候选"
+          action={{
+            label: "选择此卡",
+            canUse: setup.canChoose,
+            reason: setup.canChoose
+              ? "选择只会更新本地候选，仍需在页面上单独点击“确认选择”才会提交服务器。"
+              : "当前不是你的公开选择顺序，只能查看。",
+            onSelect: () => {
+              setSelectedCardId(inspectedCard.card.id);
+              setInspectedCard(null);
+            },
+          }}
+          busy={busy}
+          onClose={() => setInspectedCard(null)}
+          returnFocus={inspectedCard.returnFocus}
+        />
+      ) : null}
     </section>
   );
 }
@@ -2006,6 +1976,10 @@ function HakoSetupStepPanel({
   >(null);
   const [bonesShadowId, setBonesShadowId] = useState<string | null>(null);
   const [initialPowerId, setInitialPowerId] = useState<string | null>(null);
+  const [inspectedPower, setInspectedPower] = useState<{
+    card: PowerCardSnapshot;
+    returnFocus: HTMLButtonElement;
+  } | null>(null);
   const roomLabel = (roomId: string) =>
     snapshot.board?.rooms.find((room) => room.roomId === roomId)?.name ??
     roomId;
@@ -2231,25 +2205,40 @@ function HakoSetupStepPanel({
           const disabled =
             setup.initialPowerDisabledCardIds.includes(card.id);
           return (
-            <button
+            <article
               key={card.id}
-              type="button"
-              className={initialPowerId === card.id ? "selected" : ""}
-              aria-pressed={initialPowerId === card.id}
-              disabled={busy || disabled}
-              onClick={() => setInitialPowerId(card.id)}
+              className={`setup-power-card${
+                initialPowerId === card.id ? " selected" : ""
+              }${disabled ? " unavailable" : ""}`}
             >
-              <PowerCardHeading
-                card={card}
-                unlockedPowerCount={0}
-              />
+              <button
+                type="button"
+                className="power-card-inspect-trigger"
+                aria-haspopup="dialog"
+                aria-label={`查看初始 Power 候选 ${card.officialName}`}
+                onClick={(event) =>
+                  setInspectedPower({
+                    card,
+                    returnFocus: event.currentTarget,
+                  })
+                }
+              >
+                <PowerCardHeading
+                  card={card}
+                  unlockedPowerCount={0}
+                />
+              </button>
               <p>{card.officialText}</p>
-              <span
-                className={disabled ? "setup-disabled-label" : "setup-choice-label"}
+              <button
+                type="button"
+                className="setup-power-choice"
+                aria-pressed={initialPowerId === card.id}
+                disabled={busy || disabled}
+                onClick={() => setInitialPowerId(card.id)}
               >
                 {disabled ? "开局不可选 · P04" : "选择为初始手牌"}
-              </span>
-            </button>
+              </button>
+            </article>
           );
         })}
       </div>
@@ -2275,6 +2264,20 @@ function HakoSetupStepPanel({
           {busy ? "服务器设置中…" : "确认初始 Power"}
         </button>
       </div>
+      {inspectedPower ? (
+        <CardInspectDialog
+          content={powerInspectContent(inspectedPower.card)}
+          imageUrl={visiblePowerCardAsset(inspectedPower.card.id)}
+          status={powerInitialCandidateStatus(
+            inspectedPower.card,
+            setup.initialPowerDisabledCardIds.includes(
+              inspectedPower.card.id,
+            ),
+          )}
+          onClose={() => setInspectedPower(null)}
+          returnFocus={inspectedPower.returnFocus}
+        />
+      ) : null}
     </section>
   );
 }
@@ -2499,6 +2502,11 @@ function HakoTurnPanel({
   const power = state.power;
   const [barrierPower, setBarrierPower] =
     useState<PowerCardSnapshot | null>(null);
+  const [inspectedPower, setInspectedPower] = useState<{
+    card: PowerCardSnapshot;
+    status: string;
+    returnFocus: HTMLButtonElement;
+  } | null>(null);
   const roomLabel = (roomId: string) =>
     board.rooms.find((room) => room.roomId === roomId)?.name ?? roomId;
 
@@ -2588,13 +2596,45 @@ function HakoTurnPanel({
                   ? `抽到 ${power.lastScream.drawnCard.officialName} · ${screamOutcomeLabel(power.lastScream.outcome)}`
                   : screamOutcomeLabel(power.lastScream.outcome)}
               </span>
+              {power.lastScream.drawnCard ? (
+                <button
+                  type="button"
+                  className="text-button power-result-inspect"
+                  aria-haspopup="dialog"
+                  aria-label={`查看 Scream 抽到的 Power ${power.lastScream.drawnCard.officialName}`}
+                  onClick={(event) =>
+                    setInspectedPower({
+                      card: power.lastScream!.drawnCard!,
+                      status: screamOutcomeLabel(power.lastScream!.outcome),
+                      returnFocus: event.currentTarget,
+                    })
+                  }
+                >
+                  查看抽到的卡
+                </button>
+              ) : null}
               {power.lastScream.bonusCards.length > 0 ? (
-                <small>
-                  Time of Despair 额外入手：
-                  {power.lastScream.bonusCards
-                    .map((card) => card.officialName)
-                    .join("、")}
-                </small>
+                <div className="power-result-links">
+                  <small>Time of Despair 额外入手：</small>
+                  {power.lastScream.bonusCards.map((card) => (
+                    <button
+                      key={card.id}
+                      type="button"
+                      className="text-button"
+                      aria-haspopup="dialog"
+                      aria-label={`查看额外获得的 Power ${card.officialName}`}
+                      onClick={(event) =>
+                        setInspectedPower({
+                          card,
+                          status: "Time of Despair 额外获得",
+                          returnFocus: event.currentTarget,
+                        })
+                      }
+                    >
+                      {card.officialName}
+                    </button>
+                  ))}
+                </div>
               ) : null}
             </div>
           ) : null}
@@ -2613,6 +2653,13 @@ function HakoTurnPanel({
             mode="take-back"
             unlockedPowerCount={power.unlockedPowerIds.length}
             onTakeBack={onTakeBack}
+            onInspect={(card, slot, returnFocus) =>
+              setInspectedPower({
+                card,
+                status: powerSidebarStatus(card, `set-${slot}`),
+                returnFocus,
+              })
+            }
           />
           <div className="power-hand">
             <p className="power-section-title">私有手牌</p>
@@ -2627,6 +2674,15 @@ function HakoTurnPanel({
                   <PowerCardHeading
                     card={card}
                     unlockedPowerCount={power.unlockedPowerIds.length}
+                    onInspect={(returnFocus) =>
+                      setInspectedPower({
+                        card,
+                        status: powerSidebarStatus(card, "hand", {
+                          usedThisGame: card.id === "P10" && p10Used,
+                        }),
+                        returnFocus,
+                      })
+                    }
                   />
                   <p>{card.officialText}</p>
                   <div className="power-card-actions">
@@ -2688,6 +2744,13 @@ function HakoTurnPanel({
             busy={busy}
             mode="activate"
             unlockedPowerCount={power.unlockedPowerIds.length}
+            onInspect={(card, slot, returnFocus) =>
+              setInspectedPower({
+                card,
+                status: powerSidebarStatus(card, `set-${slot}`),
+                returnFocus,
+              })
+            }
             onActivate={(cardId) => {
               const card =
                 power.setPowers.left?.id === cardId
@@ -2813,6 +2876,15 @@ function HakoTurnPanel({
             onActivate(barrierPower.id, linkId);
             setBarrierPower(null);
           }}
+        />
+      ) : null}
+      {inspectedPower ? (
+        <CardInspectDialog
+          content={powerInspectContent(inspectedPower.card)}
+          imageUrl={visiblePowerCardAsset(inspectedPower.card.id)}
+          status={inspectedPower.status}
+          onClose={() => setInspectedPower(null)}
+          returnFocus={inspectedPower.returnFocus}
         />
       ) : null}
     </section>
@@ -3119,6 +3191,7 @@ function PowerSetSlots({
   unlockedPowerCount,
   onTakeBack,
   onActivate,
+  onInspect,
 }: {
   slots: HakoTurnView["power"]["setPowers"];
   busy: boolean;
@@ -3127,6 +3200,11 @@ function PowerSetSlots({
   unlockedPowerCount: number;
   onTakeBack?: (cardId: string) => void;
   onActivate?: (cardId: string) => void;
+  onInspect?: (
+    card: PowerCardSnapshot,
+    slot: "left" | "right",
+    returnFocus: HTMLButtonElement,
+  ) => void;
 }) {
   return (
     <div className="power-slot-row">
@@ -3142,6 +3220,12 @@ function PowerSetSlots({
                 <PowerCardHeading
                   card={card}
                   unlockedPowerCount={unlockedPowerCount}
+                  {...(onInspect
+                    ? {
+                        onInspect: (returnFocus: HTMLButtonElement) =>
+                          onInspect(card, slot, returnFocus),
+                      }
+                    : {})}
                 />
                 <p>{card.officialText}</p>
                 <button
@@ -3199,12 +3283,14 @@ function PowerSetSlots({
 function PowerCardHeading({
   card,
   unlockedPowerCount,
+  onInspect,
 }: {
   card: PowerCardSnapshot;
   unlockedPowerCount: number;
+  onInspect?: (returnFocus: HTMLButtonElement) => void;
 }) {
-  return (
-    <div className="power-card-heading">
+  const content = (
+    <>
       <div>
         <span>
           {card.officialNumber} · PRINT {card.printedNumber}
@@ -3221,7 +3307,20 @@ function PowerCardHeading({
             : `NEEDS ${card.requiredUnlockedPowers}`
           : card.effectStatus.toUpperCase()}
       </em>
-    </div>
+    </>
+  );
+  return onInspect ? (
+    <button
+      type="button"
+      className="power-card-heading power-card-inspect-trigger"
+      aria-haspopup="dialog"
+      aria-label={`查看 Power ${card.officialName}`}
+      onClick={(event) => onInspect(event.currentTarget)}
+    >
+      {content}
+    </button>
+  ) : (
+    <div className="power-card-heading">{content}</div>
   );
 }
 
@@ -3970,63 +4069,6 @@ function visitorItemCardName(card: VisitorItemCardSnapshot): string {
     card.houseRule?.houseRuleName ??
     card.officialName ??
     `${card.id} · 官方内容 pending`
-  );
-}
-
-function VisitorItemTablePanel({
-  entries,
-  poolMode,
-}: {
-  entries: VisitorItemTableEntryView[];
-  poolMode: VisitorItemPoolMode;
-}) {
-  return (
-    <section
-      className="visitor-item-public-table"
-      aria-label="公开 Visitor Item card 归属"
-    >
-      <div className="visitor-item-public-heading">
-        <div>
-          <p className="eyebrow">PUBLIC TABLE</p>
-          <h3>Visitor Item cards 公开归属</h3>
-        </div>
-        <span>
-          {poolMode === "house-unused-pool"
-            ? "私人房规未使用池"
-            : "标准模式"}
-        </span>
-      </div>
-      <p>
-        卡名、卡牌 ID、私人房规标记与正反面状态公开；每张卡未来产生的结果仍按
-        各自规则只发送给合法查看者。
-      </p>
-      {entries.length > 0 ? (
-        <div className="visitor-item-public-grid">
-          {entries.map((entry) => (
-            <article
-              key={`${entry.location}:${entry.playerId}:${entry.card.id}`}
-            >
-              <span>
-                {entry.location === "hako-stolen-items"
-                  ? `${entry.playerName} · STOLEN ITEMS`
-                  : entry.playerName}
-              </span>
-              <strong>{visitorItemCardName(entry.card)}</strong>
-              <small>
-                {entry.card.id} · {entry.faceUp ? "正面" : "背面"}
-              </small>
-              {entry.card.houseRule ? (
-                <em className="house-rule-badge">私人房规</em>
-              ) : null}
-            </article>
-          ))}
-        </div>
-      ) : (
-        <p className="visitor-item-public-empty">
-          当前没有公开的访客持卡。
-        </p>
-      )}
-    </section>
   );
 }
 
@@ -4826,8 +4868,10 @@ function PeekResultPanel({
   onTake: () => void;
   onLeave: () => void;
 }) {
-  const [previewTile, setPreviewTile] =
-    useState<StoryTileSnapshot | null>(null);
+  const [previewTile, setPreviewTile] = useState<{
+    tile: StoryTileSnapshot;
+    returnFocus: HTMLButtonElement;
+  } | null>(null);
   const resultsByTileId = new Map(
     result.results.map((entry) => [entry.tileId, entry]),
   );
@@ -4902,7 +4946,12 @@ function PeekResultPanel({
               className={`peek-tile category-${tile.category}`}
               key={tile.id}
               type="button"
-              onClick={() => setPreviewTile(tile)}
+              onClick={(event) =>
+                setPreviewTile({
+                  tile,
+                  returnFocus: event.currentTarget,
+                })
+              }
               aria-label={`放大查看 ${tile.displayName} 正面`}
             >
               <StoryTileArt
@@ -4952,7 +5001,8 @@ function PeekResultPanel({
       ) : null}
       {previewTile ? (
         <TileLightbox
-          tile={previewTile}
+          tile={previewTile.tile}
+          returnFocus={previewTile.returnFocus}
           onClose={() => setPreviewTile(null)}
         />
       ) : null}
@@ -5449,51 +5499,6 @@ function DangerousItemUseSheet({
   );
 }
 
-function CarriedTile({
-  tile,
-  onUse,
-  locked = false,
-}: {
-  tile: StoryTileSnapshot;
-  onUse?: () => void;
-  locked?: boolean;
-}) {
-  const content = (
-    <>
-      <StoryTileArt
-        src={storyTileFrontAsset(tile.id)}
-        alt={`你携带的 ${tile.displayName} 正面`}
-        missingAlt={`${tile.displayName} 正面图片缺失`}
-        className="carried-tile-art"
-      />
-      <span>{tileCategoryLabel(tile.category)}</span>
-      <strong>{tile.displayName}</strong>
-      {locked ? (
-        <em>My Dear Mary 锁定 · 不可主动转交</em>
-      ) : onUse ? (
-        <em>点击使用</em>
-      ) : null}
-    </>
-  );
-  if (onUse) {
-    return (
-      <button
-        className="carried-tile actionable"
-        type="button"
-        onClick={onUse}
-        aria-label={`使用危险物品 ${tile.displayName}`}
-      >
-        {content}
-      </button>
-    );
-  }
-  return (
-    <article className="carried-tile">
-      {content}
-    </article>
-  );
-}
-
 function SafeAttemptPanel({
   shadowId,
   busy,
@@ -5623,63 +5628,21 @@ function StoryTileArt({
 
 function TileLightbox({
   tile,
+  returnFocus,
   onClose,
 }: {
   tile: StoryTileSnapshot;
+  returnFocus: HTMLButtonElement | null;
   onClose: () => void;
 }) {
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [onClose]);
-
   return (
-    <div
-      className="tile-lightbox"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) {
-          onClose();
-        }
-      }}
-    >
-      <section
-        className="tile-lightbox-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="tile-lightbox-title"
-      >
-        <button
-          className="tile-lightbox-close"
-          type="button"
-          onClick={onClose}
-          autoFocus
-        >
-          关闭预览
-        </button>
-        <div className="tile-lightbox-art">
-          <StoryTileArt
-            src={storyTileFrontAsset(tile.id)}
-            alt={`${tile.displayName} 正面放大预览`}
-            missingAlt={`${tile.displayName} 正面图片缺失`}
-          />
-        </div>
-        <div className="tile-lightbox-copy">
-          <span>{tileCategoryLabel(tile.category)}</span>
-          <h3 id="tile-lightbox-title">{tile.displayName}</h3>
-          {tile.effectText ? <p>{tile.effectText}</p> : null}
-        </div>
-      </section>
-    </div>
+    <CardInspectDialog
+      content={storyTileInspectContent(tile, { faceUp: true })}
+      imageUrl={storyTileFrontAsset(tile.id)}
+      status="已揭示 · 仅按当前结果查看"
+      onClose={onClose}
+      returnFocus={returnFocus}
+    />
   );
 }
 

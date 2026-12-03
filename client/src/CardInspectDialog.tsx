@@ -5,40 +5,29 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
+import { createPortal } from "react-dom";
 
-import type { VisitorItemCardSnapshot } from "@hako/shared";
-
-import {
-  OFFICIAL_CHINESE_NOTICE,
-  PRIVATE_HOUSE_RULE_NOTICE,
-  type VisitorItemInspectCopy,
-} from "./visitorItemCopy.ts";
-import { UiIcon } from "./UiIcon.tsx";
+import type {
+  CardInspectAction,
+  CardInspectContent,
+} from "./cardInspectCopy.ts";
 
 type InspectionLanguage = "en" | "zh";
 
-export function VisitorItemInspectDialog({
-  card,
-  copy,
+export function CardInspectDialog({
+  content,
   imageUrl,
-  availability,
-  canUse,
-  reason,
-  privateHouseRule,
-  busy,
-  onSelect,
+  status,
+  action,
+  busy = false,
   onClose,
   returnFocus,
 }: {
-  card: VisitorItemCardSnapshot;
-  copy: VisitorItemInspectCopy;
+  content: CardInspectContent;
   imageUrl: string | undefined;
-  availability: string;
-  canUse: boolean;
-  reason: string | null;
-  privateHouseRule: boolean;
-  busy: boolean;
-  onSelect: () => void;
+  status: string;
+  action?: CardInspectAction;
+  busy?: boolean;
   onClose: () => void;
   returnFocus: HTMLButtonElement | null;
 }) {
@@ -69,7 +58,6 @@ export function VisitorItemInspectDialog({
       }
     };
     document.addEventListener("keydown", handleEscape);
-
     return () => {
       document.removeEventListener("keydown", handleEscape);
       document.body.style.overflow = previousOverflow;
@@ -107,22 +95,16 @@ export function VisitorItemInspectDialog({
     }
   };
 
-  const effect =
-    language === "en" ? copy.effectEn : copy.effectZh;
+  const title = language === "en" ? content.titleEn : content.titleZh;
+  const rule = language === "en" ? content.ruleEn : content.ruleZh;
   const warning =
-    language === "en" ? copy.warningEn : copy.warningZh;
-  const title = language === "en" ? copy.titleEn : copy.titleZh;
-  const canSubmit = canUse && !busy;
-  const availabilityReason =
-    reason ??
-    (canUse
-      ? "当前可以选择此卡进入目标选择。"
-      : "此卡当前仅可查看，不能选择使用。");
+    language === "en" ? content.warningEn : content.warningZh;
+  const canSubmit = Boolean(action?.canUse) && !busy;
 
-  return (
+  return createPortal(
     <div
       className="visitor-item-inspect-backdrop"
-      data-testid="visitor-item-inspect-backdrop"
+      data-testid="card-inspect-backdrop"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
           onClose();
@@ -131,7 +113,7 @@ export function VisitorItemInspectDialog({
     >
       <section
         ref={dialogRef}
-        className="visitor-item-inspect-dialog"
+        className="visitor-item-inspect-dialog card-inspect-dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -141,16 +123,16 @@ export function VisitorItemInspectDialog({
           {imageUrl && !imageFailed ? (
             <img
               src={imageUrl}
-              alt={copy.titleEn}
+              alt={`${content.titleEn} 卡面`}
               onError={() => setImageFailed(true)}
             />
           ) : (
             <div
               className="visitor-item-inspect-art-fallback"
               role="img"
-              aria-label={`${copy.titleEn} 卡图暂时无法显示`}
+              aria-label={`${content.titleEn} 卡图暂时无法显示`}
             >
-              <span>{card.id}</span>
+              <span>{content.id}</span>
               <strong>CARD ART UNAVAILABLE</strong>
               <em>卡图暂时无法显示</em>
             </div>
@@ -161,44 +143,30 @@ export function VisitorItemInspectDialog({
           <header className="visitor-item-inspect-header">
             <div>
               <p className="visitor-item-inspect-kicker">
-                VISITOR ITEM · {card.id}
+                {content.categoryLabel} · {content.id}
               </p>
               <h2 id={titleId}>{title}</h2>
-              {language === "zh" && title !== copy.titleEn ? (
+              {language === "zh" && title !== content.titleEn ? (
                 <p className="visitor-item-inspect-original-title">
-                  {copy.titleEn}
+                  {content.titleEn}
                 </p>
               ) : null}
               <dl className="visitor-item-inspect-metadata">
                 <div>
                   <dt>编号</dt>
-                  <dd>{card.officialNumber ?? card.id}</dd>
+                  <dd>{content.number}</dd>
                 </div>
                 <div>
                   <dt>类别</dt>
-                  <dd>{card.group === "basic" ? "基础物品" : "进阶物品"}</dd>
+                  <dd>{content.categoryLabel}</dd>
                 </div>
                 <div>
                   <dt>来源</dt>
-                  <dd>
-                    <span className="ui-inline-state">
-                      {privateHouseRule ? (
-                        <UiIcon
-                          id="badge-private-house-rule"
-                          size={112}
-                        />
-                      ) : null}
-                      <span>
-                        {privateHouseRule
-                          ? PRIVATE_HOUSE_RULE_NOTICE
-                          : "官方卡面文本"}
-                      </span>
-                    </span>
-                  </dd>
+                  <dd>{content.sourceLabel}</dd>
                 </div>
                 <div>
-                  <dt>状态</dt>
-                  <dd>{availability}</dd>
+                  <dt>当前状态</dt>
+                  <dd>{status}</dd>
                 </div>
               </dl>
             </div>
@@ -206,7 +174,7 @@ export function VisitorItemInspectDialog({
               ref={closeButtonRef}
               type="button"
               className="visitor-item-inspect-close"
-              aria-label="关闭 Visitor Item 检视"
+              aria-label={`关闭 ${content.kind === "power" ? "Power" : content.kind === "story" ? "故事板块" : "Visitor Item"} 检视`}
               onClick={onClose}
             >
               关闭
@@ -251,11 +219,11 @@ export function VisitorItemInspectDialog({
             }
           >
             <p className="visitor-item-inspect-translation-notice">
-              {privateHouseRule
-                ? PRIVATE_HOUSE_RULE_NOTICE
-                : OFFICIAL_CHINESE_NOTICE}
+              {language === "zh"
+                ? content.translationNotice
+                : "ENGLISH · ORIGINAL CARD FACE"}
             </p>
-            <p className="visitor-item-inspect-effect">{effect}</p>
+            <p className="visitor-item-inspect-effect">{rule}</p>
             {warning ? (
               <p className="visitor-item-inspect-warning">{warning}</p>
             ) : null}
@@ -263,22 +231,24 @@ export function VisitorItemInspectDialog({
 
           <footer className="visitor-item-inspect-actions">
             <p aria-live="polite">
-              {!canUse ? (
-                <UiIcon id="status-unavailable" size={18} />
-              ) : null}
-              {availabilityReason}
+              {action?.reason ?? "此卡当前仅供查看，不会因打开检视而自动使用。"}
             </p>
-            <button
-              type="button"
-              className="primary-button"
-              disabled={!canSubmit}
-              onClick={onSelect}
-            >
-              {busy ? "提交中…" : "选择使用"}
-            </button>
+            {action ? (
+              <button
+                type="button"
+                className="primary-button"
+                disabled={!canSubmit}
+                onClick={action.onSelect}
+              >
+                {busy ? "提交中…" : action.label}
+              </button>
+            ) : (
+              <span className="card-inspect-read-only">仅查看</span>
+            )}
           </footer>
         </div>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }

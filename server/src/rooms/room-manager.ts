@@ -7191,6 +7191,7 @@ export class RoomManager {
     let lastFreeAction: RoomSnapshot["lastFreeAction"] = null;
     let freeAction: FreeActionAvailabilityView | null = null;
     let hakoState: HakoTurnView | null = null;
+    let hakoPrivateInfo: RoomSnapshot["hakoPrivateInfo"] = null;
     let hakobitoState: HakobitoTurnView | null = null;
     let powerTable = !isSetup && room.powers
       ? publicPowerTableView(room.powers)
@@ -7434,6 +7435,16 @@ export class RoomManager {
           viewerHakobitoState?.status === "eliminated")
       ) {
         hakobitoState = viewerHakobitoState;
+      }
+      if (
+        viewer.role === "hako-onna" &&
+        room.board.hakoRoomId !== null &&
+        room.story.weaknessTileId !== null
+      ) {
+        hakoPrivateInfo = {
+          currentRoomId: room.board.hakoRoomId,
+          weaknessTile: storyTileSnapshot(room.story.weaknessTileId),
+        };
       }
       board = {
         tiles: publicBoardTiles(room.board.tiles),
@@ -7776,6 +7787,7 @@ export class RoomManager {
       lastFreeAction,
       freeAction,
       hakoOnnaState: hakoState,
+      hakoPrivateInfo,
       hakobitoState,
       powerTable,
       lastScream,

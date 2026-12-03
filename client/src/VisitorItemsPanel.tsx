@@ -10,9 +10,6 @@ import type {
   VisitorItemUseRequest,
 } from "@hako/shared";
 
-import cardV04Url from "../../assets/cards/exports/card-V04-1440x2160.png";
-import cardV05Url from "../../assets/cards/exports/card-V05-1440x2160.png";
-import cardV06Url from "../../assets/cards/exports/card-V06-1440x2160.png";
 import {
   visiblePowerCardAsset,
   visitorItemCardBackAsset,
@@ -20,22 +17,16 @@ import {
 } from "./visitorItemAssets.ts";
 import { storyTileFrontAsset } from "./storyTileAssets.ts";
 import { UiIcon } from "./UiIcon.tsx";
-import { VisitorItemInspectDialog } from "./VisitorItemInspectDialog.tsx";
+import { CardInspectDialog } from "./CardInspectDialog.tsx";
 import {
-  VISITOR_ITEM_INSPECT_IDS,
-  visitorItemInspectCopy,
-} from "./visitorItemCopy.ts";
+  powerInspectContent,
+  visitorItemInspectContent,
+} from "./cardInspectCopy.ts";
+import { VISITOR_ITEM_INSPECT_IDS } from "./visitorItemCopy.ts";
 
 const VISITOR_ITEM_CARD_ID_SET = new Set<string>(
   VISITOR_ITEM_INSPECT_IDS,
 );
-
-const PRIVATE_HOUSE_RULE_ASSETS: Readonly<Record<string, string>> =
-  Object.freeze({
-    V04: cardV04Url,
-    V05: cardV05Url,
-    V06: cardV06Url,
-  });
 
 function visitorItemInspectAsset(
   cardId: string,
@@ -44,10 +35,7 @@ function visitorItemInspectAsset(
   if (cardId === "V13" && !v13FaceUp) {
     return visitorItemCardBackAsset();
   }
-  return (
-    visitorItemCardAsset(cardId) ??
-    PRIVATE_HOUSE_RULE_ASSETS[cardId]
-  );
+  return visitorItemCardAsset(cardId);
 }
 
 export function VisitorItemsPanel({
@@ -815,69 +803,45 @@ export function VisitorItemsPanel({
       {inspection ? <V10InspectionPanel inspection={inspection} /> : null}
 
       {inspectedCard ? (
-        <VisitorItemInspectDialog
-          card={inspectedCard.card}
-          copy={visitorItemInspectCopy(inspectedCard.card)}
+        <CardInspectDialog
+          content={visitorItemInspectContent(inspectedCard.card)}
           imageUrl={visitorItemInspectAsset(
             inspectedCard.card.id,
             infraredGogglesFaceUp,
           )}
-          availability={
+          status={
             inspectedOption?.canUse ? "可立即使用" : "不可使用"
           }
-          canUse={Boolean(inspectedOption?.canUse)}
-          reason={
-            inspectedOption?.reason ??
-            (inspectedCard.card.id === "V08"
-              ? "Walkie Talkie 通过免费行动 Check In 使用。"
-              : inspectedCard.card.id === "V13"
-                ? snapshot.infraredGoggles?.message ??
-                  "Infrared Goggles 在 Peek 声明前选择使用。"
-                : "此卡当前不在可使用状态。")
-          }
-          privateHouseRule={
-            inspectedCard.card.houseRule?.source ===
-            "private-house-rule"
-          }
+          action={{
+            label: "选择使用",
+            canUse: Boolean(inspectedOption?.canUse),
+            reason:
+              inspectedOption?.reason ??
+              (inspectedCard.card.id === "V08"
+                ? "Walkie Talkie 通过免费行动 Check In 使用。"
+                : inspectedCard.card.id === "V13"
+                  ? snapshot.infraredGoggles?.message ??
+                    "Infrared Goggles 在 Peek 声明前选择使用。"
+                  : "此卡当前不在可使用状态。"),
+            onSelect: () =>
+              selectCard(
+                inspectedCard.card.id as VisitorItemActionCardId,
+              ),
+          }}
           busy={busy}
-          onSelect={() =>
-            selectCard(
-              inspectedCard.card.id as VisitorItemActionCardId,
-            )
-          }
           onClose={() => setInspectedCard(null)}
           returnFocus={inspectedCard.returnFocus}
         />
       ) : null}
 
       {zoomedPower ? (
-        <div
-          className="visitor-item-lightbox"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              setZoomedPower(null);
-            }
-          }}
-        >
-          <section role="dialog" aria-modal="true">
-            <button
-              type="button"
-              className="tile-lightbox-close"
-              onClick={() => setZoomedPower(null)}
-            >
-              关闭预览
-            </button>
-            <img
-              src={visiblePowerCardAsset(zoomedPower.id)}
-              alt={`${zoomedPower.officialName} 正面放大预览`}
-            />
-            <div>
-              <p className="eyebrow">SMARTPHONE · 仅你可见</p>
-              <h3>{zoomedPower.officialName}</h3>
-              <p>{zoomedPower.officialText}</p>
-            </div>
-          </section>
-        </div>
+        <CardInspectDialog
+          content={powerInspectContent(zoomedPower)}
+          imageUrl={visiblePowerCardAsset(zoomedPower.id)}
+          status={`Smartphone 私密查看 · ${zoomedPower.unlocked ? "已解锁" : "未解锁"}`}
+          onClose={() => setZoomedPower(null)}
+          returnFocus={null}
+        />
       ) : null}
     </section>
   );
