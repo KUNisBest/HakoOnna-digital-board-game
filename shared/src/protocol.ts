@@ -170,6 +170,17 @@ export const visitorItemAnswerSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("yes-no"), value: z.boolean() }).strict(),
 ]);
 
+export const peekReplacementChoiceSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("empty") }).strict(),
+  z
+    .object({
+      kind: z.literal("own-tile"),
+      tileId: storyTileIdSchema,
+    })
+    .strict(),
+  z.object({ kind: z.literal("none") }).strict(),
+]);
+
 export const visitorDeclaredActionSchema = z.discriminatedUnion("type", [
   z
     .object({
@@ -563,6 +574,14 @@ export const gameActionPayloadSchema = z.discriminatedUnion("type", [
     .object({
       type: z.literal("visitor.item.declineUnused"),
       pendingPeekId: z.string().uuid("待处理 V13 奖励无效。"),
+      actionId: actionIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("peek.replacement.choose"),
+      pendingReplacementId: z.string().uuid("待处理补位无效。"),
+      choice: peekReplacementChoiceSchema,
       actionId: actionIdSchema,
     })
     .strict(),

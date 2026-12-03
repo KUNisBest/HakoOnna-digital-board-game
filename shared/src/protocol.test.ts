@@ -378,6 +378,12 @@ test("all supported game actions require a usable actionId", () => {
       actionId: "action-v13-decline-unused",
     },
     {
+      type: "peek.replacement.choose",
+      pendingReplacementId: "30ee3ef4-229a-4c86-9538-08e05b7208bc",
+      choice: { kind: "own-tile", tileId: "ST-ITEM-08" },
+      actionId: "action-replacement-own",
+    },
+    {
       type: "power.p06.peek",
       shadowId: "living-room-shadow-1",
       useInfraredGoggles: true,
@@ -529,6 +535,23 @@ test("all supported game actions require a usable actionId", () => {
       pendingPeekId: "30ee3ef4-229a-4c86-9538-08e05b7208bc",
       cardId: "V14",
       actionId: "action-v13-invalid-card",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "peek.replacement.choose",
+      pendingReplacementId: "30ee3ef4-229a-4c86-9538-08e05b7208bc",
+      choice: { kind: "empty", emptyTileId: "ST-EMPTY-01" },
+      actionId: "action-replacement-empty-id",
+    }),
+  );
+  assert.throws(() =>
+    gameActionPayloadSchema.parse({
+      type: "peek.replacement.choose",
+      pendingReplacementId: "30ee3ef4-229a-4c86-9538-08e05b7208bc",
+      choice: { kind: "own-tile", tileId: "ST-ITEM-08" },
+      playerId: "30ee3ef4-229a-4c86-9538-08e05b7208bc",
+      actionId: "action-replacement-forged-player",
     }),
   );
   assert.throws(() =>

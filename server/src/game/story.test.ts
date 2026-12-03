@@ -1129,7 +1129,7 @@ test("Hakobito movement synchronizes Safe through its own LOCATION", () => {
   assert.deepEqual(story.slots[safeSlot.shadowId], ["ST-ITEM-03"]);
 });
 
-test("portable Peek requires a take-or-leave decision and replaces the slot", () => {
+test("portable Peek defers replacement until the explicit take decision", () => {
   const { story, hallShadow } = setup();
   story.slots[hallShadow.shadowId] = ["ST-ITEM-05"];
 
@@ -1148,10 +1148,8 @@ test("portable Peek requires a take-or-leave decision and replaces the slot", ()
     carriedTiles(story, "v1").map((tile) => tile.displayName),
     ["Doll Mary"],
   );
-  assert.match(
-    story.slots[hallShadow.shadowId]?.[0] ?? "",
-    /^ST-EMPTY-/,
-  );
+  assert.deepEqual(story.slots[hallShadow.shadowId], []);
+  assert.equal(story.emptyTileIds.length, 24);
 });
 
 test("leaving a portable tile keeps the private front result while the map slot is face down", () => {
@@ -1176,7 +1174,7 @@ test("leaving a portable tile keeps the private front result while the map slot 
   assert.equal(JSON.stringify(hallView).includes("ST-COMBINATION-04"), false);
 });
 
-test("Diary Peek is revealed to the viewer and replaced immediately", () => {
+test("Diary Peek reveals immediately and defers Empty replacement", () => {
   const { story, hallShadow } = setup();
   story.slots[hallShadow.shadowId] = ["ST-DIARY-03"];
 
@@ -1184,10 +1182,9 @@ test("Diary Peek is revealed to the viewer and replaced immediately", () => {
   assert.equal(result.outcome, "diary");
   assert.equal(result.tiles[0]?.displayName, "Diary Page 3");
   assert.deepEqual(story.diaryTiles, ["ST-DIARY-03"]);
-  assert.match(
-    story.slots[hallShadow.shadowId]?.[0] ?? "",
-    /^ST-EMPTY-/,
-  );
+  assert.deepEqual(story.slots[hallShadow.shadowId], []);
+  assert.equal(story.emptyTileIds.length, 24);
+  assert.equal(result.results[0]?.replacedByEmptyTileId, null);
 });
 
 test("Hako Onna Peek is returned as a hazard without leaking globally", () => {

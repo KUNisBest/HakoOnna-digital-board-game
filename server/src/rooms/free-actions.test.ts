@@ -648,9 +648,17 @@ test("free actions remain available after a resolved main action and before endi
     type: "power.p06.decline",
     actionId: "free-main-after-decline",
   });
-  context.rooms.performAction("FREE24", hostId, {
+  const afterPeek = context.rooms.performAction("FREE24", hostId, {
     type: "visitor.action.resolve",
     actionId: "free-main-after-resolve",
+  });
+  assert.ok(afterPeek.snapshot.pendingReplacement);
+  context.rooms.performAction("FREE24", hostId, {
+    type: "peek.replacement.choose",
+    pendingReplacementId:
+      afterPeek.snapshot.pendingReplacement?.pendingReplacementId ?? "",
+    choice: { kind: "none" },
+    actionId: "free-main-after-replacement",
   });
   const afterMain = context.rooms.performAction("FREE24", hostId, {
     type: "visitor.freeAction.showTile",

@@ -118,6 +118,7 @@ import {
   canUseInfraredGoggles,
   carriedItems,
   carriedTiles,
+  choosePendingReplacement,
   chooseSafeCombination,
   chooseWeakness,
   chooseVisitorItemCard,
@@ -132,6 +133,7 @@ import {
   createHakoStartPreview,
   createPendingStorySetupState,
   createPendingPortableDecision,
+  createPendingReplacement,
   createWalkieCheckIn,
   createP04RoomPreview,
   createPendingVisitorItemUse,
@@ -173,6 +175,8 @@ import {
   openFireExtinguisherResponse,
   peekShadow,
   pendingInfraredRewardView,
+  pendingReplacementStatusView,
+  pendingReplacementView,
   planDangerousItemUse,
   pendingPeekView,
   placeBones,
@@ -622,6 +626,16 @@ export class RoomManager {
     this.#syncP08NoiseRequirement(room);
     this.#reconcileWalkieCheckIns(room);
 
+    if (
+      room.story.pendingReplacement &&
+      action.type !== "peek.replacement.choose"
+    ) {
+      throw new RuleError(
+        "REPLACEMENT_PENDING",
+        "请先完成移除板块的逐项补位选择。",
+      );
+    }
+
     if (action.type.startsWith("visitor.surrender.")) {
       return this.#performVisitorSurrender(
         room,
@@ -681,6 +695,7 @@ export class RoomManager {
       action.type === "visitor.item.answer" ||
       action.type === "visitor.item.takeUnused" ||
       action.type === "visitor.item.declineUnused" ||
+      action.type === "peek.replacement.choose" ||
       action.type === "power.p06.decline" ||
       action.type === "power.p06.interrupt" ||
       action.type === "power.p06.peek" ||
@@ -1268,14 +1283,17 @@ export class RoomManager {
         action.shadowId,
         action.numbers,
       );
-      if (resolution.correct && resolution.peekResult) {
+      if (resolution.peekResult) {
         const chainResult: PeekResultView = {
           ...structuredClone(resolution.peekResult),
-          message: resolution.keyRingGranted
-            ? "Safe 已打开，Key Ring 已加入同一访客。"
-            : "Safe 已经打开。",
+          message: resolution.correct
+            ? resolution.keyRingGranted
+              ? "Safe 已打开，Key Ring 已加入同一访客。"
+              : "Safe 已经打开。"
+            : "Safe 组合错误，本回合结束；已移除的 Diary 仍需逐张处理补位。",
         };
         const reward =
+          resolution.correct &&
           resolution.v13DiaryTileIds.length > 0
             ? createPendingInfraredReward({
                 story: room.story,
@@ -1294,6 +1312,28 @@ export class RoomManager {
         if (!reward && resolution.portableTileIds.length > 0) {
           createPendingPortableDecision(room.story, {
             playerId,
+            result: chainResult,
+          });
+        } else if (!reward) {
+          const shadow = room.board.shadowSlots.find(
+            (candidate) =>
+              candidate.shadowId === resolution.peekResult?.shadowId,
+          );
+          if (!shadow) {
+            throw new RuleError(
+              "SAFE_SHADOW_MISSING",
+              "Safe 原始 Shadow 已丢失，不能继续补位。",
+            );
+          }
+          this.#openReplacementAfterPeek({
+            story: room.story,
+            playerId,
+            source:
+              room.game.phase === "FORCED_PEEK"
+                ? "p06-forced-peek"
+                : "visitor-peek",
+            sourceActionId: action.actionId,
+            roomId: shadow.roomId,
             result: chainResult,
           });
         }
@@ -1350,6 +1390,21 @@ export class RoomManager {
         playerId,
       );
       room.board.mainActionUsed = true;
+      if (
+        !result.visitorDied &&
+        !result.visitorsWinRoute &&
+        !room.story.pendingSafe &&
+        !room.story.pendingPeek
+      ) {
+        this.#openReplacementAfterPeek({
+          story: room.story,
+          playerId,
+          source: "visitor-peek",
+          sourceActionId: action.actionId,
+          roomId: shadow.roomId,
+          result,
+        });
+      }
       this.#settlePeekChain(room.story, action.actionId);
       room.revision += 1;
       room.processedActions[action.actionId] = signature;
@@ -1397,11 +1452,35 @@ export class RoomManager {
         );
       }
       // 可携带板块在玩家做出明确选择前不能结束回合。
+      const pendingTakeTileIds =
+        action.type === "shadow.take"
+          ? [...(room.story.pendingPeek?.tileIds ?? [])]
+          : [];
       resolvePendingPeek(
         room.story,
         playerId,
         action.type === "shadow.take",
       );
+      const result = room.story.lastPeek[playerId];
+      const shadow = result
+        ? room.board.shadowSlots.find(
+            (candidate) => candidate.shadowId === result.shadowId,
+          )
+        : null;
+      if (result && shadow) {
+        this.#openReplacementAfterPeek({
+          story: room.story,
+          playerId,
+          source:
+            room.game.phase === "FORCED_PEEK"
+              ? "p06-forced-peek"
+              : "visitor-peek",
+          sourceActionId: action.actionId,
+          roomId: shadow.roomId,
+          result,
+          additionalRemovedTileIds: pendingTakeTileIds,
+        });
+      }
       this.#settlePeekChain(room.story, action.actionId);
       room.revision += 1;
       room.processedActions[action.actionId] = signature;
@@ -2903,6 +2982,7 @@ export class RoomManager {
           | "visitor.item.answer"
           | "visitor.item.takeUnused"
           | "visitor.item.declineUnused"
+          | "peek.replacement.choose"
           | "power.p06.decline"
           | "power.p06.interrupt"
           | "power.p06.peek"
@@ -3141,6 +3221,14 @@ export class RoomManager {
       case "visitor.item.takeUnused":
       case "visitor.item.declineUnused": {
         return this.#performInfraredReward(
+          room,
+          playerId,
+          action,
+          signature,
+        );
+      }
+      case "peek.replacement.choose": {
+        return this.#performPendingReplacement(
           room,
           playerId,
           action,
@@ -3869,6 +3957,7 @@ export class RoomManager {
         story: nextStory,
         pendingUseId,
         actionId,
+        pendingReplacementId: randomUUID(),
       });
       markVisitorActionResolved(nextStory);
       nextBoard.mainActionUsed = true;
@@ -4086,15 +4175,31 @@ export class RoomManager {
     playerId: string;
     source: "visitor-peek" | "p06-forced-peek";
     sourceActionId: string;
+    roomId: string;
     useInfraredGoggles: boolean;
     result: PeekResultView;
   }): ReturnType<typeof createPendingInfraredReward> {
+    if (args.result.visitorDied || args.result.visitorsWinRoute) {
+      return null;
+    }
     if (
       !args.useInfraredGoggles ||
-      args.result.diaryTileIds.length === 0 ||
-      args.result.visitorDied ||
-      args.result.visitorsWinRoute
+      args.result.diaryTileIds.length === 0
     ) {
+      if (
+        !args.story.pendingSafe &&
+        !args.story.pendingPeek &&
+        !args.story.pendingInfraredReward
+      ) {
+        this.#openReplacementAfterPeek({
+          story: args.story,
+          playerId: args.playerId,
+          source: args.source,
+          sourceActionId: args.sourceActionId,
+          roomId: args.roomId,
+          result: args.result,
+        });
+      }
       return null;
     }
     if (args.story.pendingSafe) {
@@ -4120,18 +4225,76 @@ export class RoomManager {
         result: args.result,
       });
     }
+    if (!reward && args.result.portableTileIds.length === 0) {
+      this.#openReplacementAfterPeek({
+        story: args.story,
+        playerId: args.playerId,
+        source: args.source,
+        sourceActionId: args.sourceActionId,
+        roomId: args.roomId,
+        result: args.result,
+      });
+    }
     return reward;
   }
 
+  #openReplacementAfterPeek(args: {
+    story: StoryState;
+    playerId: string;
+    source: "visitor-peek" | "p06-forced-peek";
+    sourceActionId: string;
+    roomId: string;
+    result: PeekResultView;
+    additionalRemovedTileIds?: readonly string[];
+  }): boolean {
+    if (
+      args.story.pendingSafe ||
+      args.story.pendingInfraredReward ||
+      args.story.pendingPeek ||
+      args.story.pendingReplacement
+    ) {
+      return false;
+    }
+    const removedTileIds = [
+      ...new Set([
+        ...args.result.diaryTileIds,
+        ...(args.additionalRemovedTileIds ?? []),
+      ]),
+    ];
+    if (removedTileIds.length === 0) {
+      return false;
+    }
+    const currentResult =
+      args.story.lastPeek[args.playerId] ?? args.result;
+    const pending = createPendingReplacement({
+      story: args.story,
+      pendingReplacementId: randomUUID(),
+      playerId: args.playerId,
+      source: args.source,
+      sourceActionId: args.sourceActionId,
+      roomId: args.roomId,
+      stacks: [
+        {
+          shadowId: args.result.shadowId,
+          originalTileIds: args.result.tiles.map((tile) => tile.id),
+        },
+      ],
+      removedTileIds,
+      peekResult: currentResult,
+    });
+    return Boolean(pending);
+  }
+
   /**
-   * 只有 Safe、V13 与 Portable 三步都结束后，才把原始 Peek 声明
+   * 只有 Safe、V13、Portable 与补位都结束后，才把原始 Peek 声明
    * 或 P06 强制 Peek 标记为完成。
    */
   #settlePeekChain(story: StoryState, actionId: string): void {
     if (
       story.pendingSafe ||
       story.pendingInfraredReward ||
-      story.pendingPeek
+      story.pendingPeek ||
+      story.pendingReplacement
     ) {
       return;
     }
@@ -4197,6 +4360,25 @@ export class RoomManager {
         message:
           `V13 奖励已处理。请一次性决定拿走或留下同一 Peek 中的 ${resolved.portableTileIds.length} 张便携板块。`,
       });
+    } else if (resolved.peekResult) {
+      const shadow = room.board.shadowSlots.find(
+        (candidate) =>
+          candidate.shadowId === resolved.peekResult?.shadowId,
+      );
+      if (!shadow) {
+        throw new RuleError(
+          "PEEK_SHADOW_MISSING",
+          "V13 原始 Shadow 已丢失，不能继续补位。",
+        );
+      }
+      this.#openReplacementAfterPeek({
+        story: nextStory,
+        playerId,
+        source: resolved.source,
+        sourceActionId: resolved.sourceActionId,
+        roomId: shadow.roomId,
+        result: resolved.peekResult,
+      });
     }
     this.#settlePeekChain(nextStory, action.actionId);
     nextBoard.mainActionUsed = true;
@@ -4211,6 +4393,67 @@ export class RoomManager {
       action.type === "visitor.item.takeUnused"
         ? `${this.#requirePlayer(room, playerId).displayName} 取得了一张未使用的 Visitor Item card；具体卡面只按物品公开规则发送。`
         : `${this.#requirePlayer(room, playerId).displayName} 放弃了 Infrared Goggles 的未使用 Visitor Item 奖励。`,
+    );
+    this.#touch(room);
+    return {
+      snapshot: this.#snapshotFor(room, playerId),
+      duplicate: false,
+    };
+  }
+
+  #performPendingReplacement(
+    room: RoomRecord,
+    playerId: string,
+    action: Extract<
+      GameActionPayload,
+      { type: "peek.replacement.choose" }
+    >,
+    signature: string,
+  ): ActionResult {
+    if (!room.game || !room.board || !room.story) {
+      throw new RoomError("GAME_NOT_STARTED", "游戏尚未开始。");
+    }
+    const pending = room.story.pendingReplacement;
+    if (!pending || pending.playerId !== playerId) {
+      throw new RuleError(
+        "REPLACEMENT_NOT_PENDING",
+        "当前没有由你处理的补位待决。",
+      );
+    }
+    const player = this.#requirePlayer(room, playerId);
+    if (!player.connected || player.role !== "visitor") {
+      throw new RuleError(
+        "REPLACEMENT_PLAYER_DISCONNECTED",
+        "补位行动者必须在线且仍为访客；掉线时不会自动代选。",
+      );
+    }
+    if (pending.pendingReplacementId !== action.pendingReplacementId) {
+      throw new RuleError(
+        "REPLACEMENT_NOT_PENDING",
+        "补位待决 ID 已失效，请使用当前快照中的 ID。",
+      );
+    }
+
+    const nextStory = structuredClone(room.story);
+    const resolution = choosePendingReplacement({
+      story: nextStory,
+      playerId,
+      pendingReplacementId: action.pendingReplacementId,
+      choice: action.choice,
+    });
+    if (resolution.completed) {
+      this.#settlePeekChain(nextStory, pending.sourceActionId);
+    }
+    Object.assign(room.story, nextStory);
+    room.revision += 1;
+    room.processedActions[action.actionId] = signature;
+    this.#appendLog(
+      room,
+      action.choice.kind === "own-tile"
+        ? `${player.displayName} 使用一张自有板块完成了一次补位。`
+        : action.choice.kind === "empty"
+          ? `${player.displayName} 使用一张 Empty 完成了一次补位。`
+          : `${player.displayName} 选择不补位，原位置保持空缺。`,
     );
     this.#touch(room);
     return {
@@ -4372,6 +4615,7 @@ export class RoomManager {
         playerId: intent.playerId,
         source: "visitor-peek",
         sourceActionId: intent.actionId,
+        roomId: shadow.roomId,
         useInfraredGoggles,
         result,
       });
@@ -4898,6 +5142,7 @@ export class RoomManager {
       playerId,
       source: "p06-forced-peek",
       sourceActionId: actionId,
+      roomId: shadow.roomId,
       useInfraredGoggles: useInfraredGogglesRequested,
       result,
     });
@@ -6457,6 +6702,7 @@ export class RoomManager {
     story.pendingPeek = null;
     story.pendingSafe = null;
     story.pendingInfraredReward = null;
+    story.pendingReplacement = null;
     createHakobitoFromDeath(board, story, playerId, deathShadowId);
     delete board.positions[playerId];
     board.mainActionUsed = false;
@@ -6746,6 +6992,9 @@ export class RoomManager {
           (viewerHakobitoState?.allowedActions.length ?? 0) > 0);
     let board: PublicBoardView | null = null;
     let pendingPeek: PeekResultView | null = null;
+    let pendingReplacement: RoomSnapshot["pendingReplacement"] = null;
+    let pendingReplacementStatus: RoomSnapshot["pendingReplacementStatus"] =
+      null;
     let lastPeek: PeekResultView | null = null;
     let yourTiles: StoryTileSnapshot[] = [];
     let yourItems: StoryTileSnapshot[] = [];
@@ -6800,6 +7049,8 @@ export class RoomManager {
     if (room.board && room.game && room.story) {
       const pending = room.story.pendingPeek !== null;
       const pendingSafe = room.story.pendingSafe !== null;
+      const replacementPending =
+        room.story.pendingReplacement !== null;
       const intent = room.story.visitorActionIntent;
       const forced = room.story.p06ForcedPeek;
       const p10Active =
@@ -6811,6 +7062,7 @@ export class RoomManager {
         !intent &&
         !pending &&
         !pendingSafe &&
+        !replacementPending &&
         !room.board.mainActionUsed
           ? p10Active
             ? movesTowardRoom(
@@ -6834,6 +7086,7 @@ export class RoomManager {
         !p10Active &&
         !pending &&
         !pendingSafe &&
+        !replacementPending &&
         !room.board.mainActionUsed;
       if (game && canAct && room.game.phase === "P06_INTERRUPT_WINDOW") {
         if (viewer.role === "hako-onna") {
@@ -7055,6 +7308,25 @@ export class RoomManager {
         mainActionUsed: room.board.mainActionUsed,
       };
       pendingPeek = pendingPeekView(room.story, viewerId);
+      pendingReplacement = pendingReplacementView(
+        room.story,
+        viewerId,
+        (id) =>
+          room.players.find((player) => player.id === id)?.displayName ??
+          id,
+        (id) =>
+          room.players.find((player) => player.id === id)?.connected ??
+          false,
+      );
+      pendingReplacementStatus = pendingReplacementStatusView(
+        room.story,
+        (id) =>
+          room.players.find((player) => player.id === id)?.displayName ??
+          id,
+        (id) =>
+          room.players.find((player) => player.id === id)?.connected ??
+          false,
+      );
       visitorAction = visitorActionView(room.board, room.story);
       visitorItemAction = this.#visitorItemActionAvailability(
         room,
@@ -7095,7 +7367,7 @@ export class RoomManager {
         viewerId,
         room.game.hakoOnnaId,
       );
-      lastV10Result = lastV10PublicResult(room.story);
+      lastV10Result = lastV10PublicResult(room.story, viewerId);
       suitcaseState = suitcaseStateView(
         room.story,
         Object.fromEntries(
@@ -7211,6 +7483,16 @@ export class RoomManager {
               ]
             : [];
       }
+      if (room.story.pendingReplacement && game) {
+        game.allowedActions =
+          room.story.pendingReplacement.playerId === viewerId
+            ? ["peek.replacement.choose"]
+            : [];
+        freeAction = null;
+        visitorItemAction = null;
+        storyItemAction = null;
+        dangerousTargets = [];
+      }
     }
     if (isSetup && room.board) {
       // 设置期间访客保持闭眼；只公开房间、标记和 Shadow 位置名称。
@@ -7288,6 +7570,8 @@ export class RoomManager {
           }
         : null,
       pendingPeek,
+      pendingReplacement,
+      pendingReplacementStatus,
       lastPeek,
       yourTiles,
       yourItems,
@@ -7319,10 +7603,14 @@ export class RoomManager {
       lastP08Interrupt,
       p10State,
       visitorSurrender: surrender.view,
-      canStartSurrender: surrender.canStart,
-      canApproveSurrender: surrender.canApprove,
-      canWithdrawSurrender: surrender.canWithdraw,
-      canCancelSurrender: surrender.canCancel,
+      canStartSurrender:
+        surrender.canStart && !room.story?.pendingReplacement,
+      canApproveSurrender:
+        surrender.canApprove && !room.story?.pendingReplacement,
+      canWithdrawSurrender:
+        surrender.canWithdraw && !room.story?.pendingReplacement,
+      canCancelSurrender:
+        surrender.canCancel && !room.story?.pendingReplacement,
       interruptChain,
       knownTiles,
       tileOffers,
@@ -7905,6 +8193,12 @@ function actionSignature(
       return `${action.type}:${playerId}:${action.pendingPeekId}:${action.cardId}`;
     case "visitor.item.declineUnused":
       return `${action.type}:${playerId}:${action.pendingPeekId}`;
+    case "peek.replacement.choose":
+      return `${action.type}:${playerId}:${action.pendingReplacementId}:${
+        action.choice.kind === "own-tile"
+          ? `own-tile:${action.choice.tileId}`
+          : action.choice.kind
+      }`;
     case "power.p06.peek":
       return `${action.type}:${playerId}:${action.shadowId}:${String(
         action.useInfraredGoggles === true,

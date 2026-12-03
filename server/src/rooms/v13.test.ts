@@ -376,10 +376,8 @@ test("an empty unused pool lets a V13 Diary Peek finish without a reward step", 
   assert.equal(resolved.pendingInfraredReward, null);
   assert.equal(context.getStory().infraredGoggles.status, "facedown");
   assert.deepEqual(context.getStory().diaryTiles, ["ST-DIARY-02"]);
-  assert.match(
-    context.getStory().slots[shadowId]?.[0] ?? "",
-    /^ST-EMPTY-/,
-  );
+  assert.deepEqual(context.getStory().slots[shadowId], []);
+  assert.equal(resolved.pendingReplacement?.totalSteps, 1);
 });
 
 test("a Diary Peek exposes only the legal unused pool to the V13 user", () => {
@@ -621,8 +619,22 @@ test("P06 forced Peek can use V13 and completes one reward before ending", () =>
     },
   ).snapshot;
   assert.equal(completed.pendingInfraredReward, null);
-  assert.equal(completed.forcedPeek?.status, "resolved");
+  assert.equal(completed.forcedPeek?.status, "pending");
   assert.equal(completed.board?.mainActionUsed, true);
+  assert.equal(completed.pendingReplacement?.totalSteps, 1);
+  const fullyResolved = context.rooms.performAction(
+    ROOM_CODE,
+    context.host.session.playerId,
+    {
+      type: "peek.replacement.choose",
+      pendingReplacementId:
+        completed.pendingReplacement?.pendingReplacementId ?? "",
+      choice: { kind: "none" },
+      actionId: "v13-p06-replacement",
+    },
+  ).snapshot;
+  assert.equal(fullyResolved.forcedPeek?.status, "resolved");
+  assert.equal(fullyResolved.pendingReplacement, null);
 });
 
 test("P07 can steal a faceup V13 before the Peek and cancels the effect", () => {
@@ -966,6 +978,7 @@ test("Safe, V13, and Portable resolve as one ordered Peek chain", () => {
     },
   ).snapshot;
   assert.equal(portableResolved.pendingPeek, null);
+  assert.equal(portableResolved.pendingReplacement?.totalSteps, 3);
   assert.deepEqual(
     context.getStory().carried[hostId]?.filter((tileId) =>
       ["ST-ITEM-05", "ST-COMBINATION-01"].includes(tileId),

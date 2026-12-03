@@ -391,6 +391,7 @@ test("active turn, noise, secret area, private items, private peek, and logs sur
               effect: "diary-revealed",
               publiclyRevealed: true,
               replacedByEmptyTileId: null,
+              replacement: null,
             },
           ],
           enemyTileIds: [],
@@ -1378,6 +1379,122 @@ test("a pending portable decision survives SQLite restart at the same step", () 
       resolved.snapshot.yourTiles.map((tile) => tile.id),
       ["ST-ITEM-05", "ST-COMBINATION-01"],
     );
+  } finally {
+    first?.rooms.close();
+    second?.rooms.close();
+    rmSync(temporary.directory, { recursive: true, force: true });
+  }
+});
+
+test("a pending replacement survives SQLite restart with its resolved choices", () => {
+  const temporary = createTempDatabasePath();
+  let first: PersistentContext | null = null;
+  let second: PersistentContext | null = null;
+  try {
+    const options = {
+      allowLegacyUnannouncedVisitorActions: true,
+      autoCompleteHakoStartSetup: true,
+      storyStateFactory: (board: BoardState) => {
+        const story = createStoryState(board, {
+          shuffle: (values) => [...values],
+        });
+        const shadowId = board.shadowSlots.find(
+          (slot) => slot.roomId === "1f-hall",
+        )?.shadowId;
+        assert.ok(shadowId);
+        for (const tileId of [
+          "ST-DIARY-01",
+          "ST-DIARY-02",
+        ]) {
+          detachStoryTile(story, tileId);
+        }
+        story.slots[shadowId] = ["ST-DIARY-01", "ST-DIARY-02"];
+        return story;
+      },
+    };
+    first = openPersistentManager(temporary.path, options);
+    const players = createThreePlayers(first.rooms);
+    first.rooms.startGame("PERS26", players.host.session.playerId);
+    const currentVisitorId =
+      first.rooms.getSnapshot(
+        "PERS26",
+        players.host.session.playerId,
+      ).game?.currentVisitorId;
+    assert.ok(currentVisitorId);
+    first.rooms.performAction("PERS26", currentVisitorId, {
+      type: "noise.flip",
+      cardPosition: 0,
+      actionId: "persist-replacement-noise",
+    });
+    const peeked = first.rooms.performAction(
+      "PERS26",
+      currentVisitorId,
+      {
+        type: "shadow.peek",
+        shadowId: "1f-hall-shadow-1",
+        actionId: "persist-replacement-peek",
+      },
+    ).snapshot;
+    const pendingId =
+      peeked.pendingReplacement?.pendingReplacementId ?? "";
+    assert.ok(pendingId);
+    assert.equal(peeked.pendingReplacement?.totalSteps, 2);
+    const firstChoice = first.rooms.performAction(
+      "PERS26",
+      currentVisitorId,
+      {
+        type: "peek.replacement.choose",
+        pendingReplacementId: pendingId,
+        choice: { kind: "none" },
+        actionId: "persist-replacement-none",
+      },
+    ).snapshot;
+    assert.equal(firstChoice.pendingReplacement?.currentStep, 2);
+    assert.equal(firstChoice.pendingReplacement?.totalSteps, 2);
+    first.rooms.close();
+    first = null;
+
+    second = openPersistentManager(temporary.path, options);
+    const token =
+      currentVisitorId === players.host.session.playerId
+        ? players.host.session.reconnectToken
+        : players.second.session.reconnectToken;
+    const reconnected = second.rooms.reconnect(
+      {
+        roomCode: "PERS26",
+        playerId: currentVisitorId,
+        reconnectToken: token,
+      },
+      "persist-replacement-reconnected",
+    );
+    assert.equal(
+      reconnected.snapshot.pendingReplacement?.pendingReplacementId,
+      pendingId,
+    );
+    assert.equal(
+      reconnected.snapshot.pendingReplacement?.currentStep,
+      2,
+    );
+    assert.equal(
+      second.rooms
+        .getSnapshot("PERS26", currentVisitorId)
+        .lastPeek?.results.find(
+          (entry) => entry.tileId === "ST-DIARY-01",
+        )?.replacement?.replacementKind,
+      "none",
+    );
+    const completed = second.rooms.performAction(
+      "PERS26",
+      currentVisitorId,
+      {
+        type: "peek.replacement.choose",
+        pendingReplacementId: pendingId,
+        choice: { kind: "empty" },
+        actionId: "persist-replacement-empty",
+      },
+    ).snapshot;
+    assert.equal(completed.pendingReplacement, null);
+    assert.equal(completed.lastPeek?.results.at(-1)?.replacement?.replacementKind, "empty");
   } finally {
     first?.rooms.close();
     second?.rooms.close();

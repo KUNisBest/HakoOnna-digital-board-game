@@ -505,7 +505,7 @@ test("Doll Mary is announced publicly without revealing the tile or its Shadow",
   );
 });
 
-test("V10 reveals every found Diary, replaces only that stack entry, and immediately unlocks Powers", () => {
+test("V10 reveals every found Diary, defers replacement, and immediately unlocks Powers", () => {
   const context = createV10Room();
   const hostId = context.host.session.playerId;
   const shadowIds = placeRoomStacks(context, "living-room", [
@@ -519,10 +519,8 @@ test("V10 reveals every found Diary, replaces only that stack entry, and immedia
   declineInterrupt(context);
   const resolved = resolveV10(context);
   assert.deepEqual(context.getStory().diaryTiles, ["ST-DIARY-02"]);
-  assert.deepEqual(context.getStory().slots[shadowIds[0]!], [
-    "ST-EMPTY-01",
-    "ST-ITEM-06",
-  ]);
+  assert.deepEqual(context.getStory().slots[shadowIds[0]!], ["ST-ITEM-06"]);
+  assert.equal(resolved.snapshot.pendingReplacement?.totalSteps, 1);
   assert.deepEqual(
     context.getStory().slots[shadowIds[1]!],
     combinationBefore,
@@ -538,6 +536,26 @@ test("V10 reveals every found Diary, replaces only that stack entry, and immedia
   assert.deepEqual(resolved.snapshot.lastV10Result?.revealedDiaryNumbers, [2]);
   assert.equal(resolved.snapshot.game?.winner, null);
   assert.equal(context.getStory().pendingSafe, null);
+  const replaced = context.rooms.performAction(
+    ROOM_CODE,
+    hostId,
+    {
+      type: "peek.replacement.choose",
+      pendingReplacementId:
+        resolved.snapshot.pendingReplacement?.pendingReplacementId ?? "",
+      choice: { kind: "empty" },
+      actionId: "v10-diary-replacement",
+    },
+  ).snapshot;
+  assert.deepEqual(context.getStory().slots[shadowIds[0]!], [
+    "ST-EMPTY-01",
+    "ST-ITEM-06",
+  ]);
+  assert.equal(replaced.lastV10Result?.replacementRecords.length, 1);
+  assert.equal(
+    replaced.lastV10Result?.replacementRecords[0]?.replacementKind,
+    "empty",
+  );
 });
 
 test("V10 reveals multiple Diaries in deterministic Shadow and stack order", () => {
@@ -568,6 +586,27 @@ test("V10 reveals multiple Diaries in deterministic Shadow and stack order", () 
     powerCardSnapshot("P04", context.getStory().diaryTiles).unlocked,
     true,
   );
+  assert.equal(resolved.snapshot.pendingReplacement?.totalSteps, 2);
+  let pendingId =
+    resolved.snapshot.pendingReplacement?.pendingReplacementId ?? "";
+  for (const step of [1, 2]) {
+    const next = context.rooms.performAction(
+      ROOM_CODE,
+      hostId,
+      {
+        type: "peek.replacement.choose",
+        pendingReplacementId: pendingId,
+        choice: { kind: "empty" },
+        actionId: `v10-multi-diary-replacement-${step}`,
+      },
+    ).snapshot;
+    if (step === 1) {
+      pendingId = next.pendingReplacement?.pendingReplacementId ?? "";
+      assert.equal(next.pendingReplacement?.currentStep, 2);
+    } else {
+      assert.equal(next.pendingReplacement, null);
+    }
+  }
 });
 
 test("other V10 room tiles never trigger Safe, Secret Exit, Bones, death, or victory", () => {

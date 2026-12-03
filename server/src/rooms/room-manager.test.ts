@@ -599,6 +599,7 @@ test("taking a portable tile is private and survives reconnect", () => {
     actionId: "carry-take-001",
   });
   assert.equal(taken.snapshot.pendingPeek, null);
+  assert.ok(taken.snapshot.pendingReplacement);
   assert.deepEqual(
     taken.snapshot.yourTiles.map((tile) => tile.id),
     ["ST-ITEM-05"],
@@ -607,11 +608,13 @@ test("taking a portable tile is private and survives reconnect", () => {
   const otherView = rooms.getSnapshot("TEST24", second.session.playerId);
   assert.deepEqual(otherView.yourTiles, []);
   assert.equal(JSON.stringify(otherView).includes("ST-ITEM-05"), false);
+  assert.equal(otherView.pendingReplacement, null);
+  assert.equal(otherView.pendingReplacementStatus?.currentStep, 1);
   assert.equal(
     otherView.board?.shadows.find(
       (shadow) => shadow.shadowId === hallShadow.shadowId,
     )?.occupied,
-    true,
+    false,
   );
 
   const reconnected = rooms.reconnect(
@@ -625,6 +628,10 @@ test("taking a portable tile is private and survives reconnect", () => {
   assert.deepEqual(
     reconnected.snapshot.yourTiles.map((tile) => tile.id),
     ["ST-ITEM-05"],
+  );
+  assert.equal(
+    reconnected.snapshot.pendingReplacement?.pendingReplacementId,
+    taken.snapshot.pendingReplacement?.pendingReplacementId,
   );
   assert.equal(reconnected.snapshot.lastPeek?.tiles[0]?.id, "ST-ITEM-05");
   assert.deepEqual(

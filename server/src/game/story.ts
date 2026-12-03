@@ -21,6 +21,8 @@ import type {
   MapShadowSnapshot,
   P06ForcedPeekView,
   PendingInfraredRewardView,
+  PendingReplacementStatusView,
+  PendingReplacementView,
   P07InterruptResultView,
   P08BindingView,
   P08InterruptResultView,
@@ -96,6 +98,40 @@ interface PendingSafe {
   v13DiaryTileIds: string[];
   /** 同一原始 Shadow 的完整快照，后续不得重新读取已改变的 Shadow。 */
   result: PeekResultView;
+}
+
+export type PendingReplacementChoiceState =
+  | { kind: "empty"; emptyTileId: string }
+  | { kind: "own-tile"; tileId: string }
+  | { kind: "none" };
+
+export interface PendingReplacementEntryState {
+  shadowId: string;
+  removedTileId: string;
+  originalIndex: number;
+  status: "pending" | "resolved";
+  choice: PendingReplacementChoiceState | null;
+}
+
+export interface PendingReplacementState {
+  pendingReplacementId: string;
+  playerId: string;
+  source: "visitor-peek" | "p06-forced-peek" | "ventriloquist-doll";
+  sourceActionId: string;
+  roomId: string;
+  shadowId: string;
+  /** 普通 Peek/P06 只有一栈；V10 可跨同房间多个 Shadow。 */
+  stacks: Array<{
+    shadowId: string;
+    originalTileIds: string[];
+  }>;
+  originalTileIds: string[];
+  entries: PendingReplacementEntryState[];
+  currentIndex: number;
+  status: "pending";
+  /** 普通 Peek/P06 的原始结果；V10 使用 v10Result。 */
+  peekResult: PeekResultView | null;
+  v10Result: V10PublicResultView | null;
 }
 
 export interface VisitorActionIntentState {
@@ -388,6 +424,7 @@ export interface StoryState {
   diaryTiles: string[];
   pendingPeek: PendingPeek | null;
   pendingSafe: PendingSafe | null;
+  pendingReplacement: PendingReplacementState | null;
   lastPeek: Record<string, PeekResultView>;
   emptyTileIds: string[];
   safeShadowId: string | null;
@@ -805,6 +842,7 @@ export function createPendingStorySetupState(
     diaryTiles: [],
     pendingPeek: null,
     pendingSafe: null,
+    pendingReplacement: null,
     lastPeek: {},
     emptyTileIds: EMPTY_TILES.map((tile) => tile.id),
     safeShadowId: safeSlot.shadowId,
@@ -2233,6 +2271,7 @@ export function resolveVentriloquistDollInspection(args: {
   story: StoryState;
   pendingUseId: string;
   actionId: string;
+  pendingReplacementId?: string;
 }): VisitorItemUseResultView {
   const intent = requireVisitorActionIntent(args.story);
   if (
@@ -2299,6 +2338,7 @@ export function resolveVentriloquistDollInspection(args: {
         shadow.shadowId,
         diaryId,
         intent.playerId,
+        { replacement: "none" },
       );
     }
   }
@@ -2317,6 +2357,7 @@ export function resolveVentriloquistDollInspection(args: {
     maryAnnouncement,
     revealedDiaryTileIds: [...diaryTileIds],
     revealedDiaryNumbers: diaryNumbers,
+    replacementRecords: [],
     message: foundDollMary
       ? `Ventriloquist Doll 检查完成：I am Mary!；${diaryDescription}。`
       : `Ventriloquist Doll 检查完成：${diaryDescription}。`,
@@ -2362,6 +2403,22 @@ export function resolveVentriloquistDollInspection(args: {
     answeredByActionId: null,
     result,
   };
+  if (args.pendingReplacementId && diaryTileIds.length > 0) {
+    createPendingReplacement({
+      story: args.story,
+      pendingReplacementId: args.pendingReplacementId,
+      playerId: intent.playerId,
+      source: "ventriloquist-doll",
+      sourceActionId: intent.actionId,
+      roomId,
+      stacks: shadows.map((shadow) => ({
+        shadowId: shadow.shadowId,
+        originalTileIds: shadow.tiles.map((tile) => tile.tileId),
+      })),
+      removedTileIds: diaryTileIds,
+      v10Result: publicResult,
+    });
+  }
   return result;
 }
 
@@ -2415,8 +2472,23 @@ export function v10InspectionView(
 
 export function lastV10PublicResult(
   story: StoryState,
+  viewerId: string | null = null,
 ): V10PublicResultView | null {
-  return story.v10Inspection?.publicResult ?? null;
+  const result = story.v10Inspection?.publicResult;
+  if (!result) {
+    return null;
+  }
+  if (
+    viewerId === null ||
+    viewerId === story.v10Inspection?.playerId
+  ) {
+    return result;
+  }
+  return {
+    ...result,
+    revealedDiaryTileIds: [],
+    replacementRecords: [],
+  };
 }
 
 export function submitVisitorItemAnswer(args: {
@@ -2899,6 +2971,431 @@ export function declineUnusedVisitorItemCard(args: {
   const resolved = structuredClone(pending);
   args.story.pendingInfraredReward = null;
   return resolved;
+}
+
+export function createPendingReplacement(args: {
+  story: StoryState;
+  pendingReplacementId: string;
+  playerId: string;
+  source: PendingReplacementState["source"];
+  sourceActionId: string;
+  roomId: string;
+  stacks: Array<{
+    shadowId: string;
+    originalTileIds: string[];
+  }>;
+  removedTileIds: readonly string[];
+  peekResult?: PeekResultView | null;
+  v10Result?: V10PublicResultView | null;
+}): PendingReplacementState | null {
+  const story = args.story;
+  if (story.pendingReplacement) {
+    throw new RuleError(
+      "REPLACEMENT_ALREADY_PENDING",
+      "同一时间只能处理一个补位待决。",
+    );
+  }
+  if (story.pendingPeek || story.pendingSafe || story.pendingInfraredReward) {
+    throw new RuleError(
+      "PEEK_DECISION_PENDING",
+      "补位必须在 Safe、V13 与 Portable 全部处理后开始。",
+    );
+  }
+  if (args.removedTileIds.length === 0) {
+    return null;
+  }
+
+  const stackIds = new Set<string>();
+  const stackByShadow = new Map<
+    string,
+    { shadowId: string; originalTileIds: string[] }
+  >();
+  for (const stack of args.stacks) {
+    if (stackIds.has(stack.shadowId)) {
+      throw new RuleError(
+        "INVALID_REPLACEMENT_STACK",
+        "同一补位链不能重复保存同一个 Shadow。",
+      );
+    }
+    if (new Set(stack.originalTileIds).size !== stack.originalTileIds.length) {
+      throw new RuleError(
+        "INVALID_REPLACEMENT_STACK",
+        "补位原始栈不能包含重复板块。",
+      );
+    }
+    stackIds.add(stack.shadowId);
+    stackByShadow.set(stack.shadowId, {
+      shadowId: stack.shadowId,
+      originalTileIds: [...stack.originalTileIds],
+    });
+  }
+
+  const removed = new Set(args.removedTileIds);
+  if (removed.size !== args.removedTileIds.length) {
+    throw new RuleError(
+      "INVALID_REPLACEMENT_REMOVALS",
+      "同一板块不能在一次 Peek 中重复移除。",
+    );
+  }
+  const entries: PendingReplacementEntryState[] = [];
+  for (const stack of args.stacks) {
+    for (const [originalIndex, tileId] of stack.originalTileIds.entries()) {
+      if (!removed.has(tileId)) {
+        continue;
+      }
+      requireTile(tileId);
+      entries.push({
+        shadowId: stack.shadowId,
+        removedTileId: tileId,
+        originalIndex,
+        status: "pending",
+        choice: null,
+      });
+    }
+  }
+  if (entries.length !== removed.size) {
+    throw new RuleError(
+      "INVALID_REPLACEMENT_REMOVALS",
+      "补位移除项必须全部来自已保存的原始 Shadow 栈。",
+    );
+  }
+
+  // 只从实际 Shadow 中移除对象；Empty 与自有板块在逐项选择时才消耗。
+  for (const stack of args.stacks) {
+    const current = [...(story.slots[stack.shadowId] ?? [])];
+    for (const tileId of current) {
+      if (removed.has(tileId)) {
+        delete story.tileFaceUp[tileId];
+      }
+    }
+    story.slots[stack.shadowId] = current.filter(
+      (tileId) => !removed.has(tileId),
+    );
+    story.faceUp[stack.shadowId] = (
+      story.slots[stack.shadowId] ?? []
+    ).some((tileId) => isTileFaceUp(story, tileId));
+  }
+
+  const firstStack = args.stacks[0];
+  if (!firstStack) {
+    throw new RuleError(
+      "INVALID_REPLACEMENT_STACK",
+      "补位状态缺少原始 Shadow 栈。",
+    );
+  }
+  const pending: PendingReplacementState = {
+    pendingReplacementId: args.pendingReplacementId,
+    playerId: args.playerId,
+    source: args.source,
+    sourceActionId: args.sourceActionId,
+    roomId: args.roomId,
+    shadowId: firstStack.shadowId,
+    stacks: args.stacks.map((stack) => ({
+      shadowId: stack.shadowId,
+      originalTileIds: [...stack.originalTileIds],
+    })),
+    originalTileIds: [...firstStack.originalTileIds],
+    entries,
+    currentIndex: 0,
+    status: "pending",
+    peekResult: args.peekResult ? structuredClone(args.peekResult) : null,
+    v10Result: args.v10Result ? structuredClone(args.v10Result) : null,
+  };
+  story.pendingReplacement = pending;
+  return pending;
+}
+
+function replacementCandidates(
+  story: StoryState,
+  pending: PendingReplacementState,
+): StoryTileSnapshot[] {
+  const removedTileIds = new Set(
+    pending.entries.map((entry) => entry.removedTileId),
+  );
+  return (story.carried[pending.playerId] ?? [])
+    .filter(
+      (tileId) =>
+        !removedTileIds.has(tileId) &&
+        requireTile(tileId).portable &&
+        canVisitorRelinquishTile(story, pending.playerId, tileId),
+    )
+    .map((tileId) => storyTileSnapshot(tileId));
+}
+
+export function pendingReplacementStatusView(
+  story: StoryState,
+  playerName: (playerId: string) => string,
+  playerConnected: (playerId: string) => boolean,
+): PendingReplacementStatusView | null {
+  const pending = story.pendingReplacement;
+  if (!pending) {
+    return null;
+  }
+  const currentStep =
+    pending.entries.length === 0
+      ? 0
+      : Math.min(pending.currentIndex + 1, pending.entries.length);
+  const name = playerName(pending.playerId);
+  const connected = playerConnected(pending.playerId);
+  return {
+    waitingPlayerId: pending.playerId,
+    waitingPlayerName: name,
+    waitingPlayerConnected: connected,
+    currentStep,
+    totalSteps: pending.entries.length,
+    message: connected
+      ? `${name} 正在处理补位 ${currentStep} / ${pending.entries.length}。`
+      : `等待 ${name} 重连后继续补位 ${currentStep} / ${pending.entries.length}。`,
+  };
+}
+
+export function pendingReplacementView(
+  story: StoryState,
+  playerId: string,
+  playerName: (id: string) => string,
+  playerConnected: (id: string) => boolean,
+): PendingReplacementView | null {
+  const pending = story.pendingReplacement;
+  if (!pending || pending.playerId !== playerId) {
+    return null;
+  }
+  const entry = pending.entries[pending.currentIndex];
+  if (!entry || entry.status !== "pending") {
+    throw new RuleError(
+      "INVALID_REPLACEMENT_STATE",
+      "补位当前索引没有待处理项目。",
+    );
+  }
+  const removed = requireTile(entry.removedTileId);
+  const candidates = replacementCandidates(story, pending);
+  return {
+    pendingReplacementId: pending.pendingReplacementId,
+    playerId: pending.playerId,
+    playerName: playerName(pending.playerId),
+    playerConnected: playerConnected(pending.playerId),
+    roomId: pending.roomId,
+    roomName: roomName(pending.roomId),
+    shadowId: entry.shadowId,
+    currentStep: pending.currentIndex + 1,
+    totalSteps: pending.entries.length,
+    removedTileCategory: removed.category,
+    emptyAvailable: story.emptyTileIds.length > 0,
+    ownTileCandidates: candidates,
+    canChooseEmpty: story.emptyTileIds.length > 0,
+    canChooseOwnTile: candidates.length > 0,
+    canSkip: true,
+    message:
+      story.emptyTileIds.length > 0
+        ? "选择一张 Empty、一张自己持有且可放弃的 Story tile，或明确不补位。"
+        : "Empty 已耗尽；可以选择一张自己持有且可放弃的 Story tile，或明确不补位。",
+  };
+}
+
+export function choosePendingReplacement(args: {
+  story: StoryState;
+  playerId: string;
+  pendingReplacementId: string;
+  choice:
+    | { kind: "empty" }
+    | { kind: "own-tile"; tileId: string }
+    | { kind: "none" };
+}): {
+  completed: boolean;
+  currentStep: number;
+  totalSteps: number;
+} {
+  const pending = args.story.pendingReplacement;
+  if (
+    !pending ||
+    pending.playerId !== args.playerId ||
+    pending.pendingReplacementId !== args.pendingReplacementId
+  ) {
+    throw new RuleError(
+      "REPLACEMENT_NOT_PENDING",
+      "当前没有由你处理的补位待决，或待决 ID 已失效。",
+    );
+  }
+  const entry = pending.entries[pending.currentIndex];
+  if (!entry || entry.status !== "pending") {
+    throw new RuleError(
+      "INVALID_REPLACEMENT_STATE",
+      "补位当前索引没有待处理项目。",
+    );
+  }
+
+  let choice: PendingReplacementChoiceState;
+  if (args.choice.kind === "empty") {
+    const emptyTileId = args.story.emptyTileIds.shift();
+    if (!emptyTileId) {
+      throw new RuleError(
+        "EMPTY_SUPPLY_UNAVAILABLE",
+        "真实 Empty 补给已经耗尽，不能选择 Empty 补位。",
+      );
+    }
+    args.story.tileFaceUp[emptyTileId] = false;
+    choice = { kind: "empty", emptyTileId };
+  } else if (args.choice.kind === "own-tile") {
+    const selectedTileId = args.choice.tileId;
+    const carried = [...(args.story.carried[args.playerId] ?? [])];
+    const carriedIndex = carried.indexOf(selectedTileId);
+    if (carriedIndex < 0) {
+      throw new RuleError(
+        "REPLACEMENT_TILE_NOT_OWNED",
+        "只能使用自己当前持有的一张 Story tile。",
+      );
+    }
+    if (!requireTile(selectedTileId).portable) {
+      throw new RuleError(
+        "REPLACEMENT_TILE_NOT_LEGAL",
+        "该对象不是可作为补位的合法 Story tile。",
+      );
+    }
+    if (
+      pending.entries.some(
+        (candidate) => candidate.removedTileId === selectedTileId,
+      )
+    ) {
+      throw new RuleError(
+        "REPLACEMENT_TILE_JUST_REMOVED",
+        "同一次 Peek 刚拿走的板块不能立即用于补位。",
+      );
+    }
+    assertVisitorCanRelinquishTile(
+      args.story,
+      args.playerId,
+      selectedTileId,
+    );
+    carried.splice(carriedIndex, 1);
+    args.story.carried[args.playerId] = carried;
+    args.story.tileFaceUp[selectedTileId] = false;
+    choice = {
+      kind: "own-tile",
+      tileId: selectedTileId,
+    };
+  } else {
+    choice = { kind: "none" };
+  }
+
+  entry.choice = choice;
+  entry.status = "resolved";
+  recordReplacementResult(args.story, pending, entry);
+  const nextIndex = pending.entries.findIndex(
+    (candidate) => candidate.status === "pending",
+  );
+  pending.currentIndex = nextIndex < 0 ? pending.entries.length : nextIndex;
+  const completed = nextIndex < 0;
+  if (completed) {
+    rebuildReplacementStacks(args.story, pending);
+    args.story.pendingReplacement = null;
+    const previous = args.story.lastPeek[args.playerId];
+    if (previous) {
+      args.story.lastPeek[args.playerId] = {
+        ...previous,
+        message: `${previous.message} 所有被移除板块的补位已处理完毕。`,
+      };
+    }
+  }
+  return {
+    completed,
+    currentStep: Math.min(
+      pending.currentIndex + 1,
+      pending.entries.length,
+    ),
+    totalSteps: pending.entries.length,
+  };
+}
+
+function recordReplacementResult(
+  story: StoryState,
+  pending: PendingReplacementState,
+  entry: PendingReplacementEntryState,
+): void {
+  if (!entry.choice) {
+    return;
+  }
+  const replacementTileId =
+    entry.choice.kind === "empty"
+      ? entry.choice.emptyTileId
+      : entry.choice.kind === "own-tile"
+        ? entry.choice.tileId
+        : null;
+  const record = {
+    removedTileId: entry.removedTileId,
+    replacementKind: entry.choice.kind,
+    replacementTile: replacementTileId
+      ? storyTileSnapshot(replacementTileId)
+      : null,
+    publiclyOccupiedAfterResolution: entry.choice.kind !== "none",
+  };
+  const updateResult = (result: PeekResultView): PeekResultView => ({
+    ...result,
+    results: result.results.map((item) =>
+      item.tileId === entry.removedTileId
+        ? {
+            ...item,
+            replacedByEmptyTileId:
+              entry.choice?.kind === "empty"
+                ? entry.choice.emptyTileId
+                : null,
+            replacement: structuredClone(record),
+          }
+        : item,
+    ),
+  });
+  if (pending.peekResult) {
+    pending.peekResult = updateResult(pending.peekResult);
+  }
+  const previous = story.lastPeek[pending.playerId];
+  if (previous) {
+    story.lastPeek[pending.playerId] = updateResult(previous);
+  }
+  if (pending.v10Result) {
+    pending.v10Result = {
+      ...pending.v10Result,
+      replacementRecords: [
+        ...pending.v10Result.replacementRecords.filter(
+          (item) => item.removedTileId !== entry.removedTileId,
+        ),
+        structuredClone(record),
+      ],
+    };
+    if (story.v10Inspection) {
+      story.v10Inspection.publicResult = structuredClone(
+        pending.v10Result,
+      );
+    }
+  }
+}
+
+function rebuildReplacementStacks(
+  story: StoryState,
+  pending: PendingReplacementState,
+): void {
+  for (const stack of pending.stacks) {
+    const entriesByIndex = new Map(
+      pending.entries
+        .filter((entry) => entry.shadowId === stack.shadowId)
+        .map((entry) => [entry.originalIndex, entry]),
+    );
+    const nextTileIds: string[] = [];
+    for (const [index, originalTileId] of stack.originalTileIds.entries()) {
+      const entry = entriesByIndex.get(index);
+      if (!entry) {
+        nextTileIds.push(originalTileId);
+        continue;
+      }
+      if (entry.choice?.kind === "empty") {
+        nextTileIds.push(entry.choice.emptyTileId);
+      } else if (entry.choice?.kind === "own-tile") {
+        nextTileIds.push(entry.choice.tileId);
+      }
+    }
+    story.slots[stack.shadowId] = nextTileIds;
+    story.faceUp[stack.shadowId] = nextTileIds.some((tileId) =>
+      isTileFaceUp(story, tileId),
+    );
+  }
+  story.safeShadowId = findTileShadow(story, SAFE_TILE_ID);
 }
 
 export function infraredGogglesView(
@@ -4645,7 +5142,7 @@ export function peekShadow(
   shadowId: string,
   playerId: string,
 ): PeekResultView {
-  if (story.pendingPeek || story.pendingSafe) {
+  if (story.pendingPeek || story.pendingSafe || story.pendingReplacement) {
     throw new RuleError(
       "PEEK_DECISION_PENDING",
       "请先处理当前调查结果。",
@@ -4690,6 +5187,11 @@ export function peekShadow(
           shadowId,
           diaryTiles.map((tile) => tile.id),
           playerId,
+          {
+            replacement: visitorDied
+              ? "immediate-empty"
+              : "none",
+          },
         )
       : {};
 
@@ -4743,6 +5245,7 @@ export function peekShadow(
           secretOrBonesRevealed),
       replacedByEmptyTileId:
         replacedDiaryTiles[tile.id] ?? null,
+      replacement: null,
     };
   });
 
@@ -4889,7 +5392,11 @@ export function createPendingPortableDecision(
     message?: string;
   },
 ): boolean {
-  if (story.pendingPeek || story.pendingSafe) {
+  if (
+    story.pendingPeek ||
+    story.pendingSafe ||
+    story.pendingReplacement
+  ) {
     throw new RuleError(
       "PEEK_DECISION_PENDING",
       "同一 Peek 只能存在一个待决步骤。",
@@ -4927,16 +5434,17 @@ export function resolvePendingPeek(
     throw new RuleError("NO_PENDING_PEEK", "没有待处理的暗格结果。");
   }
   if (take) {
-    // 拿走板块时同步消耗 Empty；同一 Shadow 还有叠放板块时不补空板。
     story.carried[playerId] = [
       ...(story.carried[playerId] ?? []),
       ...pending.tileIds,
     ];
-    removeTilesAndReplace(
-      story,
-      pending.shadowId,
-      pending.tileIds,
-    );
+    const removed = new Set(pending.tileIds);
+    story.slots[pending.shadowId] = (
+      story.slots[pending.shadowId] ?? []
+    ).filter((tileId) => !removed.has(tileId));
+    for (const tileId of pending.tileIds) {
+      delete story.tileFaceUp[tileId];
+    }
   }
   for (const tileId of pending.tileIds) {
     story.tileFaceUp[tileId] = false;
@@ -5766,6 +6274,7 @@ export function discardVisitorItemCards(
 export function resetPeekState(story: StoryState): void {
   story.pendingPeek = null;
   story.pendingSafe = null;
+  story.pendingReplacement = null;
 }
 
 function requireVisitorActionIntent(
@@ -5801,32 +6310,6 @@ export function shadowSlotsForRoom(
   return board.shadowSlots.filter((slot) => slot.roomId === roomId);
 }
 
-function removeTilesAndReplace(
-  story: StoryState,
-  shadowId: string,
-  removedTileIds: string[],
-): void {
-  const removed = new Set(removedTileIds);
-  for (const tileId of removedTileIds) {
-    delete story.tileFaceUp[tileId];
-  }
-  const remaining = (story.slots[shadowId] ?? []).filter(
-    (tileId) => !removed.has(tileId),
-  );
-  // 仅在 Shadow 变空时补 Empty；仍有叠放板块则保留原堆叠。
-  const emptyTileId = story.emptyTileIds.shift();
-  story.slots[shadowId] =
-    remaining.length > 0
-      ? remaining
-      : emptyTileId
-        ? [emptyTileId]
-        : [];
-  story.faceUp[shadowId] = false;
-  if (emptyTileId && story.slots[shadowId]?.[0] === emptyTileId) {
-    story.tileFaceUp[emptyTileId] = false;
-  }
-}
-
 /**
  * 同时揭示同一 Shadow 中的全部 Diary，并按每张 Diary 的原始栈位置替换。
  * 一次构建新数组，避免逐张 splice 在多个 Diary 时发生错位。
@@ -5836,6 +6319,13 @@ export function revealDiaryTiles(
   shadowId: string,
   diaryTileIds: readonly string[],
   playerId: string | null = null,
+  options: {
+    /**
+     * immediate-empty 只用于死亡时的服务器自动补位；
+     * Peek、V10 和胜利路径均延迟到统一补位链。
+     */
+    replacement?: "immediate-empty" | "none";
+  } = {},
 ): Record<string, string> {
   const originalTileIds = [...(story.slots[shadowId] ?? [])];
   const requestedDiaries = diaryTileIds.filter(
@@ -5849,7 +6339,10 @@ export function revealDiaryTiles(
         "Diary tile 在同时结算前已离开原 Shadow。",
       );
     }
-    const emptyTileId = story.emptyTileIds.shift();
+    const emptyTileId =
+      options.replacement === "immediate-empty"
+        ? story.emptyTileIds.shift()
+        : undefined;
     if (emptyTileId) {
       replacements[diaryTileId] = emptyTileId;
       story.tileFaceUp[emptyTileId] = false;
@@ -5898,8 +6391,17 @@ function revealDiaryTile(
   shadowId: string,
   diaryTileId: string,
   playerId: string | null = null,
+  options: {
+    replacement?: "immediate-empty" | "none";
+  } = {},
 ): void {
-  revealDiaryTiles(story, shadowId, [diaryTileId], playerId);
+  revealDiaryTiles(
+    story,
+    shadowId,
+    [diaryTileId],
+    playerId,
+    options,
+  );
 }
 
 function diaryNumber(tileId: string): number | null {
@@ -5950,11 +6452,12 @@ export function assertUniqueStoryObjectState(story: StoryState): void {
     story.pendingPeek,
     story.pendingSafe,
     story.pendingInfraredReward,
+    story.pendingReplacement,
   ].filter(Boolean).length;
   if (pendingPeekChainCount > 1) {
     throw new RuleError(
       "INVALID_PEEK_CHAIN_STATE",
-      "同一 Peek 只能存在一个 Safe、V13 或 Portable 待决步骤。",
+      "同一 Peek 只能存在一个 Safe、V13、Portable 或补位待决步骤。",
     );
   }
   if (
@@ -5996,6 +6499,46 @@ export function assertUniqueStoryObjectState(story: StoryState): void {
       "V13 奖励保存的 Portable 必须来自同一原始 Shadow。",
     );
   }
+  if (story.pendingReplacement) {
+    const pending = story.pendingReplacement;
+    const firstPendingIndex = pending.entries.findIndex(
+      (entry) => entry.status === "pending",
+    );
+    if (
+      pending.entries.length === 0 ||
+      pending.currentIndex < 0 ||
+      pending.currentIndex > pending.entries.length ||
+      pending.stacks.length === 0 ||
+      new Set(pending.stacks.map((stack) => stack.shadowId)).size !==
+        pending.stacks.length ||
+      pending.stacks.some(
+        (stack) =>
+          new Set(stack.originalTileIds).size !==
+          stack.originalTileIds.length,
+      ) ||
+      pending.entries.some(
+        (entry) => {
+          const stack = pending.stacks.find(
+            (candidate) => candidate.shadowId === entry.shadowId,
+          );
+          return (
+            !stack ||
+            stack.originalTileIds[entry.originalIndex] !==
+              entry.removedTileId ||
+            (entry.status === "resolved") !== (entry.choice !== null)
+          );
+        },
+      ) ||
+      (firstPendingIndex < 0
+        ? pending.currentIndex !== pending.entries.length
+        : pending.currentIndex !== firstPendingIndex)
+    ) {
+      throw new RuleError(
+        "INVALID_REPLACEMENT_STATE",
+        "补位的原始栈、索引、选择或完成状态不一致。",
+      );
+    }
+  }
   const storyTileIds = [
     ...Object.values(story.slots).flat(),
     ...story.emptyTileIds,
@@ -6012,6 +6555,13 @@ export function assertUniqueStoryObjectState(story: StoryState): void {
       ? [story.hakoStolenItem.tileId]
       : []),
     ...story.permanentRemovals.map((record) => record.tileId),
+    ...(story.pendingReplacement?.entries.flatMap((entry) =>
+      entry.choice?.kind === "empty"
+        ? [entry.choice.emptyTileId]
+        : entry.choice?.kind === "own-tile"
+          ? [entry.choice.tileId]
+          : [],
+    ) ?? []),
   ];
   for (const tileId of storyTileIds) {
     requireTile(tileId);

@@ -230,10 +230,9 @@ test("Portable Peek is one atomic group with idempotent take and reconnect", () 
     context.getStory().carried[context.currentVisitorId],
     ["ST-ITEM-05", "ST-COMBINATION-01"],
   );
-  assert.match(
-    context.getStory().slots[shadowId]?.[0] ?? "",
-    /^ST-EMPTY-/,
-  );
+  assert.deepEqual(context.getStory().slots[shadowId], []);
+  assert.equal(taken.snapshot.pendingReplacement?.totalSteps, 2);
+  assert.equal(context.getStory().emptyTileIds.length, 24);
   const duplicate = context.rooms.performAction(
     "TEST26",
     context.currentVisitorId,
@@ -243,6 +242,19 @@ test("Portable Peek is one atomic group with idempotent take and reconnect", () 
     },
   );
   assert.equal(duplicate.duplicate, true);
+  const firstReplacement = context.rooms.performAction(
+    "TEST26",
+    context.currentVisitorId,
+    {
+      type: "peek.replacement.choose",
+      pendingReplacementId:
+        taken.snapshot.pendingReplacement?.pendingReplacementId ?? "",
+      choice: { kind: "empty" },
+      actionId: "multi-replacement-1",
+    },
+  ).snapshot;
+  assert.equal(firstReplacement.pendingReplacement?.currentStep, 2);
+  assert.equal(context.getStory().emptyTileIds.length, 23);
 });
 
 test("Enemy plus Diary reveals Diary, kills once, and creates one Hakobito", () => {

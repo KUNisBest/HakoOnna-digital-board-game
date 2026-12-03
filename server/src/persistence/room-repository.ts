@@ -383,12 +383,20 @@ function parseState(
     parsed.story !== null &&
     (!isRecord(parsed.story) ||
       !("visitorSurrender" in parsed.story) ||
-      !Array.isArray(parsed.story.permanentRemovals))
+      !Array.isArray(parsed.story.permanentRemovals) ||
+      !("pendingReplacement" in parsed.story))
   ) {
     throw corrupt(
       roomCode,
-      "story 缺少 visitorSurrender 或 permanentRemovals",
+      "story 缺少 visitorSurrender、permanentRemovals 或 pendingReplacement",
     );
+  }
+  if (
+    parsed.story !== null &&
+    isRecord(parsed.story) &&
+    parsed.story.pendingReplacement !== null
+  ) {
+    assertPendingReplacement(parsed.story.pendingReplacement, roomCode);
   }
   return {
     visitorItemPoolMode: parsed.visitorItemPoolMode,
@@ -431,4 +439,82 @@ function corrupt(roomCode: string, reason: string): RoomPersistenceError {
   return new RoomPersistenceError(
     `房间 ${roomCode} 的持久化状态损坏：${reason}。已停止恢复。`,
   );
+}
+
+function assertPendingReplacement(
+  value: unknown,
+  roomCode: string,
+): void {
+  if (!isRecord(value)) {
+    throw corrupt(roomCode, "pendingReplacement 结构无效");
+  }
+  const stacks = value.stacks;
+  const entries = value.entries;
+  if (
+    typeof value.pendingReplacementId !== "string" ||
+    typeof value.playerId !== "string" ||
+    !["visitor-peek", "p06-forced-peek", "ventriloquist-doll"].includes(
+      String(value.source),
+    ) ||
+    typeof value.sourceActionId !== "string" ||
+    typeof value.roomId !== "string" ||
+    typeof value.shadowId !== "string" ||
+    !Array.isArray(value.originalTileIds) ||
+    !Array.isArray(stacks) ||
+    stacks.length === 0 ||
+    !Array.isArray(entries) ||
+    !Number.isInteger(value.currentIndex) ||
+    value.status !== "pending"
+  ) {
+    throw corrupt(roomCode, "pendingReplacement 缺少必填字段");
+  }
+  if (
+    stacks.some(
+      (stack) =>
+        !isRecord(stack) ||
+        typeof stack.shadowId !== "string" ||
+        !Array.isArray(stack.originalTileIds) ||
+        stack.originalTileIds.some(
+          (tileId) => typeof tileId !== "string",
+        ),
+    ) ||
+    entries.some(
+      (entry) => {
+        if (
+          !isRecord(entry) ||
+          typeof entry.shadowId !== "string" ||
+          typeof entry.removedTileId !== "string" ||
+          !entry.removedTileId.startsWith("ST-") ||
+          !Number.isInteger(entry.originalIndex) ||
+          !["pending", "resolved"].includes(String(entry.status)) ||
+          (entry.choice !== null && !isRecord(entry.choice))
+        ) {
+          return true;
+        }
+        if (
+          (entry.status === "resolved") !== (entry.choice !== null)
+        ) {
+          return true;
+        }
+        if (entry.choice === null) {
+          return false;
+        }
+        if (entry.choice.kind === "empty") {
+          return (
+            typeof entry.choice.emptyTileId !== "string" ||
+            !entry.choice.emptyTileId.startsWith("ST-EMPTY-")
+          );
+        }
+        if (entry.choice.kind === "own-tile") {
+          return (
+            typeof entry.choice.tileId !== "string" ||
+            !entry.choice.tileId.startsWith("ST-")
+          );
+        }
+        return entry.choice.kind !== "none";
+      },
+    )
+  ) {
+    throw corrupt(roomCode, "pendingReplacement 的栈或逐项选择无效");
+  }
 }

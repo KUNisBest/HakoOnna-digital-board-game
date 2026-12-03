@@ -1,6 +1,6 @@
 import type { VisitorItemPoolMode } from "@hako/shared";
 
-export const ROOM_STATE_FORMAT_VERSION = 6;
+export const ROOM_STATE_FORMAT_VERSION = 7;
 
 export interface PersistedRoomState {
   visitorItemPoolMode: VisitorItemPoolMode;

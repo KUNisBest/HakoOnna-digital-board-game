@@ -119,12 +119,26 @@ export type PeekResultEffect =
   | "portable"
   | "conditional";
 
+export type PeekReplacementKind = "empty" | "own-tile" | "none";
+
+/**
+ * 一次移除的最终补位记录。Peek 结果只发送给行动者本人；
+ * 第三方只通过公开等待态知道补位是否完成。
+ */
+export interface PeekReplacementRecordView {
+  removedTileId: string;
+  replacementKind: PeekReplacementKind;
+  replacementTile: StoryTileSnapshot | null;
+  publiclyOccupiedAfterResolution: boolean;
+}
+
 export interface PeekTileResultView {
   tileId: string;
   category: StoryTileCategory;
   effect: PeekResultEffect;
   publiclyRevealed: boolean;
   replacedByEmptyTileId: string | null;
+  replacement: PeekReplacementRecordView | null;
 }
 
 export type VisitorWinRoute = "secret-exit" | "bones";
@@ -319,6 +333,36 @@ export interface PendingInfraredRewardView {
   message: string;
 }
 
+/** 只发送给当前行动者的完整补位候选。 */
+export interface PendingReplacementView {
+  pendingReplacementId: string;
+  playerId: string;
+  playerName: string;
+  playerConnected: boolean;
+  roomId: string;
+  roomName: string;
+  shadowId: string;
+  currentStep: number;
+  totalSteps: number;
+  removedTileCategory: StoryTileCategory;
+  emptyAvailable: boolean;
+  ownTileCandidates: StoryTileSnapshot[];
+  canChooseEmpty: boolean;
+  canChooseOwnTile: boolean;
+  canSkip: boolean;
+  message: string;
+}
+
+/** 全桌可见的等待态；不包含隐藏板块、候选或真实 tileId。 */
+export interface PendingReplacementStatusView {
+  waitingPlayerId: string;
+  waitingPlayerName: string;
+  waitingPlayerConnected: boolean;
+  currentStep: number;
+  totalSteps: number;
+  message: string;
+}
+
 /** 只向持有 Strange Charm 的访客发送槽位可用性。 */
 export interface StoryItemActionAvailabilityView {
   item: StoryTileSnapshot;
@@ -472,6 +516,7 @@ export interface V10PublicResultView {
   maryAnnouncement: "I am Mary!" | null;
   revealedDiaryTileIds: string[];
   revealedDiaryNumbers: number[];
+  replacementRecords: PeekReplacementRecordView[];
   message: string;
 }
 
@@ -1080,6 +1125,10 @@ export interface RoomSnapshot {
   hakoStartSetup: HakoStartSetupView | null;
   /** 仅带有待处理拿走/留下选择时出现，并且只发送给调查者。 */
   pendingPeek: PeekResultView | null;
+  /** 完整补位候选只发送给当前行动者。 */
+  pendingReplacement: PendingReplacementView | null;
+  /** 其他玩家只收到不包含候选和真实板块 ID 的公开等待态。 */
+  pendingReplacementStatus: PendingReplacementStatusView | null;
   /** 保留调查者最近一次私有查看结果，重连后仍可查看。 */
   lastPeek: PeekResultView | null;
   /** 只包含当前查看者自己携带的板块，不向其他玩家公开。 */

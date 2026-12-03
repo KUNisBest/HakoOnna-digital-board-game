@@ -26,7 +26,7 @@ function setup(): {
   return { story, shadowId: shadow.shadowId };
 }
 
-test("one Peek reveals every Diary while preserving a Portable group", () => {
+test("one Peek defers Diary replacement while preserving a Portable group", () => {
   const { story, shadowId } = setup();
   story.slots[shadowId] = [
     "ST-DIARY-01",
@@ -54,16 +54,13 @@ test("one Peek reveals every Diary while preserving a Portable group", () => {
     "ST-COMBINATION-01",
   ]);
   const slots = story.slots[shadowId] ?? [];
-  assert.equal(slots.length, 4);
-  assert.match(slots[0] ?? "", /^ST-EMPTY-/);
-  assert.equal(slots[1], "ST-ITEM-05");
-  assert.match(slots[2] ?? "", /^ST-EMPTY-/);
-  assert.equal(slots[3], "ST-COMBINATION-01");
+  assert.deepEqual(slots, ["ST-ITEM-05", "ST-COMBINATION-01"]);
+  assert.equal(story.emptyTileIds.length, 24);
   assert.deepEqual(
     result.results
       .filter((entry) => entry.effect === "diary-revealed")
       .map((entry) => entry.replacedByEmptyTileId !== null),
-    [true, true],
+    [false, false],
   );
 });
 

@@ -5834,6 +5834,269 @@ input:focus {
   padding-top: 0.75rem;
 }
 
+.replacement-panel,
+.replacement-status-panel {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  max-width: 52rem;
+  margin: 1rem auto;
+  border: 1px solid rgba(190, 74, 79, 0.58);
+  padding: clamp(0.9rem, 3vw, 1.4rem);
+  background:
+    radial-gradient(circle at 100% 0%, rgba(142, 32, 39, 0.2), transparent 42%),
+    linear-gradient(150deg, rgba(48, 25, 24, 0.98), rgba(18, 15, 14, 0.99));
+  box-shadow: 0 1rem 2.4rem rgba(0, 0, 0, 0.34);
+}
+
+.replacement-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.replacement-heading h3 {
+  margin: 0.2rem 0 0.45rem;
+  color: var(--paper);
+  font-family: Georgia, "Microsoft YaHei", serif;
+  font-size: clamp(1.2rem, 3vw, 1.7rem);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.replacement-heading p:not(.eyebrow) {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+.replacement-heading p strong {
+  margin-left: 0.4rem;
+  color: var(--paper);
+}
+
+.replacement-presence {
+  flex: 0 0 auto;
+  border: 1px solid rgba(135, 154, 113, 0.5);
+  padding: 0.28rem 0.45rem;
+  color: #b9c9a8;
+  font-size: 0.62rem;
+  white-space: nowrap;
+}
+
+.replacement-presence.offline {
+  border-color: rgba(190, 74, 79, 0.5);
+  color: #e0a3a2;
+}
+
+.replacement-message {
+  margin: 0.8rem 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.65;
+}
+
+.replacement-waiting {
+  border: 1px dashed rgba(190, 74, 79, 0.48);
+  padding: 1rem;
+  color: #e0b8b5;
+  background: rgba(12, 10, 9, 0.42);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.replacement-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.replacement-choice-grid > button {
+  display: grid;
+  min-width: 0;
+  gap: 0.3rem;
+  border: 1px solid rgba(216, 201, 174, 0.18);
+  padding: 0.8rem;
+  color: var(--paper);
+  background: rgba(10, 8, 7, 0.58);
+  text-align: left;
+}
+
+.replacement-choice-grid > button.selected,
+.replacement-choice-grid > button:hover:not(:disabled),
+.replacement-choice-grid > button:focus-visible {
+  border-color: var(--blood-bright);
+  background: rgba(83, 28, 29, 0.52);
+}
+
+.replacement-choice-grid > button:disabled {
+  opacity: 0.38;
+}
+
+.replacement-choice-grid > button > span {
+  color: var(--brass);
+  font-family: Georgia, serif;
+  font-size: 0.7rem;
+}
+
+.replacement-choice-grid strong {
+  overflow-wrap: anywhere;
+  font-size: 0.82rem;
+}
+
+.replacement-choice-grid small,
+.replacement-subheading small {
+  color: var(--muted);
+  font-size: 0.65rem;
+  line-height: 1.45;
+}
+
+.replacement-own-list {
+  min-width: 0;
+  margin-top: 0.85rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.8rem;
+}
+
+.replacement-subheading {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8rem;
+  align-items: baseline;
+}
+
+.replacement-subheading strong {
+  color: var(--paper);
+  font-size: 0.8rem;
+}
+
+.replacement-empty {
+  margin: 0.7rem 0 0;
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.replacement-own-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+  max-height: 19rem;
+  margin-top: 0.65rem;
+  overflow: auto;
+  padding-right: 0.2rem;
+}
+
+.replacement-own-grid > button {
+  display: grid;
+  grid-template-columns: 3.4rem minmax(0, 1fr);
+  gap: 0.55rem;
+  align-items: center;
+  min-width: 0;
+  border: 1px solid rgba(216, 201, 174, 0.18);
+  padding: 0.45rem;
+  color: var(--paper);
+  background: rgba(10, 8, 7, 0.58);
+  text-align: left;
+}
+
+.replacement-own-grid > button.selected,
+.replacement-own-grid > button:hover:not(:disabled),
+.replacement-own-grid > button:focus-visible {
+  border-color: var(--brass);
+  background: rgba(101, 70, 36, 0.34);
+}
+
+.replacement-own-grid img,
+.replacement-tile-placeholder {
+  width: 3.4rem;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
+.replacement-tile-placeholder {
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--line);
+  color: var(--muted);
+}
+
+.replacement-own-grid > button > span:last-child {
+  min-width: 0;
+}
+
+.replacement-own-grid strong,
+.replacement-own-grid small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.replacement-own-grid strong {
+  font-size: 0.72rem;
+}
+
+.replacement-own-grid small {
+  margin-top: 0.2rem;
+  color: var(--muted);
+  font-size: 0.6rem;
+}
+
+.replacement-confirm {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: center;
+  margin-top: 0.9rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.85rem;
+}
+
+.replacement-confirm > div {
+  min-width: 0;
+}
+
+.replacement-confirm span,
+.replacement-confirm strong {
+  display: block;
+}
+
+.replacement-confirm span {
+  color: var(--brass);
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+}
+
+.replacement-confirm strong {
+  margin-top: 0.2rem;
+  color: var(--paper);
+  font-size: 0.76rem;
+  overflow-wrap: anywhere;
+}
+
+.replacement-status-panel {
+  border-color: rgba(165, 130, 77, 0.42);
+  text-align: center;
+}
+
+.replacement-status-panel > strong {
+  display: block;
+  color: var(--paper);
+  font-family: Georgia, "Microsoft YaHei", serif;
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+
+.replacement-status-panel > p:last-child {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+  font-size: 0.74rem;
+  line-height: 1.6;
+}
+
+.replacement-status-panel.offline {
+  border-color: rgba(190, 74, 79, 0.48);
+}
+
 @media (max-width: 1050px) {
   .game-layout {
     grid-template-columns: minmax(9rem, 12rem) minmax(30rem, 1fr);
@@ -5855,6 +6118,26 @@ input:focus {
 }
 
 @media (max-width: 760px) {
+  .replacement-choice-grid,
+  .replacement-own-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .replacement-heading,
+  .replacement-subheading,
+  .replacement-confirm {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .replacement-presence {
+    align-self: flex-start;
+  }
+
+  .replacement-confirm .compact {
+    width: 100%;
+  }
+
   .entry-shell {
     grid-template-columns: 1fr;
     padding: 2rem 1rem;

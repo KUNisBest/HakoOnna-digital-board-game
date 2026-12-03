@@ -386,8 +386,9 @@ test("P06 use returns to hand, cancels original Move, and exposes only a private
   assert.equal(peeked.snapshot.lastPeek?.tiles[0]?.id, "ST-DIARY-01");
   assert.equal(peeked.snapshot.board?.mainActionUsed, true);
   assert.deepEqual(peeked.snapshot.game?.allowedActions, [
-    "turn.endVisitor",
+    "peek.replacement.choose",
   ]);
+  assert.equal(peeked.snapshot.pendingReplacement?.totalSteps, 1);
   const other = context.rooms.getSnapshot(
     "PXSIXT",
     context.second.session.playerId,
@@ -398,6 +399,22 @@ test("P06 use returns to hand, cancels original Move, and exposes only a private
     peeked.snapshot.log.some((entry) => entry.includes("Diary Page 1")),
     true,
   );
+  const resolved = context.rooms.performAction(
+    "PXSIXT",
+    context.host.session.playerId,
+    {
+      type: "peek.replacement.choose",
+      pendingReplacementId:
+        peeked.snapshot.pendingReplacement?.pendingReplacementId ?? "",
+      choice: { kind: "none" },
+      actionId: "p06-force-peek-replacement",
+    },
+  );
+  assert.equal(resolved.snapshot.pendingReplacement, null);
+  assert.equal(resolved.snapshot.forcedPeek?.status, "resolved");
+  assert.deepEqual(resolved.snapshot.game?.allowedActions, [
+    "turn.endVisitor",
+  ]);
 });
 
 test("P06 interrupt is idempotent and a reused actionId cannot change its target", () => {
@@ -926,6 +943,7 @@ test("P06 forced Peek reuses simultaneous Diary and Portable settlement", () => 
     },
   ).snapshot;
   assert.equal(resolved.pendingPeek, null);
-  assert.equal(resolved.forcedPeek?.status, "resolved");
+  assert.equal(resolved.forcedPeek?.status, "pending");
+  assert.equal(resolved.pendingReplacement?.totalSteps, 3);
 });
 

@@ -64,6 +64,10 @@ import {
   visitorPawnAssetFor,
 } from "./tableAssets.ts";
 import { FreeActionsPanel } from "./FreeActionsPanel.tsx";
+import {
+  ReplacementPanel,
+  ReplacementStatusPanel,
+} from "./ReplacementPanel.tsx";
 import { SurrenderPanel } from "./SurrenderPanel.tsx";
 import { VisitorItemsPanel } from "./VisitorItemsPanel.tsx";
 import {
@@ -519,6 +523,7 @@ export function App() {
     snapshot.visitorAction === null &&
     !snapshot.board?.mainActionUsed &&
     !snapshot.pendingPeek &&
+    !snapshot.pendingReplacement &&
     !snapshot.pendingInfraredReward &&
     !snapshot.safeAttempt &&
     snapshot.p10State?.status !== "active";
@@ -528,6 +533,7 @@ export function App() {
     snapshot.visitorAction === null &&
     !snapshot.board?.mainActionUsed &&
     !snapshot.pendingPeek &&
+    !snapshot.pendingReplacement &&
     !snapshot.pendingInfraredReward &&
     !snapshot.safeAttempt;
   const canChooseForcedPeek =
@@ -535,6 +541,7 @@ export function App() {
     game?.phase === "FORCED_PEEK" &&
     snapshot.forcedPeek?.status === "pending" &&
     !snapshot.pendingPeek &&
+    !snapshot.pendingReplacement &&
     !snapshot.pendingInfraredReward &&
     !snapshot.safeAttempt;
   const canUseInfraredGoggles =
@@ -725,6 +732,8 @@ export function App() {
                       ? snapshot.board?.availableMoves.length
                         ? "The Phone Rings 生效。只能向 Living Room 前进一步，杂音步骤与免费行动规则不受影响。"
                         : "The Phone Rings 生效，但当前没有通往 Living Room 的合法路线。请结束回合，不能穿越 Door Barrier 或伪造移动。"
+                    : snapshot.pendingReplacement
+                      ? `被移除板块需要逐张补位：当前 ${snapshot.pendingReplacement.currentStep} / ${snapshot.pendingReplacement.totalSteps}。请选择 Empty、一张合法自有板块，或明确不补位。`
                     : snapshot.pendingPeek
                       ? "暗格中的板块已只向你揭示。请决定是否拿走。"
                       : snapshot.safeAttempt
@@ -797,9 +806,32 @@ export function App() {
               onAction={(action) => void handleAction(action)}
             />
 
+            {snapshot.pendingReplacement ? (
+              <ReplacementPanel
+                key={snapshot.pendingReplacement.pendingReplacementId}
+                pending={snapshot.pendingReplacement}
+                busy={busy}
+                onChoose={(choice) =>
+                  void handleAction({
+                    type: "peek.replacement.choose",
+                    pendingReplacementId:
+                      snapshot.pendingReplacement?.pendingReplacementId ??
+                      "",
+                    choice,
+                    actionId: newActionId(),
+                  })
+                }
+              />
+            ) : snapshot.pendingReplacementStatus ? (
+              <ReplacementStatusPanel
+                status={snapshot.pendingReplacementStatus}
+              />
+            ) : null}
+
             {snapshot.you.role === "visitor" &&
             game.phase !== "HAKO_TURN" &&
-            game.phase !== "GAME_OVER" ? (
+            game.phase !== "GAME_OVER" &&
+            !snapshot.pendingReplacement ? (
               <FreeActionsPanel
                 snapshot={snapshot}
                 busy={busy}
@@ -807,11 +839,13 @@ export function App() {
               />
             ) : null}
 
-            <VisitorItemsPanel
-              snapshot={snapshot}
-              busy={busy}
-              onAction={(action) => void handleAction(action)}
-            />
+            {!snapshot.pendingReplacement ? (
+              <VisitorItemsPanel
+                snapshot={snapshot}
+                busy={busy}
+                onAction={(action) => void handleAction(action)}
+              />
+            ) : null}
 
             <VisitorItemTablePanel
               entries={snapshot.visitorItemTable}
@@ -1311,6 +1345,8 @@ export function App() {
                           : "P10：合法路线被阻塞"
                       : snapshot.pendingPeek
                         ? "处理暗格结果"
+                        : snapshot.pendingReplacement
+                          ? `逐项补位 ${snapshot.pendingReplacement.currentStep} / ${snapshot.pendingReplacement.totalSteps}`
                         : snapshot.pendingInfraredReward
                           ? "选择 V13 的未使用卡奖励"
                         : snapshot.safeAttempt
@@ -1395,7 +1431,12 @@ export function App() {
                 </>
               ) : snapshot.you.canAct &&
                 game.phase === "VISITOR_MAIN_ACTION" ? (
-                snapshot.pendingInfraredReward ? (
+                snapshot.pendingReplacement ? (
+                  <span className="waiting-chip">
+                    请完成当前补位 {snapshot.pendingReplacement.currentStep} /{" "}
+                    {snapshot.pendingReplacement.totalSteps}
+                  </span>
+                ) : snapshot.pendingInfraredReward ? (
                   <span className="waiting-chip">
                     请先取得或放弃 V13 奖励
                   </span>
@@ -1465,7 +1506,12 @@ export function App() {
                 </span>
               ) : snapshot.you.canAct &&
                 game.phase === "VISITOR_ACTION_DECLARED" ? (
-                snapshot.pendingInfraredReward ? (
+                snapshot.pendingReplacement ? (
+                  <span className="waiting-chip">
+                    请完成当前补位 {snapshot.pendingReplacement.currentStep} /{" "}
+                    {snapshot.pendingReplacement.totalSteps}
+                  </span>
+                ) : snapshot.pendingInfraredReward ? (
                   <span className="waiting-chip">
                     请先取得或放弃 V13 奖励
                   </span>
@@ -1510,7 +1556,12 @@ export function App() {
                 </span>
               ) : snapshot.you.canAct &&
                 game.phase === "FORCED_PEEK" ? (
-                snapshot.pendingInfraredReward ? (
+                snapshot.pendingReplacement ? (
+                  <span className="waiting-chip">
+                    请完成当前补位 {snapshot.pendingReplacement.currentStep} /{" "}
+                    {snapshot.pendingReplacement.totalSteps}
+                  </span>
+                ) : snapshot.pendingInfraredReward ? (
                   <span className="waiting-chip">
                     请先取得或放弃 V13 奖励
                   </span>
@@ -4773,6 +4824,10 @@ function PeekResultPanel({
                     : "仅你可见"}
                   {entry.replacedByEmptyTileId
                     ? " · 原位补 Empty"
+                    : entry.replacement?.replacementKind === "own-tile"
+                      ? " · 自有板块补位"
+                      : entry.replacement?.replacementKind === "none"
+                        ? " · 明确不补位"
                     : ""}
                 </small>
               </span>

@@ -929,6 +929,15 @@ function V10PublicResult({
             </strong>
           </div>
         ) : null}
+        {result.replacementRecords.length > 0 ? (
+          <div className="v10-diary-result">
+            <span>Diary 补位</span>
+            <strong>
+              已处理 {result.replacementRecords.length} /{" "}
+              {result.revealedDiaryTileIds.length}
+            </strong>
+          </div>
+        ) : null}
         <p>{result.message}</p>
       </div>
     </section>
