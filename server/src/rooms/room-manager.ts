@@ -32,6 +32,7 @@ import type {
   PeekResultView,
   PowerInterruptResultView,
   PublicBoardView,
+  PublicEnemyRevealView,
   ReconnectPayload,
   ReconnectResponse,
   RoomDescription,
@@ -2352,7 +2353,7 @@ export class RoomManager {
         room.board.hakoRoomId !== null &&
         room.board.positions[playerId] === room.board.hakoRoomId
       ) {
-        this.#applyWalkieHakoDeaths(room, [playerId]);
+        this.#applyWalkieHakoDeaths(room, [playerId], action.actionId);
         room.revision += 1;
         room.processedActions[action.actionId] = signature;
         this.#appendLog(
@@ -2445,7 +2446,7 @@ export class RoomManager {
           checkIn.targetPlayerId,
         ]);
         if (victims.length > 0) {
-          this.#applyWalkieHakoDeaths(room, victims);
+          this.#applyWalkieHakoDeaths(room, victims, action.actionId);
         }
       }
       room.revision += 1;
@@ -2538,6 +2539,7 @@ export class RoomManager {
   #applyWalkieHakoDeaths(
     room: RoomRecord,
     victimIds: readonly string[],
+    actionId: string,
   ): void {
     if (
       !room.game ||
@@ -2561,6 +2563,7 @@ export class RoomManager {
       playerName: string;
       discarded: StoryTileSnapshot[];
       discardedCards: VisitorItemCardSnapshot[];
+      revealMessage: string;
     }> = [];
     const victims = [...new Set(victimIds)];
     for (const victimId of victims) {
@@ -2572,6 +2575,15 @@ export class RoomManager {
       );
       clearVisitorItemUseForPlayer(nextStory, victimId);
       nextStory.pendingSafe = null;
+      const reveal = this.#recordSameRoomEnemyReveal({
+        room,
+        story: nextStory,
+        sourcePlayerId: victimId,
+        sourceCardId: "V08",
+        sourceItemId: null,
+        shadowId: room.story.hakoShadowId,
+        actionId,
+      });
       createHakobitoFromDeath(
         nextBoard,
         nextStory,
@@ -2585,6 +2597,7 @@ export class RoomManager {
         playerName: victim.displayName,
         discarded,
         discardedCards,
+        revealMessage: reveal.message,
       });
     }
     nextBoard.mainActionUsed = false;
@@ -2610,6 +2623,7 @@ export class RoomManager {
         room,
         `${death.playerName} 因箱女在 Walkie Talkie Check In 的房间内而死亡并成为 Hakobito。`,
       );
+      this.#appendLog(room, death.revealMessage);
     }
     if (room.game.phase === "GAME_OVER") {
       this.#appendLog(room, "所有访客均已死亡，箱女获胜。");
@@ -3500,6 +3514,15 @@ export class RoomManager {
           "箱女与使用者同房，但服务器缺少其真实 Shadow。",
         );
       }
+      const reveal = this.#recordSameRoomEnemyReveal({
+        room,
+        story: nextStory,
+        sourcePlayerId: playerId,
+        sourceCardId: action.action.cardId,
+        sourceItemId: null,
+        shadowId: hakoShadowId,
+        actionId: action.actionId,
+      });
       const death = this.#turnVisitorIntoHakobitoState(
         nextGame,
         nextBoard,
@@ -3531,6 +3554,7 @@ export class RoomManager {
         room,
         `${player.displayName} 因箱女同房，在 Visitor Item card 效果解析前死亡并成为 Hakobito。`,
       );
+      this.#appendLog(room, reveal.message);
       if (room.game.phase === "GAME_OVER") {
         this.#appendLog(room, "所有访客均已死亡，箱女获胜。");
       }
@@ -3640,6 +3664,15 @@ export class RoomManager {
           "箱女与使用者同房，但服务器缺少其真实 Shadow。",
         );
       }
+      const reveal = this.#recordSameRoomEnemyReveal({
+        room,
+        story: nextStory,
+        sourcePlayerId: playerId,
+        sourceCardId: null,
+        sourceItemId: STRANGE_CHARM_TILE_ID,
+        shadowId: hakoShadowId,
+        actionId: action.actionId,
+      });
       const death = this.#turnVisitorIntoHakobitoState(
         nextGame,
         nextBoard,
@@ -3700,6 +3733,7 @@ export class RoomManager {
         room,
         `${player.displayName} 因与箱女同房在 Strange Charm 结算前死亡并成为 Hakobito；所选 Set Power 没有移出游戏。`,
       );
+      this.#appendLog(room, reveal.message);
       if (room.game.phase === "GAME_OVER") {
         this.#appendLog(room, "所有访客均已死亡，箱女获胜。");
       }
@@ -3836,6 +3870,15 @@ export class RoomManager {
           "箱女与使用者同房，但服务器缺少其真实 Shadow。",
         );
       }
+      const reveal = this.#recordSameRoomEnemyReveal({
+        room,
+        story: nextStory,
+        sourcePlayerId: playerId,
+        sourceCardId: intent.action.cardId,
+        sourceItemId: null,
+        shadowId: hakoShadowId,
+        actionId,
+      });
       const death = this.#turnVisitorIntoHakobitoState(
         nextGame,
         nextBoard,
@@ -3862,6 +3905,7 @@ export class RoomManager {
         room,
         `${player.displayName} 因箱女同房，在 Visitor Item card 效果解析前死亡并成为 Hakobito。`,
       );
+      this.#appendLog(room, reveal.message);
       this.#touch(room);
       return {
         snapshot: this.#snapshotFor(room, playerId),
@@ -4554,48 +4598,18 @@ export class RoomManager {
       const selectedInfraredGoggles =
         action.useInfraredGoggles === true &&
         canUseInfraredGoggles(nextStory, intent.playerId);
-      if (
+      const targetContainsDiary = (
+        nextStory.slots[action.shadowId] ?? []
+      ).some(
+        (tileId) =>
+          storyTileSnapshot(tileId).category === "diary",
+      );
+      const sameRoomV13DiaryDeath =
         selectedInfraredGoggles &&
         nextBoard.hakoRoomId === currentRoomId &&
-        nextStory.hakoShadowId !== action.shadowId
-      ) {
-        const hakoShadowId = nextStory.hakoShadowId;
-        if (!hakoShadowId) {
-          throw new RuleError(
-            "HAKO_POSITION_MISSING",
-            "箱女与该访客同房，但服务器缺少其真实 Shadow。",
-          );
-        }
-        markVisitorActionResolved(nextStory);
-        const death = this.#turnVisitorIntoHakobitoState(
-          nextGame,
-          nextBoard,
-          nextStory,
-          intent.playerId,
-          hakoShadowId,
-        );
-        player.role = "hakobito";
-        Object.assign(room.board, nextBoard);
-        Object.assign(room.story, nextStory);
-        room.game = death.game;
-        room.revision += 1;
-        room.processedActions[actionId] = signature;
-        this.#appendLog(
-          room,
-          `${player.displayName} 与箱女同房，在 Infrared Goggles 和 Peek 结算前死亡并成为 Hakobito。`,
-        );
-        this.#appendLogVisitorDeathDiscard(
-          room,
-          player.displayName,
-          death.discarded,
-          death.discardedVisitorItemCards,
-        );
-        this.#touch(room);
-        return;
-      }
-
+        targetContainsDiary;
       const useInfraredGoggles =
-        selectedInfraredGoggles;
+        selectedInfraredGoggles && !sameRoomV13DiaryDeath;
       if (useInfraredGoggles) {
         markInfraredGogglesUsed({
           story: nextStory,
@@ -4608,7 +4622,22 @@ export class RoomManager {
         nextStory,
         action.shadowId,
         intent.playerId,
+        { forceVisitorDeath: sameRoomV13DiaryDeath },
       );
+      const sameRoomReveal =
+        sameRoomV13DiaryDeath &&
+        !result.visitorsWinRoute &&
+        nextStory.hakoShadowId
+          ? this.#recordSameRoomEnemyReveal({
+              room,
+              story: nextStory,
+              sourcePlayerId: intent.playerId,
+              sourceCardId: "V13",
+              sourceItemId: null,
+              shadowId: nextStory.hakoShadowId,
+              actionId,
+            })
+          : null;
       nextBoard.mainActionUsed = true;
       const pendingReward = this.#openInfraredRewardAfterPeek({
         story: nextStory,
@@ -4628,7 +4657,9 @@ export class RoomManager {
           nextBoard,
           nextStory,
           intent.playerId,
-          action.shadowId,
+          result.enemyTileIds.length > 0 || !sameRoomV13DiaryDeath
+            ? action.shadowId
+            : (nextStory.hakoShadowId ?? action.shadowId),
         );
         nextGame = death.game;
         deathDiscarded = death.discarded;
@@ -4655,6 +4686,13 @@ export class RoomManager {
           room,
           `${player.displayName} 在查看前使用 Infrared Goggles，V13 已公开翻为背面。`,
         );
+      } else if (sameRoomV13DiaryDeath) {
+        this.#appendLog(
+          room,
+          result.visitorsWinRoute
+            ? `${player.displayName} 的同房 V13 条件本应触发死亡，但 Secret Exit/Bones 的访客胜利优先；V13 不翻面、不发奖励。`
+            : `${player.displayName} 的同房 V13 条件因目标叠放包含 Diary 而触发；V13 不结算、不翻面、不发奖励。`,
+        );
       }
       if (pendingReward) {
         this.#appendLog(
@@ -4668,7 +4706,13 @@ export class RoomManager {
         result,
         deathDiscarded,
         deathDiscardedVisitorItemCards,
+        sameRoomV13DiaryDeath && result.enemyTileIds.length === 0
+          ? `${player.displayName} 因箱女同房且目标叠放包含 Diary 而死亡，成为 Hakobito。`
+          : undefined,
       );
+      if (sameRoomReveal) {
+        this.#appendLog(room, sameRoomReveal.message);
+      }
       this.#touch(room);
       return;
     }
@@ -5086,48 +5130,18 @@ export class RoomManager {
 
     const nextBoard = structuredClone(room.board);
     const nextStory = structuredClone(room.story);
-    if (
+    const targetContainsDiary = (
+      nextStory.slots[shadowId] ?? []
+    ).some(
+      (tileId) => storyTileSnapshot(tileId).category === "diary",
+    );
+    const sameRoomV13DiaryDeath =
       useInfraredGogglesRequested &&
       nextBoard.hakoRoomId === currentRoomId &&
-      nextStory.hakoShadowId !== shadowId
-    ) {
-      const hakoShadowId = nextStory.hakoShadowId;
-      if (!hakoShadowId) {
-        throw new RuleError(
-          "HAKO_POSITION_MISSING",
-          "箱女与该访客同房，但服务器缺少其真实 Shadow。",
-        );
-      }
-      const nextGame = structuredClone(room.game);
-      const death = this.#turnVisitorIntoHakobitoState(
-        nextGame,
-        nextBoard,
-        nextStory,
-        playerId,
-        hakoShadowId,
-      );
-      markP06ForcedPeekResolved(nextStory, actionId);
-      this.#requirePlayer(room, playerId).role = "hakobito";
-      Object.assign(room.board, nextBoard);
-      Object.assign(room.story, nextStory);
-      room.game = death.game;
-      room.revision += 1;
-      room.processedActions[actionId] = signature;
-      const playerName = this.#requirePlayer(room, playerId).displayName;
-      this.#appendLog(
-        room,
-        `${playerName} 与箱女同房，在强制 Peek 结算前死亡并成为 Hakobito。`,
-      );
-      this.#appendLogVisitorDeathDiscard(
-        room,
-        playerName,
-        death.discarded,
-        death.discardedVisitorItemCards,
-      );
-      this.#touch(room);
-      return;
-    }
-    if (useInfraredGogglesRequested) {
+      targetContainsDiary;
+    const useInfraredGoggles =
+      useInfraredGogglesRequested && !sameRoomV13DiaryDeath;
+    if (useInfraredGoggles) {
       markInfraredGogglesUsed({
         story: nextStory,
         playerId,
@@ -5135,7 +5149,23 @@ export class RoomManager {
         actionId,
       });
     }
-    const result = peekShadow(nextStory, shadowId, playerId);
+    const result = peekShadow(nextStory, shadowId, playerId, {
+      forceVisitorDeath: sameRoomV13DiaryDeath,
+    });
+    const sameRoomReveal =
+      sameRoomV13DiaryDeath &&
+      !result.visitorsWinRoute &&
+      nextStory.hakoShadowId
+        ? this.#recordSameRoomEnemyReveal({
+            room,
+            story: nextStory,
+            sourcePlayerId: playerId,
+            sourceCardId: "V13",
+            sourceItemId: null,
+            shadowId: nextStory.hakoShadowId,
+            actionId,
+          })
+        : null;
     nextBoard.mainActionUsed = true;
     const pendingReward = this.#openInfraredRewardAfterPeek({
       story: nextStory,
@@ -5143,7 +5173,7 @@ export class RoomManager {
       source: "p06-forced-peek",
       sourceActionId: actionId,
       roomId: shadow.roomId,
-      useInfraredGoggles: useInfraredGogglesRequested,
+      useInfraredGoggles,
       result,
     });
     this.#settlePeekChain(nextStory, actionId);
@@ -5156,7 +5186,9 @@ export class RoomManager {
         nextBoard,
         nextStory,
         playerId,
-        shadowId,
+        result.enemyTileIds.length > 0 || !sameRoomV13DiaryDeath
+          ? shadowId
+          : (nextStory.hakoShadowId ?? shadowId),
       );
       nextGame = death.game;
       deathDiscarded = death.discarded;
@@ -5179,10 +5211,17 @@ export class RoomManager {
       room,
       `${playerName} 因 Open This 强制查看了${roomName(shadow.roomId)}的一个暗格。`,
     );
-    if (useInfraredGogglesRequested) {
+    if (useInfraredGoggles) {
       this.#appendLog(
         room,
         `${playerName} 在强制 Peek 查看前使用 Infrared Goggles，V13 已公开翻为背面。`,
+      );
+    } else if (sameRoomV13DiaryDeath) {
+      this.#appendLog(
+        room,
+        result.visitorsWinRoute
+          ? `${playerName} 的同房 V13 条件本应触发死亡，但 Secret Exit/Bones 的访客胜利优先；V13 不翻面、不发奖励。`
+          : `${playerName} 的同房 V13 条件因目标叠放包含 Diary 而触发；V13 不结算、不翻面、不发奖励。`,
       );
     }
     if (pendingReward) {
@@ -5197,7 +5236,13 @@ export class RoomManager {
       result,
       deathDiscarded,
       deathDiscardedVisitorItemCards,
+      sameRoomV13DiaryDeath && result.enemyTileIds.length === 0
+        ? `${playerName} 因箱女同房且目标叠放包含 Diary 而死亡，成为 Hakobito。`
+        : undefined,
     );
+    if (sameRoomReveal) {
+      this.#appendLog(room, sameRoomReveal.message);
+    }
     this.#touch(room);
   }
 
@@ -5563,6 +5608,7 @@ export class RoomManager {
     result: PeekResultView,
     discarded: readonly StoryTileSnapshot[],
     discardedVisitorItemCards: readonly VisitorItemCardSnapshot[] = [],
+    deathMessage?: string,
   ): void {
     const publicResults = result.results.filter(
       (entry) => entry.publiclyRevealed,
@@ -5594,7 +5640,8 @@ export class RoomManager {
       );
       this.#appendLog(
         room,
-        `${playerName} 发现了敌人板块并死亡，成为 Hakobito。`,
+        deathMessage ??
+          `${playerName} 发现了敌人板块并死亡，成为 Hakobito。`,
       );
     } else if (result.visitorsWinRoute === "secret-exit") {
       this.#appendLog(
@@ -6721,6 +6768,53 @@ export class RoomManager {
     };
   }
 
+  #recordSameRoomEnemyReveal(args: {
+    room: RoomRecord;
+    story: StoryState;
+    sourcePlayerId: string;
+    sourceCardId: string | null;
+    sourceItemId: string | null;
+    shadowId: string;
+    actionId: string;
+  }): PublicEnemyRevealView {
+    const player = this.#requirePlayer(args.room, args.sourcePlayerId);
+    const slot = args.room.board?.shadowSlots.find(
+      (candidate) => candidate.shadowId === args.shadowId,
+    );
+    if (!slot) {
+      throw new RuleError(
+        "HAKO_POSITION_MISSING",
+        "箱女与使用者同房，但服务器缺少其公开 Shadow。",
+      );
+    }
+    const shadowNumber =
+      args.shadowId.split("-shadow-")[1] ?? args.shadowId;
+    const label = slot.label ? `，${slot.label}` : "";
+    const reveal: PublicEnemyRevealView = {
+      kind: "same-room-item-death",
+      sourcePlayerId: args.sourcePlayerId,
+      sourcePlayerName: player.displayName,
+      sourceCardId: args.sourceCardId,
+      sourceItemId: args.sourceItemId,
+      tile: storyTileSnapshot("ST-HAKO-01"),
+      roomId: slot.roomId,
+      roomName: roomName(slot.roomId),
+      shadowId: args.shadowId,
+      shadowLabel: slot.label,
+      actionId: args.actionId,
+      message:
+        `${player.displayName} 与箱女同房，箱女公开 ST-HAKO-01：` +
+        `${roomName(slot.roomId)}（${args.shadowId} / Shadow ${shadowNumber}${label}）。` +
+        `${player.displayName} 随后死亡，Hako 板块翻回背面；本公开揭示保留。`,
+    };
+    args.story.tileFaceUp["ST-HAKO-01"] = false;
+    args.story.faceUp[slot.shadowId] = (
+      args.story.slots[slot.shadowId] ?? []
+    ).some((tileId) => args.story.tileFaceUp[tileId] === true);
+    args.story.lastPublicEnemyReveal = reveal;
+    return reveal;
+  }
+
   #createUniqueRoom(): RoomRecord {
     for (let attempt = 0; attempt < 32; attempt += 1) {
       const code = this.#roomCodeFactory().trim().toUpperCase();
@@ -7008,6 +7102,10 @@ export class RoomManager {
     const lastPowerInterruptResult: PowerInterruptResultView | null =
       room.story?.powerInterrupt?.status === "resolved"
         ? room.story.powerInterrupt.result
+        : null;
+    const lastPublicEnemyReveal: PublicEnemyRevealView | null =
+      room.story?.lastPublicEnemyReveal
+        ? structuredClone(room.story.lastPublicEnemyReveal)
         : null;
     let visitorAction: VisitorActionDeclarationView | null = null;
     let visitorItemAction: VisitorItemActionAvailabilityView | null = null;
@@ -7595,6 +7693,7 @@ export class RoomManager {
       yourVisitorItemCards,
       visitorItemTable: visitorItemTableView(room, viewerId),
       infraredGoggles,
+      lastPublicEnemyReveal,
       pendingInfraredReward,
       interruptVisitorItems,
       hakoStolenItem,

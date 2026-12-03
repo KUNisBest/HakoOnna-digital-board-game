@@ -346,6 +346,18 @@ test("Hako in the V10 user's room kills before inspection and bypasses set inter
   assert.equal(died.snapshot.you.role, "hakobito");
   assert.equal(died.snapshot.lastV10Result, null);
   assert.equal(died.snapshot.v10Inspection, null);
+  assert.equal(
+    died.snapshot.lastPublicEnemyReveal?.sourceCardId,
+    "V10",
+  );
+  assert.equal(
+    died.snapshot.lastPublicEnemyReveal?.tile.id,
+    "ST-HAKO-01",
+  );
+  assert.equal(
+    died.snapshot.lastPublicEnemyReveal?.roomId,
+    "1f-hall",
+  );
   assert.equal(context.getStory().v10Inspection, null);
   assert.deepEqual(context.getStory().diaryTiles, []);
   assert.equal(

@@ -550,6 +550,14 @@ test("V04 Camera includes dynamic Suitcase Shadows and rejects P10 or same-room 
   );
   assert.equal(died.snapshot.lastVisitorItemUse, null);
   assert.equal(died.snapshot.you.role, "hakobito");
+  assert.equal(
+    died.snapshot.lastPublicEnemyReveal?.sourceCardId,
+    "V04",
+  );
+  assert.equal(
+    died.snapshot.lastPublicEnemyReveal?.tile.id,
+    "ST-HAKO-01",
+  );
   assert.equal(sameRoom.getStory().visitorItemsOutOfPlay.length, 0);
   assert.deepEqual(
     sameRoom.getStory().visitorItemCards[sameRoom.host.session.playerId] ??
@@ -706,7 +714,42 @@ test("V05 survives Hakobito discovery but still dies from the common Hako same-r
   );
   assert.equal(died.snapshot.lastVisitorItemUse, null);
   assert.equal(died.snapshot.you.role, "hakobito");
+  assert.equal(
+    died.snapshot.lastPublicEnemyReveal?.sourceCardId,
+    "V05",
+  );
+  assert.equal(
+    died.snapshot.lastPublicEnemyReveal?.tile.displayName,
+    "Hako Onna",
+  );
   assert.equal(sameRoom.getStory().visitorItemsOutOfPlay.length, 0);
+});
+
+test("same-room V06 publicly reveals Hako before Crowbar resolves", () => {
+  const context = createV04V06Room({ cards: ["V06"] });
+  const roomId =
+    context.getBoard().positions[context.host.session.playerId];
+  assert.ok(roomId);
+  context.getPowers().doorBarrier = adjacentBarrier(context);
+  moveHakoToRoom(context, roomId);
+  enterMainAction(context);
+  const died = declareItem(
+    context,
+    "V06",
+    { kind: "crowbar" },
+    "v06-same-room-declare",
+  );
+  assert.equal(died.snapshot.you.role, "hakobito");
+  assert.equal(
+    died.snapshot.lastPublicEnemyReveal?.sourceCardId,
+    "V06",
+  );
+  assert.equal(
+    died.snapshot.lastPublicEnemyReveal?.roomId,
+    roomId,
+  );
+  assert.equal(context.getPowers().doorBarrier?.barrierId, "M01");
+  assert.equal(context.getStory().visitorItemsOutOfPlay.length, 0);
 });
 
 test("V05 Flashlight is preserved by P06/P07 and blocked by P10", () => {

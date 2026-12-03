@@ -23,6 +23,7 @@ import type {
   PendingInfraredRewardView,
   PendingReplacementStatusView,
   PendingReplacementView,
+  PublicEnemyRevealView,
   P07InterruptResultView,
   P08BindingView,
   P08InterruptResultView,
@@ -460,6 +461,8 @@ export interface StoryState {
   visitorItemSelection: VisitorItemSelectionState | null;
   /** Visitor Item card 的公开朝向；目前 V13 会持久翻为背面。 */
   infraredGoggles: VisitorItemCardStatusState;
+  /** 最近一次普通同房物品死亡的公开敌人揭示，重连和重启后保留。 */
+  lastPublicEnemyReveal: PublicEnemyRevealView | null;
   /** V13 实际揭示 Diary 后、使用者选择取得或放弃前的唯一待决奖励。 */
   pendingInfraredReward: PendingInfraredRewardState | null;
   /** Story Item tile 永久移出游戏；目前只登记已实现的 Strange Charm。 */
@@ -876,6 +879,7 @@ export function createPendingStorySetupState(
       usedAtTurnId: null,
       usedAtActionId: null,
     },
+    lastPublicEnemyReveal: null,
     pendingInfraredReward: null,
     outOfPlay: [],
     permanentRemovals: [],
@@ -5141,6 +5145,7 @@ export function peekShadow(
   story: StoryState,
   shadowId: string,
   playerId: string,
+  options: { forceVisitorDeath?: boolean } = {},
 ): PeekResultView {
   if (story.pendingPeek || story.pendingSafe || story.pendingReplacement) {
     throw new RuleError(
@@ -5174,7 +5179,9 @@ export function peekShadow(
   );
   const visitorsWinRoute: PeekResultView["visitorsWinRoute"] =
     secretExitWins ? "secret-exit" : bonesWins ? "bones" : null;
-  const visitorDied = enemies.length > 0 && visitorsWinRoute === null;
+  const visitorDied =
+    (enemies.length > 0 || options.forceVisitorDeath === true) &&
+    visitorsWinRoute === null;
   const unopenedSafe =
     Boolean(safe) &&
     !story.safeOpened &&

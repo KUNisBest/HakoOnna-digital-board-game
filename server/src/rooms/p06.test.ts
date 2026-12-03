@@ -625,6 +625,7 @@ test("same-room dangerous item enters the interrupt chain and resolves against t
     resolved.snapshot.lastDangerousItemUse?.outcome,
     "wrong-weakness",
   );
+  assert.equal(resolved.snapshot.lastPublicEnemyReveal, null);
   assert.equal(resolved.snapshot.game?.winner, null);
   assert.deepEqual(context.getPowers().hand, []);
   assert.equal(context.getPowers().setPowers.left, "P06");

@@ -339,6 +339,8 @@ test("Hako in the user's room kills before V11 creates or consumes anything", ()
     "v11-same-room-death",
   ).snapshot;
   assert.equal(dead.you.role, "hakobito");
+  assert.equal(dead.lastPublicEnemyReveal?.sourceCardId, "V11");
+  assert.equal(dead.lastPublicEnemyReveal?.tile.id, "ST-HAKO-01");
   assert.equal(story.suitcaseShadows.length, 0);
   assert.equal(story.emptyTileIds.length, emptyCount);
   assert.equal(

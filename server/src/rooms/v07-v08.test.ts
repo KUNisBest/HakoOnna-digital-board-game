@@ -361,6 +361,14 @@ test("Hako in the V07 user's room kills before the card resolves", () => {
   assert.equal(declared.snapshot.game?.phase !== "GAME_OVER", true);
   assert.deepEqual(context.getPowers().drawPile, ["P03", "T01", "P01", "P02"]);
   assert.equal(context.getStory().visitorItemCards[hostId], undefined);
+  assert.equal(
+    declared.snapshot.lastPublicEnemyReveal?.sourceCardId,
+    "V07",
+  );
+  assert.equal(
+    declared.snapshot.lastPublicEnemyReveal?.tile.id,
+    "ST-HAKO-01",
+  );
 });
 
 test("V07 resolve is idempotent and reconnect restores its private result", () => {
@@ -585,6 +593,8 @@ test("Hako in the initiator room kills them when V08 is offered", () => {
   );
   assert.equal(result.walkieCheckIn, null);
   assert.equal(context.getStory().visitorItemCards[hostId], undefined);
+  assert.equal(result.lastPublicEnemyReveal?.sourceCardId, "V08");
+  assert.equal(result.lastPublicEnemyReveal?.tile.id, "ST-HAKO-01");
 });
 
 test("Hako in the target room kills the target only after accepting", () => {
@@ -615,6 +625,11 @@ test("Hako in the target room kills the target only after accepting", () => {
     "hakobito",
   );
   assert.equal(hostView.walkieCheckIn?.status, "invalid");
+  assert.equal(hostView.lastPublicEnemyReveal?.sourceCardId, "V08");
+  assert.equal(
+    hostView.lastPublicEnemyReveal?.sourcePlayerId,
+    secondId,
+  );
 });
 
 test("Check In target list and protocol only accept other V08 holders with no forged fields", () => {

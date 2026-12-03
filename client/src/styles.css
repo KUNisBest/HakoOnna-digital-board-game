@@ -5694,6 +5694,84 @@ input:focus {
   box-shadow: 0 0.8rem 2rem rgba(0, 0, 0, 0.32);
 }
 
+.public-enemy-reveal-panel {
+  width: 100%;
+  max-width: 48rem;
+  min-width: 0;
+  border: 1px solid rgba(190, 74, 79, 0.72);
+  margin: 0.9rem auto 0;
+  padding: clamp(0.75rem, 2.4vw, 1rem);
+  background:
+    radial-gradient(circle at 0 0, rgba(190, 74, 79, 0.2), transparent 45%),
+    linear-gradient(145deg, rgba(45, 22, 21, 0.99), rgba(11, 9, 8, 0.99));
+  box-shadow: 0 0.8rem 2rem rgba(0, 0, 0, 0.36);
+}
+
+.public-enemy-reveal-card {
+  display: grid;
+  grid-template-columns: minmax(5.5rem, 8rem) minmax(0, 1fr);
+  gap: 0.85rem;
+  align-items: center;
+  min-width: 0;
+}
+
+.public-enemy-reveal-card > img,
+.public-enemy-reveal-placeholder {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 1;
+  place-items: center;
+  object-fit: contain;
+  background: rgba(10, 8, 7, 0.5);
+  filter: drop-shadow(0 0.45rem 0.8rem rgba(0, 0, 0, 0.5));
+}
+
+.public-enemy-reveal-placeholder {
+  color: var(--blood-bright);
+  font-family: Georgia, serif;
+  font-size: 1rem;
+  letter-spacing: 0.12em;
+}
+
+.public-enemy-reveal-card > div {
+  display: grid;
+  gap: 0.32rem;
+  min-width: 0;
+}
+
+.public-enemy-reveal-card h3 {
+  margin: 0;
+  color: #f1d8d2;
+  font-family: Georgia, "Microsoft YaHei", serif;
+  font-size: clamp(1rem, 2.8vw, 1.3rem);
+  font-weight: 500;
+}
+
+.public-enemy-reveal-card strong,
+.public-enemy-reveal-card p,
+.public-enemy-reveal-card small {
+  overflow-wrap: anywhere;
+}
+
+.public-enemy-reveal-card strong {
+  color: var(--paper);
+  font-size: 0.74rem;
+}
+
+.public-enemy-reveal-card p:not(.eyebrow) {
+  margin: 0;
+  color: #cabbb4;
+  font-size: 0.68rem;
+  line-height: 1.58;
+}
+
+.public-enemy-reveal-card small {
+  color: var(--brass);
+  font-size: 0.58rem;
+  line-height: 1.45;
+}
+
 .peek-goggles-choice,
 .infrared-status-panel,
 .infrared-reward-heading {

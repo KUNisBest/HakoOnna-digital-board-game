@@ -983,7 +983,7 @@ test("P10 and P08 remain available in the Visitor Item interrupt chain without r
   );
 });
 
-test("Hako in the same room immediately kills before V01-V03 can expose secrets", () => {
+test("same-room V01-V03 publicly reveal Hako before death without exposing card secrets", () => {
   for (const cardId of ["V01", "V02", "V03"] as const) {
     const context = createVisitorItemRoom({
       cards: [cardId],
@@ -1002,9 +1002,45 @@ test("Hako in the same room immediately kills before V01-V03 can expose secrets"
     assert.equal(died.snapshot.lastVisitorItemUse, null);
     assert.equal(died.snapshot.visitorItemQuestion, null);
     assert.equal(died.snapshot.yourVisitorItemCards.length, 0);
+    const reveal = died.snapshot.lastPublicEnemyReveal;
+    assert.ok(reveal);
+    assert.equal(reveal.sourceCardId, cardId);
+    assert.equal(reveal.sourceItemId, null);
+    assert.equal(reveal.tile.id, "ST-HAKO-01");
+    assert.equal(reveal.roomId, "1f-hall");
+    assert.equal(reveal.shadowId, context.getStory().hakoShadowId);
+    assert.equal(context.getStory().tileFaceUp["ST-HAKO-01"] ?? false, false);
+    assert.match(
+      died.snapshot.log.join("\n"),
+      /箱女公开 ST-HAKO-01：1F Hall/,
+    );
+    const otherView = context.rooms.getSnapshot(
+      "ITEMS2",
+      context.second.session.playerId,
+    );
+    const hakoView = context.rooms.getSnapshot(
+      "ITEMS2",
+      context.hako.session.playerId,
+    );
+    assert.deepEqual(otherView.lastPublicEnemyReveal, reveal);
+    assert.deepEqual(hakoView.lastPublicEnemyReveal, reveal);
+    assert.equal(JSON.stringify(reveal).includes("hakoRoomId"), false);
+    assert.equal(JSON.stringify(reveal).includes("setPowers"), false);
+    assert.equal(JSON.stringify(reveal).includes("hand"), false);
+    const revealLogCount = died.snapshot.log.filter((line) =>
+      line.includes("箱女公开 ST-HAKO-01"),
+    ).length;
+    const duplicate = declareItem(context, cardId, request);
+    assert.equal(duplicate.duplicate, true);
+    assert.deepEqual(
+      duplicate.snapshot.lastPublicEnemyReveal,
+      reveal,
+    );
     assert.equal(
-      JSON.stringify(died.snapshot).includes("ST-HAKO-01"),
-      false,
+      duplicate.snapshot.log.filter((line) =>
+        line.includes("箱女公开 ST-HAKO-01"),
+      ).length,
+      revealLogCount,
     );
     assert.equal(
       context.getStory().pendingVisitorItemUse,

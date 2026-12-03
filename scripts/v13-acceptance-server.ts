@@ -8,7 +8,8 @@ import {
 
 const mode = process.env.HAKO_V13_FIXTURE ?? "diary";
 const roomCode =
-  mode === "p07"
+  process.env.HAKO_ACCEPTANCE_ROOM ??
+  (mode === "p07"
     ? "VGPQ73"
     : mode === "death"
       ? "VGDTH2"
@@ -16,7 +17,7 @@ const roomCode =
         ? "VGEMPT"
         : mode === "nondiary"
           ? "VGLENS"
-          : "VGBOX2";
+          : "VGBOX2");
 
 function detachTile(story: StoryState, tileId: string): void {
   for (const tileIds of Object.values(story.slots)) {

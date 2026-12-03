@@ -374,6 +374,22 @@ test("Hako in the same room kills before Strange Charm resolves and leaves both 
   assert.equal(context.getStory().outOfPlay.length, 1);
   assert.equal(context.getStory().outOfPlay[0]?.tileId, STRANGE_CHARM_TILE_ID);
   assert.equal(
+    result.lastPublicEnemyReveal?.sourceCardId,
+    null,
+  );
+  assert.equal(
+    result.lastPublicEnemyReveal?.sourceItemId,
+    STRANGE_CHARM_TILE_ID,
+  );
+  assert.equal(
+    result.lastPublicEnemyReveal?.tile.id,
+    "ST-HAKO-01",
+  );
+  assert.equal(
+    result.lastPublicEnemyReveal?.shadowId,
+    context.getStory().hakoShadowId,
+  );
+  assert.equal(
     context.getStory().carried[hostId]?.includes(STRANGE_CHARM_TILE_ID) ??
       false,
     false,

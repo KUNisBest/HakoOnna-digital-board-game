@@ -852,6 +852,12 @@ export function App() {
               poolMode={snapshot.visitorItemPoolMode}
             />
 
+            {snapshot.lastPublicEnemyReveal ? (
+              <PublicEnemyRevealPanel
+                reveal={snapshot.lastPublicEnemyReveal}
+              />
+            ) : null}
+
             {snapshot.infraredGoggles ? (
               <InfraredGogglesStatusPanel
                 goggles={snapshot.infraredGoggles}
@@ -1321,7 +1327,7 @@ export function App() {
               <PeekGogglesChoice
                 checked={useForcedPeekGoggles}
                 title="强制 Peek 使用 Infrared Goggles？"
-                detail="Open This 仍只执行一次 Peek。若箱女与你同房，会先死亡且不会翻 V13。"
+                detail="Open This 仍只执行一次 Peek。同房且目标含 Diary 时 V13 视为未结算并死亡；同房非 Diary 正常使用。"
                 onChange={setUseForcedPeekGoggles}
               />
             ) : null}
@@ -4986,6 +4992,39 @@ function InfraredGogglesStatusPanel({
             ? "位于 STOLEN ITEMS；所有权已转移，背面状态保持。"
             : "位于访客物品牌；翻面不改变所有权。"}
         </small>
+      </div>
+    </section>
+  );
+}
+
+function PublicEnemyRevealPanel({
+  reveal,
+}: {
+  reveal: NonNullable<RoomSnapshot["lastPublicEnemyReveal"]>;
+}) {
+  const image = storyTileFrontAsset(reveal.tile.id);
+  return (
+    <section className="public-enemy-reveal-panel" aria-live="polite">
+      <div className="public-enemy-reveal-card">
+        {image ? (
+          <img src={image} alt="Hako Onna 板块正面" />
+        ) : (
+          <span className="public-enemy-reveal-placeholder">
+            HAKO
+          </span>
+        )}
+        <div>
+          <p className="eyebrow">PUBLIC REVEAL · SAME ROOM</p>
+          <h3>箱女公开 ST-HAKO-01</h3>
+          <strong>
+            {reveal.sourcePlayerName} · {reveal.roomName}
+          </strong>
+          <p>{reveal.message}</p>
+          <small>
+            {reveal.shadowId}
+            {reveal.shadowLabel ? ` · ${reveal.shadowLabel}` : ""}
+          </small>
+        </div>
       </div>
     </section>
   );

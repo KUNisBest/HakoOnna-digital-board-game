@@ -3,15 +3,17 @@ import { createPowerState } from "../server/src/game/powers.ts";
 import { createStoryState } from "../server/src/game/story.ts";
 
 const scenario = process.env.HAKO_VISITOR_ITEM_SCENARIO ?? "default";
+const roomCode = process.env.HAKO_ACCEPTANCE_ROOM ?? "ITEM24";
 
 const gameServer = createGameServer({
-  roomCodeFactory: () => "ITEM24",
+  roomCodeFactory: () => roomCode,
   shuffleCards: () => [0, 1, 2, 3, 4, 5],
   shuffleRooms: (tileIds) => [...tileIds],
   shuffleStoryTiles: <T>(values: T[]) => [...values],
   shufflePowers: <T>(values: T[]) => [...values],
   selectHakoOnna: (playerIds) => playerIds.at(-1) ?? "",
   autoCompleteHakoStartSetup: true,
+  autoCompleteVisitorItemSetup: true,
   storyStateFactory: (board) =>
     createStoryState(board, {
       shuffle: (values) => [...values],

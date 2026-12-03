@@ -17,6 +17,10 @@ import type {
 import { createGameServer, type GameServer } from "../app.ts";
 import type { BoardState } from "../game/board.ts";
 import {
+  createPowerState,
+  type PowerState,
+} from "../game/powers.ts";
+import {
   createStoryState,
   recordPermanentStoryTileRemovals,
   storyTileSnapshot,
@@ -136,6 +140,27 @@ function detachStoryTile(story: StoryState, tileId: string): void {
   if (tileId === "ST-ITEM-01") {
     story.bonesShadowId = null;
   }
+}
+
+function placeHakoInRoom(
+  board: BoardState,
+  story: StoryState,
+  roomId: string,
+  shadowIndex = 0,
+): string {
+  detachStoryTile(story, "ST-HAKO-01");
+  const slots = board.shadowSlots.filter(
+    (slot) => slot.roomId === roomId,
+  );
+  const slot = slots[shadowIndex];
+  assert.ok(slot);
+  story.slots[slot.shadowId] = [
+    ...(story.slots[slot.shadowId] ?? []),
+    "ST-HAKO-01",
+  ];
+  story.hakoShadowId = slot.shadowId;
+  board.hakoRoomId = roomId;
+  return slot.shadowId;
 }
 
 function connectSocket(uri: string): Promise<Socket> {
@@ -1573,6 +1598,286 @@ test("automatic inevitable end reason survives SQLite restart", () => {
   } finally {
     first?.rooms.close();
     second?.rooms.close();
+    rmSync(temporary.directory, { recursive: true, force: true });
+  }
+});
+
+test("same-room public Hako reveal survives reconnect and SQLite restart", () => {
+  const temporary = createTempDatabasePath();
+  let first: PersistentContext | null = null;
+  let second: PersistentContext | null = null;
+  try {
+    let boardState: BoardState | null = null;
+    let storyState: StoryState | null = null;
+    let powerState: PowerState | null = null;
+    first = openPersistentManager(temporary.path, {
+      autoCompleteHakoStartSetup: true,
+      storyStateFactory: (board) => {
+        const story = createStoryState(board, {
+          shuffle: (values) => [...values],
+        });
+        boardState = board;
+        storyState = story;
+        return story;
+      },
+      powerStateFactory: () => {
+        powerState = createPowerState({
+          shuffle: (values) => [...values],
+        });
+        return powerState;
+      },
+    });
+    const players = createThreePlayers(first.rooms);
+    first.rooms.startGame("PERS26", players.host.session.playerId);
+    const board = boardState as unknown as BoardState;
+    const story = storyState as unknown as StoryState;
+    const powers = powerState as unknown as PowerState;
+    const currentVisitorId =
+      first.rooms.getSnapshot(
+        "PERS26",
+        players.host.session.playerId,
+      ).game?.currentVisitorId;
+    assert.ok(currentVisitorId);
+    const roomId = board.positions[currentVisitorId];
+    assert.ok(roomId);
+    const hakoShadowId = placeHakoInRoom(board, story, roomId);
+    story.visitorItemCards[currentVisitorId] = ["V01"];
+    powers.setPowers.left = "P01";
+
+    first.rooms.performAction("PERS26", currentVisitorId, {
+      type: "noise.flip",
+      cardPosition: 0,
+      actionId: "persist-reveal-noise",
+    });
+    const died = first.rooms.performAction(
+      "PERS26",
+      currentVisitorId,
+      {
+        type: "visitor.action.declare",
+        action: {
+          type: "useVisitorItem",
+          cardId: "V01",
+          request: {
+            kind: "smartphone-set-power",
+            slot: "left",
+          },
+        },
+        actionId: "persist-public-reveal",
+      },
+    ).snapshot;
+    assert.equal(died.lastPublicEnemyReveal?.actionId, "persist-public-reveal");
+    assert.equal(died.lastPublicEnemyReveal?.shadowId, hakoShadowId);
+    first.rooms.close();
+    first = null;
+
+    second = openPersistentManager(temporary.path);
+    second.rooms.reconnect(
+      players.host.session,
+      "persist-public-reveal-host",
+    );
+    second.rooms.reconnect(
+      players.second.session,
+      "persist-public-reveal-second",
+    );
+    second.rooms.reconnect(
+      players.hako.session,
+      "persist-public-reveal-hako",
+    );
+    const restored = second.rooms.getSnapshot(
+      "PERS26",
+      players.second.session.playerId,
+    );
+    assert.equal(
+      restored.lastPublicEnemyReveal?.actionId,
+      "persist-public-reveal",
+    );
+    assert.equal(restored.lastPublicEnemyReveal?.tile.id, "ST-HAKO-01");
+    assert.equal(restored.lastPublicEnemyReveal?.roomId, roomId);
+    assert.equal(
+      restored.log.some((line) => line.includes("箱女公开 ST-HAKO-01")),
+      true,
+    );
+    const duplicate = second.rooms.performAction(
+      "PERS26",
+      currentVisitorId,
+      {
+        type: "visitor.action.declare",
+        action: {
+          type: "useVisitorItem",
+          cardId: "V01",
+          request: {
+            kind: "smartphone-set-power",
+            slot: "left",
+          },
+        },
+        actionId: "persist-public-reveal",
+      },
+    );
+    assert.equal(duplicate.duplicate, true);
+    assert.equal(
+      duplicate.snapshot.log.filter((line) =>
+        line.includes("箱女公开 ST-HAKO-01"),
+      ).length,
+      restored.log.filter((line) =>
+        line.includes("箱女公开 ST-HAKO-01"),
+      ).length,
+    );
+  } finally {
+    first?.rooms.close();
+    second?.rooms.close();
+    rmSync(temporary.directory, { recursive: true, force: true });
+  }
+});
+
+test("V13 same-room Diary death survives reconnect and SQLite restart", () => {
+  const temporary = createTempDatabasePath();
+  let first: PersistentContext | null = null;
+  let second: PersistentContext | null = null;
+  try {
+    let boardState: BoardState | null = null;
+    let storyState: StoryState | null = null;
+    first = openPersistentManager(temporary.path, {
+      autoCompleteHakoStartSetup: true,
+      storyStateFactory: (board) => {
+        const story = createStoryState(board, {
+          shuffle: (values) => [...values],
+        });
+        boardState = board;
+        storyState = story;
+        return story;
+      },
+      powerStateFactory: () =>
+        createPowerState({
+          shuffle: (values) => [...values],
+        }),
+    });
+    const players = createThreePlayers(first.rooms);
+    first.rooms.startGame("PERS26", players.host.session.playerId);
+    const board = boardState as unknown as BoardState;
+    const story = storyState as unknown as StoryState;
+    const currentVisitorId =
+      first.rooms.getSnapshot(
+        "PERS26",
+        players.host.session.playerId,
+      ).game?.currentVisitorId;
+    assert.ok(currentVisitorId);
+    board.positions[currentVisitorId] = "living-room";
+    const hakoShadowId = placeHakoInRoom(
+      board,
+      story,
+      "living-room",
+      0,
+    );
+    const target = board.shadowSlots.filter(
+      (slot) => slot.roomId === "living-room",
+    )[1]?.shadowId;
+    assert.ok(target);
+    detachStoryTile(story, "ST-DIARY-06");
+    story.slots[target] = ["ST-DIARY-06"];
+    story.visitorItemCards[currentVisitorId] = ["V13"];
+    story.unusedVisitorItemCardIds = ["V01"];
+
+    first.rooms.performAction("PERS26", currentVisitorId, {
+      type: "noise.flip",
+      cardPosition: 0,
+      actionId: "persist-v13-noise",
+    });
+    first.rooms.performAction("PERS26", currentVisitorId, {
+      type: "visitor.action.declare",
+      action: {
+        type: "peek",
+        shadowId: target,
+        useInfraredGoggles: true,
+      },
+      actionId: "persist-v13-declare",
+    });
+    first.rooms.performAction(
+      "PERS26",
+      players.hako.session.playerId,
+      {
+        type: "power.p06.decline",
+        actionId: "persist-v13-decline",
+      },
+    );
+    const died = first.rooms.performAction(
+      "PERS26",
+      currentVisitorId,
+      {
+        type: "visitor.action.resolve",
+        actionId: "persist-v13-resolve",
+      },
+    ).snapshot;
+    assert.equal(died.lastPublicEnemyReveal?.actionId, "persist-v13-resolve");
+    assert.equal(died.lastPublicEnemyReveal?.shadowId, hakoShadowId);
+    assert.equal(died.pendingInfraredReward, null);
+    assert.equal(died.you.role, "hakobito");
+    assert.equal(story.infraredGoggles.status, "faceup");
+    first.rooms.close();
+    first = null;
+
+    second = openPersistentManager(temporary.path);
+    second.rooms.reconnect(
+      players.host.session,
+      "persist-v13-host",
+    );
+    second.rooms.reconnect(
+      players.second.session,
+      "persist-v13-second",
+    );
+    second.rooms.reconnect(
+      players.hako.session,
+      "persist-v13-hako",
+    );
+    const restored = second.rooms.getSnapshot(
+      "PERS26",
+      players.second.session.playerId,
+    );
+    assert.equal(
+      restored.lastPublicEnemyReveal?.actionId,
+      "persist-v13-resolve",
+    );
+    assert.equal(restored.pendingInfraredReward, null);
+    assert.equal(restored.log.some((line) => line.includes("Diary Page 6")), true);
+    assert.equal(
+      restored.log.some((line) => line.includes("V13 不结算")),
+      true,
+    );
+  } finally {
+    first?.rooms.close();
+    second?.rooms.close();
+    rmSync(temporary.directory, { recursive: true, force: true });
+  }
+});
+
+test("state version 7 is rejected and its database file is preserved", () => {
+  const temporary = createTempDatabasePath();
+  let first: PersistentContext | null = null;
+  try {
+    first = openPersistentManager(temporary.path, {
+      autoCompleteHakoStartSetup: true,
+    });
+    createThreePlayers(first.rooms);
+    first.rooms.close();
+    first = null;
+
+    const raw = new Database(temporary.path);
+    raw
+      .prepare("UPDATE rooms SET state_version = 7 WHERE code = ?")
+      .run("PERS26");
+    raw.close();
+
+    assert.throws(
+      () => openPersistentManager(temporary.path),
+      /状态版本 7 不受当前服务端支持/,
+    );
+    const verify = new Database(temporary.path, { readonly: true });
+    const row = verify
+      .prepare("SELECT state_version FROM rooms WHERE code = ?")
+      .get("PERS26") as { state_version: number };
+    assert.equal(row.state_version, 7);
+    verify.close();
+  } finally {
+    first?.rooms.close();
     rmSync(temporary.directory, { recursive: true, force: true });
   }
 });

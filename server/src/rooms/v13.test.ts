@@ -351,6 +351,158 @@ test("using V13 on a non-Diary Peek flips it publicly and keeps ownership", () =
   );
 });
 
+test("same-room V13 with a non-Diary target resolves normally", () => {
+  const context = createV13Room();
+  const board = context.getBoard();
+  const story = context.getStory();
+  board.positions[context.host.session.playerId] = "living-room";
+  moveHakoToRoom({ board, story }, "living-room");
+  const target = currentRoomShadow(context, 1);
+  placeTile(context, "ST-ITEM-05", target);
+
+  const resolved = resolveGogglesPeek(
+    context,
+    target,
+    "same-room-non-diary",
+  );
+  assert.equal(resolved.you.role, "visitor");
+  assert.equal(story.infraredGoggles.status, "facedown");
+  assert.equal(resolved.lastPublicEnemyReveal, null);
+  assert.equal(resolved.pendingInfraredReward, null);
+  assert.equal(
+    story.visitorItemCards[context.host.session.playerId]?.includes("V13"),
+    true,
+  );
+});
+
+test("different-room V13 Diary keeps the normal unused-card reward", () => {
+  const context = createV13Room({
+    mutate: (_board, story) => {
+      story.unusedVisitorItemCardIds = ["V01"];
+    },
+  });
+  const target = currentRoomShadow(context);
+  placeTile(context, "ST-DIARY-02", target);
+
+  const resolved = resolveGogglesPeek(
+    context,
+    target,
+    "different-room-diary",
+  );
+  assert.equal(resolved.you.role, "visitor");
+  assert.equal(context.getStory().infraredGoggles.status, "facedown");
+  assert.equal(resolved.lastPublicEnemyReveal, null);
+  assert.deepEqual(
+    resolved.pendingInfraredReward?.candidates.map((card) => card.id),
+    ["V01"],
+  );
+});
+
+test("same-room V13 Diary kills without flipping V13 or granting a reward", () => {
+  const context = createV13Room({
+    mutate: (board, story) => {
+      moveHakoToRoom({ board, story }, "living-room");
+      story.unusedVisitorItemCardIds = ["V01"];
+    },
+  });
+  const hostId = context.host.session.playerId;
+  context.getBoard().positions[hostId] = "living-room";
+  const target = currentRoomShadow(context, 1);
+  placeTile(context, "ST-DIARY-02", target);
+
+  const resolved = resolveGogglesPeek(
+    context,
+    target,
+    "same-room-diary",
+  );
+  assert.equal(resolved.you.role, "hakobito");
+  assert.deepEqual(context.getStory().diaryTiles, ["ST-DIARY-02"]);
+  assert.equal(context.getStory().infraredGoggles.status, "faceup");
+  assert.equal(resolved.pendingInfraredReward, null);
+  assert.deepEqual(context.getStory().unusedVisitorItemCardIds, ["V01"]);
+  assert.ok(context.getStory().hakobitoByPlayer[hostId]);
+  assert.equal(
+    Object.values(context.getStory().hakobitoByPlayer).length,
+    1,
+  );
+  assert.equal(resolved.lastPublicEnemyReveal?.sourceCardId, "V13");
+  assert.equal(resolved.lastPublicEnemyReveal?.tile.id, "ST-HAKO-01");
+  assert.equal(
+    context.getStory().tileFaceUp["ST-HAKO-01"] ?? false,
+    false,
+  );
+  const otherView = context.rooms.getSnapshot(
+    ROOM_CODE,
+    context.second.session.playerId,
+  );
+  assert.deepEqual(
+    otherView.lastPublicEnemyReveal,
+    resolved.lastPublicEnemyReveal,
+  );
+  assert.equal(otherView.pendingInfraredReward, null);
+  assert.equal(JSON.stringify(otherView).includes("V01"), false);
+  assert.equal(
+    resolved.log.some((line) => line.includes("发现了敌人板块")),
+    false,
+  );
+  const duplicate = context.rooms.performAction(
+    ROOM_CODE,
+    hostId,
+    {
+      type: "visitor.action.resolve",
+      actionId: "v13-resolve-same-room-diary",
+    },
+  );
+  assert.equal(duplicate.duplicate, true);
+  assert.deepEqual(
+    duplicate.snapshot.lastPublicEnemyReveal,
+    resolved.lastPublicEnemyReveal,
+  );
+  assert.equal(
+    duplicate.snapshot.log.filter((line) =>
+      line.includes("箱女公开 ST-HAKO-01"),
+    ).length,
+    resolved.log.filter((line) =>
+      line.includes("箱女公开 ST-HAKO-01"),
+    ).length,
+  );
+});
+
+test("same-room V13 with Diary and Hakobito reveals Diary and kills once", () => {
+  const context = createV13Room({
+    mutate: (board, story) => {
+      moveHakoToRoom({ board, story }, "living-room");
+      story.unusedVisitorItemCardIds = ["V01"];
+    },
+  });
+  const hostId = context.host.session.playerId;
+  context.getBoard().positions[hostId] = "living-room";
+  const target = currentRoomShadow(context, 1);
+  placeTile(context, "ST-DIARY-04", target);
+  context.getStory().slots[target] = [
+    "ST-DIARY-04",
+    "ST-HAKOBITO-02",
+    "ST-ITEM-05",
+  ];
+
+  const resolved = resolveGogglesPeek(
+    context,
+    target,
+    "same-room-diary-hakobito",
+  );
+  assert.equal(resolved.you.role, "hakobito");
+  assert.deepEqual(context.getStory().diaryTiles, ["ST-DIARY-04"]);
+  assert.equal(context.getStory().infraredGoggles.status, "faceup");
+  assert.equal(resolved.pendingInfraredReward, null);
+  assert.equal(resolved.pendingPeek, null);
+  assert.equal(
+    Object.values(context.getStory().hakobitoByPlayer).length,
+    1,
+  );
+  assert.ok(context.getStory().hakobitoByPlayer[hostId]);
+  assert.equal(resolved.lastPublicEnemyReveal?.sourceCardId, "V13");
+});
+
 test("a facedown V13 cannot be selected for a later Peek", () => {
   const context = createV13Room({
     mutate: (_board, story) => {
@@ -637,6 +789,55 @@ test("P06 forced Peek can use V13 and completes one reward before ending", () =>
   assert.equal(fullyResolved.pendingReplacement, null);
 });
 
+test("P06 forced Peek uses same-room V13 Diary death without a reward", () => {
+  const context = createV13Room({
+    setLeft: "P06",
+    mutate: (board, story) => {
+      moveHakoToRoom({ board, story }, "living-room");
+      story.unusedVisitorItemCardIds = ["V01"];
+    },
+  });
+  const hostId = context.host.session.playerId;
+  context.getBoard().positions[hostId] = "living-room";
+  const target = currentRoomShadow(context, 1);
+  placeTile(context, "ST-DIARY-05", target);
+  enterMainAction(context, "p06-same-room");
+  declarePeek(
+    context,
+    target,
+    false,
+    "v13-p06-same-room-original",
+  );
+  context.rooms.performAction(
+    ROOM_CODE,
+    context.hako.session.playerId,
+    {
+      type: "power.p06.interrupt",
+      actionId: "v13-p06-same-room-interrupt",
+    },
+  );
+  const forced = context.rooms.performAction(
+    ROOM_CODE,
+    hostId,
+    {
+      type: "power.p06.peek",
+      shadowId: target,
+      useInfraredGoggles: true,
+      actionId: "v13-p06-same-room-forced",
+    },
+  ).snapshot;
+  assert.equal(forced.you.role, "hakobito");
+  assert.deepEqual(context.getStory().diaryTiles, ["ST-DIARY-05"]);
+  assert.equal(context.getStory().infraredGoggles.status, "faceup");
+  assert.equal(forced.pendingInfraredReward, null);
+  assert.deepEqual(context.getStory().unusedVisitorItemCardIds, ["V01"]);
+  assert.equal(forced.lastPublicEnemyReveal?.sourceCardId, "V13");
+  assert.equal(
+    Object.values(context.getStory().hakobitoByPlayer).length,
+    1,
+  );
+});
+
 test("P07 can steal a faceup V13 before the Peek and cancels the effect", () => {
   const context = createV13Room({
     setLeft: "P07",
@@ -688,6 +889,7 @@ test("P07 can steal a faceup V13 before the Peek and cancels the effect", () => 
     ).infraredGoggles,
     null,
   );
+  assert.equal(view.lastPublicEnemyReveal, null);
   assert.equal(view.hakoStolenItem?.kind, "visitor-item");
   if (view.hakoStolenItem?.kind === "visitor-item") {
     assert.equal(view.hakoStolenItem.faceUp, true);
@@ -757,6 +959,11 @@ test("Hako Onna in the target stack reveals Diary, kills, and grants no V13 rewa
     false,
   );
   assert.equal(resolved.infraredGoggles, null);
+  assert.equal(resolved.lastPublicEnemyReveal?.sourceCardId, "V13");
+  assert.equal(
+    story.tileFaceUp["ST-HAKO-01"] ?? false,
+    false,
+  );
 });
 
 test("Safe, Secret Exit, Bones, and portable Peek do not create V13 rewards", () => {
@@ -991,6 +1198,7 @@ test("visitor victory under V13 suppresses both death and reward", () => {
   let shadowId = "";
   const context = createV13Room({
     mutate: (board, story) => {
+      moveHakoToRoom({ board, story }, "1f-hall");
       shadowId = board.shadowSlots.find(
         (slot) => slot.roomId === "1f-hall",
       )?.shadowId ?? "";
@@ -1017,6 +1225,8 @@ test("visitor victory under V13 suppresses both death and reward", () => {
   assert.equal(resolved.game?.winner, "visitors");
   assert.equal(resolved.game?.endReason, "visitors-escaped");
   assert.equal(resolved.pendingInfraredReward, null);
+  assert.equal(context.getStory().infraredGoggles.status, "faceup");
+  assert.equal(resolved.lastPublicEnemyReveal, null);
   assert.deepEqual(context.getStory().diaryTiles, ["ST-DIARY-09"]);
   assert.equal(
     Object.hasOwn(

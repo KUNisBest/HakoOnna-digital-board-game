@@ -322,6 +322,25 @@ export interface InfraredGogglesStateView {
   message: string;
 }
 
+/**
+ * 普通同房物品致死时公开的敌人揭示。
+ * 事件保存 Hako Onna 板块的正面快照，因此棋盘翻回背面后仍然可见。
+ */
+export interface PublicEnemyRevealView {
+  kind: "same-room-item-death";
+  sourcePlayerId: string;
+  sourcePlayerName: string;
+  sourceCardId: string | null;
+  sourceItemId: string | null;
+  tile: StoryTileSnapshot;
+  roomId: string;
+  roomName: string;
+  shadowId: string;
+  shadowLabel: string | null;
+  actionId: string;
+  message: string;
+}
+
 /** 只发送给使用 V13 并实际揭示 Diary 的访客。 */
 export interface PendingInfraredRewardView {
   pendingPeekId: string;
@@ -1175,6 +1194,8 @@ export interface RoomSnapshot {
   visitorItemTable: VisitorItemTableEntryView[];
   /** V13 的公开持有者与朝向；奖励候选和内部卡池不会进入这里。 */
   infraredGoggles: InfraredGogglesStateView | null;
+  /** 最近一次同房物品死亡时公开的 Hako Onna Shadow；全桌一致。 */
+  lastPublicEnemyReveal: PublicEnemyRevealView | null;
   /** 只有 V13 使用者本人收到待选奖励；其他玩家固定为 null。 */
   pendingInfraredReward: PendingInfraredRewardView | null;
   /** 仅箱女在中断窗口看到的被中断访客公开物品牌。 */

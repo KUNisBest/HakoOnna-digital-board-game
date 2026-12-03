@@ -384,11 +384,12 @@ function parseState(
     (!isRecord(parsed.story) ||
       !("visitorSurrender" in parsed.story) ||
       !Array.isArray(parsed.story.permanentRemovals) ||
-      !("pendingReplacement" in parsed.story))
+      !("pendingReplacement" in parsed.story) ||
+      !("lastPublicEnemyReveal" in parsed.story))
   ) {
     throw corrupt(
       roomCode,
-      "story 缺少 visitorSurrender、permanentRemovals 或 pendingReplacement",
+      "story 缺少 visitorSurrender、permanentRemovals、pendingReplacement 或 lastPublicEnemyReveal",
     );
   }
   if (
@@ -397,6 +398,16 @@ function parseState(
     parsed.story.pendingReplacement !== null
   ) {
     assertPendingReplacement(parsed.story.pendingReplacement, roomCode);
+  }
+  if (
+    parsed.story !== null &&
+    isRecord(parsed.story) &&
+    parsed.story.lastPublicEnemyReveal !== null
+  ) {
+    assertPublicEnemyReveal(
+      parsed.story.lastPublicEnemyReveal,
+      roomCode,
+    );
   }
   return {
     visitorItemPoolMode: parsed.visitorItemPoolMode,
@@ -516,5 +527,35 @@ function assertPendingReplacement(
     )
   ) {
     throw corrupt(roomCode, "pendingReplacement 的栈或逐项选择无效");
+  }
+}
+
+function assertPublicEnemyReveal(
+  value: unknown,
+  roomCode: string,
+): void {
+  if (
+    !isRecord(value) ||
+    value.kind !== "same-room-item-death" ||
+    typeof value.sourcePlayerId !== "string" ||
+    typeof value.sourcePlayerName !== "string" ||
+    (value.sourceCardId !== null &&
+      typeof value.sourceCardId !== "string") ||
+    (value.sourceItemId !== null &&
+      typeof value.sourceItemId !== "string") ||
+    !isRecord(value.tile) ||
+    value.tile.id !== "ST-HAKO-01" ||
+    value.tile.category !== "hako-onna" ||
+    typeof value.tile.displayName !== "string" ||
+    typeof value.tile.portable !== "boolean" ||
+    typeof value.roomId !== "string" ||
+    typeof value.roomName !== "string" ||
+    typeof value.shadowId !== "string" ||
+    (value.shadowLabel !== null &&
+      typeof value.shadowLabel !== "string") ||
+    typeof value.actionId !== "string" ||
+    typeof value.message !== "string"
+  ) {
+    throw corrupt(roomCode, "lastPublicEnemyReveal 结构无效");
   }
 }
