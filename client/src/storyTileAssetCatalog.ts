@@ -13,7 +13,24 @@ export interface StoryTileAssetRecord {
   displayName: string;
   front: string;
   back: string;
+  displayBasePath: string | null;
+  preferredFrontPath: string;
   verification: StoryTileVerification;
+  source: string;
+  notes: string;
+}
+
+interface RawStoryTileAssetRecord {
+  id: string;
+  category: string;
+  officialNumber: number | null;
+  displayName: string;
+  front: string;
+  back: string;
+  displayBase?: {
+    path: string;
+  };
+  verification: string;
   source: string;
   notes: string;
 }
@@ -29,24 +46,31 @@ export const STORY_TILE_CATEGORY_COUNTS = Object.freeze({
 } satisfies Record<StoryTileCategory, number>);
 
 export const STORY_TILE_BACK_PATH = "assets/story-tiles/exports/story-tile-back.png";
-export const STORY_TILE_EMPTY_FRONT_PATH =
+export const STORY_TILE_EMPTY_PROVISIONAL_FRONT_PATH =
   "assets/story-tiles/exports/ST-EMPTY-01-front.png";
+export const STORY_TILE_EMPTY_DISPLAY_BASE_PATH =
+  "assets/story-tiles/display-base/ST-EMPTY-01-base.png";
 export const STORY_TILE_HAKOBITO_COLOR_MAPPING =
   rawAssets.specification.hakobitoColorMapping;
 
 export const STORY_TILE_ASSET_RECORDS: readonly StoryTileAssetRecord[] =
   Object.freeze(
-    rawAssets.assets.map((tile) => ({
-      id: tile.id,
-      category: tile.category as StoryTileCategory,
-      officialNumber: tile.officialNumber,
-      displayName: tile.displayName,
-      front: tile.front,
-      back: tile.back,
-      verification: tile.verification as StoryTileVerification,
-      source: tile.source,
-      notes: tile.notes,
-    })),
+    (rawAssets.assets as RawStoryTileAssetRecord[]).map((tile) => {
+      const displayBasePath = tile.displayBase?.path ?? null;
+      return {
+        id: tile.id,
+        category: tile.category as StoryTileCategory,
+        officialNumber: tile.officialNumber,
+        displayName: tile.displayName,
+        front: tile.front,
+        back: tile.back,
+        displayBasePath,
+        preferredFrontPath: displayBasePath ?? tile.front,
+        verification: tile.verification as StoryTileVerification,
+        source: tile.source,
+        notes: tile.notes,
+      };
+    }),
   );
 
 assertStoryTileCatalog(STORY_TILE_ASSET_RECORDS);
@@ -62,7 +86,7 @@ export function storyTileAssetRecord(
 }
 
 export function storyTileFrontPath(tileId: string): string | undefined {
-  return storyTileAssetRecord(tileId)?.front;
+  return storyTileAssetRecord(tileId)?.preferredFrontPath;
 }
 
 export function expectedStoryTileIds(): string[] {
@@ -99,6 +123,8 @@ function assertStoryTileCatalog(tiles: readonly StoryTileAssetRecord[]): void {
 
   const ids = new Set<string>();
   const fronts = new Set<string>();
+  const preferredFronts = new Set<string>();
+  const displayBases = new Set<string>();
   const backs = new Set<string>();
   const categoryCounts = new Map<StoryTileCategory, number>();
 
@@ -106,12 +132,21 @@ function assertStoryTileCatalog(tiles: readonly StoryTileAssetRecord[]): void {
     if (ids.has(tile.id)) {
       throw new Error(`故事板块资产目录包含重复 ID：${tile.id}。`);
     }
-    if (!tile.front || !tile.back) {
-      throw new Error(`故事板块 ${tile.id} 缺少正面或背面路径。`);
+    if (
+      !tile.front ||
+      !tile.back ||
+      !tile.preferredFrontPath ||
+      (tile.displayBasePath !== null && !tile.displayBasePath)
+    ) {
+      throw new Error(`故事板块 ${tile.id} 缺少正面、背面或显示底片路径。`);
     }
     ids.add(tile.id);
     fronts.add(tile.front);
+    preferredFronts.add(tile.preferredFrontPath);
     backs.add(tile.back);
+    if (tile.displayBasePath) {
+      displayBases.add(tile.displayBasePath);
+    }
     categoryCounts.set(
       tile.category,
       (categoryCounts.get(tile.category) ?? 0) + 1,
@@ -123,8 +158,15 @@ function assertStoryTileCatalog(tiles: readonly StoryTileAssetRecord[]): void {
     }
   }
 
-  if (fronts.size !== 35) {
-    throw new Error(`故事板块唯正面数量应为 35，实际为 ${fronts.size}。`);
+  if (fronts.size !== 35 || preferredFronts.size !== 35) {
+    throw new Error(
+      `故事板块 provisional 与显示正面都应为 35，实际为 ${fronts.size}/${preferredFronts.size}。`,
+    );
+  }
+  if (displayBases.size !== 19) {
+    throw new Error(
+      `故事板块唯一 display-base 数量应为 19，实际为 ${displayBases.size}。`,
+    );
   }
   if (backs.size !== 1 || !backs.has(STORY_TILE_BACK_PATH)) {
     throw new Error("58 个故事板块 ID 必须共用同一张背面。");
@@ -144,13 +186,35 @@ function assertStoryTileCatalog(tiles: readonly StoryTileAssetRecord[]): void {
   const emptyFronts = new Set(
     tiles
       .filter((tile) => tile.category === "empty")
-      .map((tile) => tile.front),
+      .map((tile) => tile.preferredFrontPath),
   );
   if (
     emptyFronts.size !== 1 ||
-    !emptyFronts.has(STORY_TILE_EMPTY_FRONT_PATH)
+    !emptyFronts.has(STORY_TILE_EMPTY_DISPLAY_BASE_PATH)
   ) {
-    throw new Error("24 个 Empty 板块必须复用 ST-EMPTY-01 正面。");
+    throw new Error("24 个 Empty 板块必须复用 ST-EMPTY-01 display-base。");
+  }
+
+  for (const tile of tiles) {
+    if (
+      tile.category === "empty" ||
+      tile.category === "hakobito" ||
+      tile.category === "item" ||
+      tile.category === "weakness" ||
+      tile.category === "hako-onna"
+    ) {
+      if (!tile.displayBasePath) {
+        throw new Error(`故事板块 ${tile.id} 缺少已处理的 display-base。`);
+      }
+    }
+    if (
+      (tile.category === "diary" ||
+        tile.category === "combination") &&
+      (tile.displayBasePath !== null ||
+        tile.preferredFrontPath !== tile.front)
+    ) {
+      throw new Error(`故事板块 ${tile.id} 必须继续使用 provisional 正面。`);
+    }
   }
 
   const expectedIds = new Set(expectedStoryTileIds());

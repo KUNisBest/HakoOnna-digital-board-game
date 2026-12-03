@@ -7,6 +7,7 @@ import type {
 } from "@hako/shared";
 
 import { storyTileFrontAsset } from "./storyTileAssets.ts";
+import { UiIcon } from "./UiIcon.tsx";
 
 type DraftChoice =
   | { kind: "empty" }
@@ -42,6 +43,7 @@ export function ReplacementPanel({
       <div className="replacement-heading">
         <div>
           <p className="eyebrow">
+            <UiIcon id="step-replacement" size={28} />
             REPLACEMENT · 补位 {pending.currentStep} / {pending.totalSteps}
           </p>
           <h3>{pending.roomName} · {pending.playerName}</h3>
@@ -57,6 +59,14 @@ export function ReplacementPanel({
               : "replacement-presence offline"
           }
         >
+          <UiIcon
+            id={
+              pending.playerConnected
+                ? "status-waiting-for-player"
+                : "status-disconnected-waiting"
+            }
+            size={18}
+          />
           {pending.playerConnected ? "在线" : "等待重连"}
         </span>
       </div>
@@ -79,7 +89,10 @@ export function ReplacementPanel({
                 setDraft({ kind: "empty" });
               }}
             >
-              <span>01</span>
+              <span className="replacement-choice-icon">
+                <UiIcon id="choice-empty-tile" size={40} />
+                <small>01</small>
+              </span>
               <strong>使用 Empty 补位</strong>
               <small>
                 {pending.emptyAvailable
@@ -96,7 +109,10 @@ export function ReplacementPanel({
                 setDraft(null);
               }}
             >
-              <span>02</span>
+              <span className="replacement-choice-icon">
+                <UiIcon id="choice-own-story-tile" size={40} />
+                <small>02</small>
+              </span>
               <strong>使用我的板块补位</strong>
               <small>
                 {pending.ownTileCandidates.length > 0
@@ -113,7 +129,10 @@ export function ReplacementPanel({
                 setDraft({ kind: "none" });
               }}
             >
-              <span>03</span>
+              <span className="replacement-choice-icon">
+                <UiIcon id="choice-skip-replacement" size={40} />
+                <small>03</small>
+              </span>
               <strong>不补位</strong>
               <small>原位置保持空缺，并作为本次明确选择记录。</small>
             </button>
@@ -211,6 +230,14 @@ export function ReplacementStatusPanel({
       aria-live="polite"
     >
       <p className="eyebrow">
+        <UiIcon
+          id={
+            status.waitingPlayerConnected
+              ? "step-replacement"
+              : "status-disconnected-waiting"
+          }
+          size={26}
+        />
         WAITING · 补位 {status.currentStep} / {status.totalSteps}
       </p>
       <strong>{status.message}</strong>

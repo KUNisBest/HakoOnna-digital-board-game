@@ -6,12 +6,12 @@ import boardB05Url from "../../assets/boards/exports/B05-visitor-summary-yellow-
 import boardB06Url from "../../assets/boards/exports/B06-visitor-summary-green-front.png";
 import boardB07Url from "../../assets/boards/exports/B07-visitor-summary-blue-front.png";
 import currentPlayerMarkerUrl from "../../assets/markers/exports/M06-current-player-marker.png";
-import doorBarrierUrl from "../../assets/markers/exports/M01-door-barrier.png";
 import locationMarkerUrl from "../../assets/markers/exports/M07-location-status-marker.png";
-import visitorBlueUrl from "../../assets/markers/exports/M05-visitor-pawn-blue.png";
-import visitorGreenUrl from "../../assets/markers/exports/M04-visitor-pawn-green.png";
-import visitorWhiteUrl from "../../assets/markers/exports/M02-visitor-pawn-white.png";
-import visitorYellowUrl from "../../assets/markers/exports/M03-visitor-pawn-yellow.png";
+import doorBarrierUrl from "../../assets/markers/display-base/M01-door-barrier-base.png";
+import visitorBlueUrl from "../../assets/markers/display-base/M05-visitor-pawn-blue-base.png";
+import visitorGreenUrl from "../../assets/markers/display-base/M04-visitor-pawn-green-base.png";
+import visitorWhiteUrl from "../../assets/markers/display-base/M02-visitor-pawn-white-base.png";
+import visitorYellowUrl from "../../assets/markers/display-base/M03-visitor-pawn-yellow-base.png";
 
 export interface TableAssetReference {
   id: string;

@@ -59,10 +59,15 @@ import {
 } from "./storyTileAssets.ts";
 import {
   BOARD_ASSET_REFERENCES,
-  CURRENT_PLAYER_MARKER_ASSET,
   MARKER_ASSET_REFERENCES,
   visitorPawnAssetFor,
 } from "./tableAssets.ts";
+import { UiIcon } from "./UiIcon.tsx";
+import {
+  p08BindingUiAsset,
+  p08InterruptUiAsset,
+  p10StatusUiAsset,
+} from "./uiAssets.ts";
 import { FreeActionsPanel } from "./FreeActionsPanel.tsx";
 import {
   ReplacementPanel,
@@ -513,6 +518,11 @@ export function App() {
   const currentActor = snapshot.players.find(
     (player) => player.playerId === game?.actorId,
   );
+  const actorStateIcon = snapshot.you.canAct
+    ? "status-current-actor"
+    : currentActor && !currentActor.connected
+      ? "status-disconnected-waiting"
+      : "status-waiting-for-player";
   const nonItemTiles = snapshot.yourTiles.filter(
     (tile) => tile.category !== "item",
   );
@@ -701,11 +711,10 @@ export function App() {
             ) : null}
             <div className="turn-heading">
               {game.phase !== "GAME_OVER" ? (
-                <img
+                <UiIcon
+                  id={actorStateIcon}
+                  size={54}
                   className="turn-heading-marker"
-                  src={CURRENT_PLAYER_MARKER_ASSET}
-                  alt=""
-                  aria-hidden="true"
                 />
               ) : null}
               <p className="eyebrow">{phaseLabel(game.phase)}</p>
@@ -792,7 +801,7 @@ export function App() {
               />
             ) : null}
 
-            {snapshot.p10State?.usedThisGame ? (
+            {snapshot.p10State ? (
               <P10StatusPanel
                 state={snapshot.p10State}
                 players={snapshot.players}
@@ -3283,13 +3292,17 @@ function P08StatusPanel({
   );
   const isRecipient = binding.recipientPlayerId === viewerId;
   const isCurrent = binding.recipientPlayerId === currentVisitorId;
+  const stateIcon = p08BindingUiAsset(binding);
   return (
     <section
       className={`p08-binding-panel status-${binding.status}`}
       aria-live="polite"
     >
       <div>
-        <p className="eyebrow">MY DEAR MARY · 面朝上</p>
+        <p className="eyebrow">
+          {stateIcon ? <UiIcon id={stateIcon} size={54} /> : null}
+          MY DEAR MARY · 面朝上
+        </p>
         <h3>{recipient?.displayName ?? "一名访客"}受到 P08 绑定</h3>
         <p>{binding.message}</p>
       </div>
@@ -3323,9 +3336,13 @@ function P08InterruptResultPanel({
   const recipient = players.find(
     (player) => player.playerId === result.recipientPlayerId,
   );
+  const stateIcon = p08InterruptUiAsset(result);
   return (
     <section className="p08-result-panel" aria-live="polite">
-      <p className="eyebrow">MY DEAR MARY · 中断已结算</p>
+      <p className="eyebrow">
+        <UiIcon id={stateIcon} size={54} />
+        MY DEAR MARY · 中断已结算
+      </p>
       <h3>
         {result.outcome === "bound"
           ? `${recipient?.displayName ?? "一名访客"}收到 P08`
@@ -3333,6 +3350,10 @@ function P08InterruptResultPanel({
       </h3>
       <p>{result.message}</p>
       <div className="p08-result-meta">
+        <span>
+          <UiIcon id="status-confirmed" size={18} />
+          服务器已确认
+        </span>
         <span>实体卡：{result.cardLocation === "recipient" ? "接收者面前" : "箱女手牌"}</span>
         <span>
           原行动：
@@ -3362,6 +3383,7 @@ function P10StatusPanel({
   const completedBy = players.find(
     (player) => player.playerId === state.completedByPlayerId,
   );
+  const stateIcon = p10StatusUiAsset(state);
   return (
     <section
       className={`p10-status-panel status-${state.status}`}
@@ -3370,11 +3392,19 @@ function P10StatusPanel({
     >
       <div className="p10-status-copy">
         <p className="eyebrow">
-          THE PHONE RINGS · {state.status === "active" ? "持续生效" : "已经结束"}
+          <UiIcon id={stateIcon} size={58} />
+          THE PHONE RINGS ·{" "}
+          {state.status === "active"
+            ? "持续生效"
+            : state.status === "complete"
+              ? "已经结束"
+              : "尚未使用"}
         </p>
         <h3>
           {state.status === "active"
             ? "所有访客必须向 Living Room 移动"
+            : state.status === "inactive"
+              ? "尚未触发，访客保持普通行动"
             : state.completedAtActivation
               ? "激活时已有人到达 Living Room"
             : `${completedBy?.displayName ?? "一名访客"}到达 Living Room`}
@@ -3398,7 +3428,13 @@ function P10StatusPanel({
       <div className="p10-status-target">
         <span>本局状态</span>
         <strong>{state.usedThisGame ? "USED" : "READY"}</strong>
-        <em>{state.status === "active" ? "目标房间" : "结束条件已满足"}</em>
+        <em>
+          {state.status === "active"
+            ? "目标房间"
+            : state.status === "complete"
+              ? "结束条件已满足"
+              : "尚未激活"}
+        </em>
         <b>{state.targetRoomName}</b>
       </div>
     </section>
@@ -4691,6 +4727,12 @@ function MapRoomZone({
     >
       <span className="map-room-name">{room.name}</span>
       <small>{room.subtitle}</small>
+      {available ? (
+        <span className="map-legal-target">
+          <UiIcon id="status-legal-target" size={18} />
+          可移动目标
+        </span>
+      ) : null}
       {occupants.length > 0 ? (
         <span className="map-occupants">
           {occupants.map((occupant) => (
@@ -4798,6 +4840,10 @@ function PeekResultPanel({
     >
       <div className="peek-copy">
         <p className="eyebrow">
+          <UiIcon
+            id={pending ? "step-portable" : "step-complete"}
+            size={34}
+          />
           {pending ? "暗格结果 · 仅你可见" : "最近一次暗格"}
           {shadowLabel ? ` · ${shadowLabel}` : ""}
         </p>
@@ -4824,6 +4870,14 @@ function PeekResultPanel({
                   entry.publiclyRevealed ? " public" : " private"
                 }`}
               >
+                <UiIcon
+                  id={
+                    entry.publiclyRevealed
+                      ? "status-public-result"
+                      : "status-private-result"
+                  }
+                  size={18}
+                />
                 <b>{tile?.displayName ?? entry.tileId}</b>
                 <small>
                   {peekEffectLabel(entry.effect)} ·{" "}
@@ -5007,6 +5061,11 @@ function PublicEnemyRevealPanel({
   const image = storyTileFrontAsset(reveal.tile.id);
   return (
     <section className="public-enemy-reveal-panel" aria-live="polite">
+      <UiIcon
+        id="banner-hako-onna-revealed"
+        size={360}
+        className="public-enemy-reveal-banner"
+      />
       <div className="public-enemy-reveal-card">
         {image ? (
           <img src={image} alt="Hako Onna 板块正面" />
@@ -5062,7 +5121,10 @@ function InfraredRewardPanel({
           alt="V13 Infrared Goggles 正面"
         />
         <div>
-          <p className="eyebrow">PRIVATE REWARD · ONLY YOU</p>
+          <p className="eyebrow">
+            <UiIcon id="step-diary-reward" size={32} />
+            PRIVATE REWARD · ONLY YOU
+          </p>
           <h3 id="infrared-reward-title">
             取得一张未使用 Visitor Item card
           </h3>
@@ -5241,17 +5303,23 @@ function PowerInterruptResultPanel({
                 <span>死亡并转为 Hakobito</span>
                 {victim.discardedTiles.length > 0 ||
                 victim.discardedVisitorItemCards.length > 0 ? (
-                  <small>
-                    公开移出物品：
-                    {[
-                      ...victim.discardedTiles.map(
-                        (tile) => tile.displayName,
-                      ),
-                      ...victim.discardedVisitorItemCards.map(
-                        visitorItemCardName,
-                      ),
-                    ].join("、")}
-                  </small>
+                  <span className="public-discarded-heading">
+                    <UiIcon
+                      id="panel-discarded-items-public"
+                      size={48}
+                    />
+                    <small>
+                      公开移出物品：
+                      {[
+                        ...victim.discardedTiles.map(
+                          (tile) => tile.displayName,
+                        ),
+                        ...victim.discardedVisitorItemCards.map(
+                          visitorItemCardName,
+                        ),
+                      ].join("、")}
+                    </small>
+                  </span>
                 ) : (
                   <small>没有携带物品需要公开移出</small>
                 )}
@@ -5460,7 +5528,10 @@ function SafeAttemptPanel({
       aria-label={`Safe 三位组合，目标 ${shadowId}`}
     >
       <div className="safe-copy">
-        <p className="eyebrow">SAFE · 仅你可见</p>
+        <p className="eyebrow">
+          <UiIcon id="step-safe" size={34} />
+          SAFE · 仅你可见
+        </p>
         <strong>输入三个 Combination 数字</strong>
         <p>顺序无关。密码错误会立即结束本回合，不能在本回合重试。</p>
       </div>

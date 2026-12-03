@@ -19,6 +19,7 @@ import {
   visitorItemCardAsset,
 } from "./visitorItemAssets.ts";
 import { storyTileFrontAsset } from "./storyTileAssets.ts";
+import { UiIcon } from "./UiIcon.tsx";
 import { VisitorItemInspectDialog } from "./VisitorItemInspectDialog.tsx";
 import {
   VISITOR_ITEM_INSPECT_IDS,
@@ -251,14 +252,29 @@ export function VisitorItemsPanel({
                         : ""}
                     </small>
                     {card.houseRule ? (
-                      <b className="private-house-rule-badge">
-                        私人房规 · v{card.houseRule.houseRuleVersion}
+                      <b
+                        className="private-house-rule-badge"
+                        aria-label="私人房规"
+                      >
+                        <UiIcon
+                          id="badge-private-house-rule"
+                          size={118}
+                        />
+                        <span>
+                          私人房规 · v{card.houseRule.houseRuleVersion}
+                        </span>
                       </b>
                     ) : null}
                     <strong>
                       {cardName}
                     </strong>
                     <em>{reason}</em>
+                    {!canUse ? (
+                      <span className="ui-inline-state unavailable">
+                        <UiIcon id="status-unavailable" size={18} />
+                        当前不可用
+                      </span>
+                    ) : null}
                     <button
                       type="button"
                       className="visitor-item-select-button"

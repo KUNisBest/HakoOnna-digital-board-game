@@ -12,6 +12,14 @@ interface ManifestAsset {
     exportWidth?: number;
     exportHeight?: number;
   };
+  displayBase?: {
+    path: string;
+    outputSize: {
+      width: number;
+      height: number;
+      mode: string;
+    };
+  };
 }
 
 interface AssetManifest {
@@ -64,24 +72,98 @@ test("all seven marker assets are unique and match exported PNG dimensions", () 
   }
 });
 
-test("Vite mapping explicitly imports every board and marker PNG", () => {
+test("M01-M05 use display-base and M06-M07 retain exported markers", () => {
+  const manifest = readManifest("assets/markers/marker-assets.json");
+  const source = readFileSync(
+    fileURLToPath(new URL("./tableAssets.ts", import.meta.url)),
+    "utf8",
+  );
+  const references = new Map([
+    ["M01", "doorBarrierUrl"],
+    ["M02", "visitorWhiteUrl"],
+    ["M03", "visitorYellowUrl"],
+    ["M04", "visitorGreenUrl"],
+    ["M05", "visitorBlueUrl"],
+    ["M06", "currentPlayerMarkerUrl"],
+    ["M07", "locationMarkerUrl"],
+  ]);
+  for (const id of ["M01", "M02", "M03", "M04", "M05"]) {
+    const asset = manifest.assets.find((candidate) => candidate.id === id);
+    const reference = references.get(id);
+    assert.ok(asset?.displayBase, `${id} displayBase is required`);
+    assert.ok(reference);
+    assert.match(
+      source,
+      new RegExp(
+        `import ${reference} from "\\.\\./\\.\\./${asset.displayBase.path.replaceAll("/", "\\/")}";`,
+      ),
+    );
+    assert.match(source, new RegExp(`src: ${reference},`));
+  }
+  for (const id of ["M06", "M07"]) {
+    const asset = manifest.assets.find((candidate) => candidate.id === id);
+    const reference = references.get(id);
+    assert.equal(asset?.displayBase, undefined);
+    assert.ok(asset);
+    assert.ok(reference);
+    assert.match(
+      source,
+      new RegExp(
+        `import ${reference} from "\\.\\./\\.\\./${asset.pngPath.replaceAll("/", "\\/")}";`,
+      ),
+    );
+    assert.match(source, new RegExp(`src: ${reference},`));
+  }
+});
+
+test("display-base markers exist as RGBA with manifest dimensions", () => {
+  const manifest = readManifest("assets/markers/marker-assets.json");
+  const displayMarkers = manifest.assets.filter(
+    (asset) =>
+      asset.displayBase && ["M01", "M02", "M03", "M04", "M05"].includes(asset.id),
+  );
+  assert.equal(displayMarkers.length, 5);
+  for (const asset of displayMarkers) {
+    assert.equal(asset.displayBase?.outputSize.mode, "RGBA");
+    assert.deepEqual(pngSize(asset.displayBase!.path), {
+      width: asset.displayBase!.outputSize.width,
+      height: asset.displayBase!.outputSize.height,
+    });
+  }
+
+  const pawns = displayMarkers.filter((asset) => asset.id !== "M01");
+  assert.equal(pawns.length, 4);
+  assert.equal(new Set(pawns.map((asset) => JSON.stringify(pngSize(asset.displayBase!.path)))).size, 1);
+  assert.deepEqual(pngSize(pawns[0]!.displayBase!.path), {
+    width: 640,
+    height: 840,
+  });
+});
+
+test("Vite mapping explicitly imports all boards and the selected marker layers", () => {
   const source = readFileSync(
     fileURLToPath(new URL("./tableAssets.ts", import.meta.url)),
     "utf8",
   );
   const imported = new Set(
-    [...source.matchAll(/from "\.\.\/\.\.\/assets\/(boards|markers)\/exports\/([^"]+\.png)"/g)].map(
-      (match) => `${match[1]}/exports/${match[2]}`,
-    ),
+    [...source.matchAll(
+      /from "\.\.\/\.\.\/(assets\/(?:boards|markers)\/(?:exports|display-base)\/[^"]+\.png)"/g,
+    )].flatMap((match) => (match[1] ? [match[1]] : [])),
   );
   const expected = new Set([
     ...readManifest("assets/boards/board-assets.json").assets.map((asset) =>
-      asset.pngPath.replace("assets/", ""),
+      asset.pngPath,
     ),
-    ...readManifest("assets/markers/marker-assets.json").assets.map((asset) =>
-      asset.pngPath.replace("assets/", ""),
+    ...readManifest("assets/markers/marker-assets.json").assets.flatMap((asset) =>
+      ["M01", "M02", "M03", "M04", "M05"].includes(asset.id) &&
+      asset.displayBase
+        ? [asset.displayBase.path]
+        : [asset.pngPath],
     ),
   ]);
 
   assert.deepEqual(imported, expected);
+  assert.doesNotMatch(source, /\bimport\s*\(/);
+  assert.doesNotMatch(source, /import\.meta\.glob/);
+  assert.doesNotMatch(source, /\$\{[^}]*\}[^"\n]*\.png/);
 });

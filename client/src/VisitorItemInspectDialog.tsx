@@ -13,6 +13,7 @@ import {
   PRIVATE_HOUSE_RULE_NOTICE,
   type VisitorItemInspectCopy,
 } from "./visitorItemCopy.ts";
+import { UiIcon } from "./UiIcon.tsx";
 
 type InspectionLanguage = "en" | "zh";
 
@@ -180,9 +181,19 @@ export function VisitorItemInspectDialog({
                 <div>
                   <dt>来源</dt>
                   <dd>
-                    {privateHouseRule
-                      ? PRIVATE_HOUSE_RULE_NOTICE
-                      : "官方卡面文本"}
+                    <span className="ui-inline-state">
+                      {privateHouseRule ? (
+                        <UiIcon
+                          id="badge-private-house-rule"
+                          size={112}
+                        />
+                      ) : null}
+                      <span>
+                        {privateHouseRule
+                          ? PRIVATE_HOUSE_RULE_NOTICE
+                          : "官方卡面文本"}
+                      </span>
+                    </span>
                   </dd>
                 </div>
                 <div>
@@ -251,7 +262,12 @@ export function VisitorItemInspectDialog({
           </div>
 
           <footer className="visitor-item-inspect-actions">
-            <p aria-live="polite">{availabilityReason}</p>
+            <p aria-live="polite">
+              {!canUse ? (
+                <UiIcon id="status-unavailable" size={18} />
+              ) : null}
+              {availabilityReason}
+            </p>
             <button
               type="button"
               className="primary-button"
