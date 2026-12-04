@@ -1,12 +1,11 @@
-# syntax=docker/dockerfile:1
-
 FROM node:24-bookworm AS build
 
 WORKDIR /app
 
 ENV NPM_CONFIG_AUDIT=false \
     NPM_CONFIG_FUND=false \
-    NPM_CONFIG_UPDATE_NOTIFIER=false
+    NPM_CONFIG_UPDATE_NOTIFIER=false \
+    npm_config_nodedir=/usr/local
 
 # Install from the lockfile before copying the source so application-only edits
 # do not invalidate the dependency layer. The npm cache mount also permits an
@@ -75,4 +74,4 @@ HEALTHCHECK --interval=10s --timeout=3s --start-period=45s --retries=6 \
 
 STOPSIGNAL SIGTERM
 
-CMD ["npm", "start"]
+CMD ["node", "server/dist/index.js"]

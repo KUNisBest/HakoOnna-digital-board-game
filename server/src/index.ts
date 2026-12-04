@@ -62,3 +62,7 @@ process.once("SIGINT", () => {
 process.once("SIGTERM", () => {
   void shutdown();
 });
+
+process.once("exit", () => {
+  databaseLock?.release();
+});

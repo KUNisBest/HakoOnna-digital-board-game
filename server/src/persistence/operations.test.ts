@@ -674,6 +674,72 @@ test("database server lock rejects restore while an owner process is alive", () 
   }
 });
 
+test("database lock records the owner process identity", () => {
+  const temporary = temporaryWorkspace();
+  try {
+    const lock = acquireDatabaseLock(temporary.database, "server");
+    try {
+      const payload = JSON.parse(
+        readFileSync(`${temporary.database}.server.lock`, "utf8"),
+      ) as {
+        pid?: unknown;
+        processIdentity?: {
+          pid?: unknown;
+          bootId?: unknown;
+          startTicks?: unknown;
+        };
+      };
+      assert.equal(payload.pid, process.pid);
+      assert.equal(payload.processIdentity?.pid, process.pid);
+      if (process.platform === "linux") {
+        assert.equal(
+          typeof payload.processIdentity?.bootId,
+          "string",
+        );
+        assert.equal(
+          typeof payload.processIdentity?.startTicks,
+          "string",
+        );
+      }
+    } finally {
+      lock.release();
+    }
+  } finally {
+    rmSync(temporary.directory, { recursive: true, force: true });
+  }
+});
+
+test(
+  "database lock recovers when a container reused its previous PID",
+  { skip: process.platform !== "linux" },
+  () => {
+    const temporary = temporaryWorkspace();
+    const lockPath = `${temporary.database}.server.lock`;
+    try {
+      writeFileSync(
+        lockPath,
+        JSON.stringify({
+          token: "stale-container-lock",
+          owner: "server",
+          pid: process.pid,
+          processIdentity: {
+            pid: process.pid,
+            bootId: "different-boot",
+            startTicks: "0",
+          },
+          databasePath: temporary.database,
+          startedAt: new Date().toISOString(),
+        }),
+      );
+      const lock = acquireDatabaseLock(temporary.database, "restore");
+      lock.release();
+      assert.equal(existsSync(lockPath), false);
+    } finally {
+      rmSync(temporary.directory, { recursive: true, force: true });
+    }
+  },
+);
+
 function tableCount(
   sqlite: Database.Database,
   tableName: string,

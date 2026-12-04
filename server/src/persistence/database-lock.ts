@@ -24,6 +24,12 @@ export interface DatabaseLock {
   release(): void;
 }
 
+interface ProcessIdentity {
+  pid: number;
+  bootId: string | null;
+  startTicks: string | null;
+}
+
 export function acquireDatabaseLock(
   databasePath: string,
   owner: "server" | "restore",
@@ -32,10 +38,12 @@ export function acquireDatabaseLock(
   const lockPath = `${resolvedDatabasePath}.server.lock`;
   mkdirSync(dirname(lockPath), { recursive: true });
   const token = randomUUID();
+  const processIdentity = currentProcessIdentity(process.pid);
   const payload = JSON.stringify({
     token,
     owner,
     pid: process.pid,
+    processIdentity,
     databasePath: resolvedDatabasePath,
     startedAt: new Date().toISOString(),
   });
@@ -55,7 +63,7 @@ export function acquireDatabaseLock(
         );
       }
       const lock = readLock(lockPath);
-      if (lock && !isProcessRunning(lock.pid)) {
+      if (lock && !isLockOwnerRunning(lock)) {
         rmSync(lockPath, { force: true });
         continue;
       }
@@ -87,18 +95,108 @@ function lockHandle(path: string, token: string): DatabaseLock {
 
 function readLock(
   lockPath: string,
-): { token: string; pid: number } | null {
+): { token: string; pid: number; processIdentity: ProcessIdentity | null } | null {
   try {
     const parsed = JSON.parse(readFileSync(lockPath, "utf8")) as {
       token?: unknown;
       pid?: unknown;
+      processIdentity?: unknown;
     };
-    return typeof parsed.token === "string" &&
-      typeof parsed.pid === "number" &&
-      Number.isSafeInteger(parsed.pid) &&
-      parsed.pid > 0
-      ? { token: parsed.token, pid: parsed.pid }
-      : null;
+    if (
+      typeof parsed.token !== "string" ||
+      typeof parsed.pid !== "number" ||
+      !Number.isSafeInteger(parsed.pid) ||
+      parsed.pid <= 0
+    ) {
+      return null;
+    }
+    return {
+      token: parsed.token,
+      pid: parsed.pid,
+      processIdentity: readProcessIdentity(parsed.processIdentity),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function readProcessIdentity(value: unknown): ProcessIdentity | null {
+  if (typeof value !== "object" || value === null) {
+    return null;
+  }
+  const candidate = value as {
+    pid?: unknown;
+    bootId?: unknown;
+    startTicks?: unknown;
+  };
+  if (
+    typeof candidate.pid !== "number" ||
+    !Number.isSafeInteger(candidate.pid) ||
+    candidate.pid <= 0 ||
+    (candidate.bootId !== null && typeof candidate.bootId !== "string") ||
+    (candidate.startTicks !== null &&
+      typeof candidate.startTicks !== "string")
+  ) {
+    return null;
+  }
+  return {
+    pid: candidate.pid,
+    bootId: candidate.bootId,
+    startTicks: candidate.startTicks,
+  };
+}
+
+function currentProcessIdentity(pid: number): ProcessIdentity {
+  return {
+    pid,
+    bootId: readLinuxBootId(),
+    startTicks: readLinuxProcessStartTicks(pid),
+  };
+}
+
+function isLockOwnerRunning(lock: {
+  pid: number;
+  processIdentity: ProcessIdentity | null;
+}): boolean {
+  const identity = lock.processIdentity;
+  if (!identity || identity.pid !== lock.pid) {
+    return isProcessRunning(lock.pid);
+  }
+
+  if (identity.bootId !== null) {
+    const currentBootId = readLinuxBootId();
+    if (currentBootId !== null && currentBootId !== identity.bootId) {
+      return false;
+    }
+  }
+
+  if (identity.startTicks !== null) {
+    const currentStartTicks = readLinuxProcessStartTicks(lock.pid);
+    if (currentStartTicks === null || currentStartTicks !== identity.startTicks) {
+      return false;
+    }
+  }
+
+  return isProcessRunning(lock.pid);
+}
+
+function readLinuxBootId(): string | null {
+  try {
+    return readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim();
+  } catch {
+    return null;
+  }
+}
+
+function readLinuxProcessStartTicks(pid: number): string | null {
+  try {
+    const stat = readFileSync(`/proc/${String(pid)}/stat`, "utf8");
+    const commandEnd = stat.lastIndexOf(")");
+    if (commandEnd < 0) {
+      return null;
+    }
+    const fields = stat.slice(commandEnd + 2).trim().split(/\s+/);
+    return fields[19] ?? null;
   } catch {
     return null;
   }

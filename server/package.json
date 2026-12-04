@@ -13,9 +13,13 @@
     "build": "tsc -p tsconfig.build.json",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node src/persistence/migrate-cli.ts",
+    "db:migrate:prod": "node dist/persistence/migrate-cli.js",
     "db:backup": "node src/persistence/backup-cli.ts",
+    "db:backup:prod": "node dist/persistence/backup-cli.js",
     "db:restore": "node src/persistence/restore-cli.ts",
+    "db:restore:prod": "node dist/persistence/restore-cli.js",
     "db:cleanup:dry-run": "node src/rooms/cleanup-cli.ts",
+    "db:cleanup:dry-run:prod": "node dist/rooms/cleanup-cli.js",
     "dev": "node --watch src/index.ts",
     "start": "node dist/index.js"
   },

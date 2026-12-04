@@ -233,14 +233,14 @@ docker compose down
 在服务运行期间创建经过完整性校验的 SQLite 在线备份：
 
 ```powershell
-docker compose exec app npm run db:backup --workspace server
+docker compose exec app npm run db:backup:prod --workspace server
 ```
 
 停服恢复必须保持 `app` 停止，并使用同一命名卷：
 
 ```powershell
 docker compose stop app
-docker compose run --rm --no-deps app npm run db:restore --workspace server -- --backup /app/backups/<备份文件>.sqlite
+docker compose run --rm --no-deps app npm run db:restore:prod --workspace server -- --backup /app/backups/<备份文件>.sqlite
 docker compose up -d app
 ```
 
@@ -303,10 +303,10 @@ npm run build
 - 自动终局只按 Escape、Defeat、Give Rest 三条访客胜利路线是否永久不可行判断；LOCATION、STOLEN ITEMS、Shadow、暂时占据或无法到达不会被误判为永久失败。
 - 全部存活访客可以发起一致放弃。发起者自动同意，其他玩家逐一确认；掉线时请求保持 pending，不设倒计时，也不会自动代投；pending 期间正常游戏动作继续可用。
 - 六类 `game.endReason` 会公开并随重连、SQLite 重启恢复；GAME_OVER 后状态动作继续拒绝。
-- Docker Compose、Caddy 和本地持久卷配置已接入；正式云部署仍未实施。
+- Docker Compose、Caddy 和本地持久卷已通过真实容器运行、三席 WebSocket、容器重建与 `down/up` 持久化验收；正式云部署仍未实施。
 - V04–V06 作为私人房规 v0.1 参与基础发牌；官方字段仍为 `pending`。V09、V12 与 P11 等未确认或冲突内容继续保持 `pending/conflict`。
 - V07–V13 不进入本次初始发牌；完整进阶牌组和进阶物品选择留到后续阶段。
 
-当前自动化测试基线为 524 项：共享协议 5、服务端 478、客户端 41。
+当前自动化测试基线为 526 项：共享协议 5、服务端 480（含 1 项仅 Linux 执行的跳过项）、客户端 41。该 Linux-only 锁恢复场景已在 Docker 容器重启中实际验证。
 
 官方资料与美术仅用于私人项目，不得公开传播或用于商业化。
