@@ -267,6 +267,28 @@ docker compose up -d app
 | `HAKO_LOG_MAX_SIZE` | `10m` | 单份 Docker 日志上限 |
 | `HAKO_LOG_MAX_FILES` | `5` | 每服务日志保留数量 |
 
+### Tailscale Funnel 云端访问
+
+没有域名时，可使用 Tailscale Funnel 为服务器本机 Caddy 提供公网 HTTPS 地址。朋友只需打开网址，不需要安装 Tailscale。
+
+云端 `.env` 必须设置：
+
+```text
+HAKO_HTTP_BIND=127.0.0.1
+HAKO_HTTP_PORT=8080
+```
+
+服务器启动 Tailscale 后执行：
+
+```bash
+tailscale funnel --bg 8080
+tailscale funnel status
+```
+
+Funnel 会输出类似 `https://<node>.<tailnet>.ts.net/` 的公网地址。阿里云安全组不需要开放 8080、3000 或 80/443。
+
+注意：Funnel 地址是公网入口，知道网址的人都能尝试访问。正式分享前必须增加全站共享访问密码、房间创建/加入限流和异常日志监控；房间码不能代替网站入口保护。
+
 ## 验证
 
 ```powershell
