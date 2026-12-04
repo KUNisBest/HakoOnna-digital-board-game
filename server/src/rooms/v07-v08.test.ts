@@ -124,6 +124,13 @@ function declineInterrupt(
   context: Context,
   actionId = "v07-no-interrupt",
 ) {
+  const current = context.rooms.getSnapshot(
+    "VTVK8K",
+    context.hako.session.playerId,
+  );
+  if (current.game?.phase !== "P06_INTERRUPT_WINDOW") {
+    return current;
+  }
   return context.rooms.performAction(
     "VTVK8K",
     context.hako.session.playerId,
@@ -131,7 +138,7 @@ function declineInterrupt(
       type: "power.p06.decline",
       actionId,
     },
-  );
+  ).snapshot;
 }
 
 function resolveV07(context: Context, actionId = "v07-resolve") {
@@ -221,7 +228,10 @@ test("V07 is an owned current-visitor main action and remains in the holder's ar
   );
 
   const declared = declareV07(context);
-  assert.equal(declared.snapshot.game?.phase, "P06_INTERRUPT_WINDOW");
+  assert.equal(
+    declared.snapshot.game?.phase,
+    "VISITOR_ACTION_DECLARED",
+  );
   assert.equal(declared.snapshot.board?.mainActionUsed, false);
   assert.equal(
     gameActionPayloadSchema.safeParse({

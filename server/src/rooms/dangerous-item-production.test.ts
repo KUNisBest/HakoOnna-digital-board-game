@@ -183,6 +183,13 @@ function declineInterrupt(
   context: ReturnType<typeof createDangerousItemRoom>,
   suffix: string,
 ) {
+  const current = context.rooms.getSnapshot(
+    ROOM_CODE,
+    context.hako.session.playerId,
+  );
+  if (current.game?.phase !== "P06_INTERRUPT_WINDOW") {
+    return current;
+  }
   return context.rooms.performAction(
     ROOM_CODE,
     context.hako.session.playerId,
@@ -190,7 +197,7 @@ function declineInterrupt(
       type: "power.p06.decline",
       actionId: `danger-${suffix}-decline`,
     },
-  );
+  ).snapshot;
 }
 
 function resolve(

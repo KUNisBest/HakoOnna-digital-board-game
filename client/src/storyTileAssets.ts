@@ -1,4 +1,4 @@
-import backImageUrl from "../../assets/story-tiles/exports/story-tile-back.png";
+import backImageUrl from "../../assets/story-tiles/exports/STORY-TILE-BACK-OFFICIAL-EYE.png";
 import { STORY_TILE_FRONT_URL_BY_PATH } from "./storyTileDisplayAssets.ts";
 
 import {
@@ -13,7 +13,10 @@ for (const tile of STORY_TILE_ASSET_RECORDS) {
   }
 }
 
-if (STORY_TILE_BACK_PATH !== "assets/story-tiles/exports/story-tile-back.png") {
+if (
+  STORY_TILE_BACK_PATH !==
+  "assets/story-tiles/exports/STORY-TILE-BACK-OFFICIAL-EYE.png"
+) {
   throw new Error("故事板块统一背面路径与资产目录不一致。");
 }
 

@@ -88,6 +88,7 @@ import {
   visitorItemCardAsset,
   visitorItemCardBackAsset,
 } from "./visitorItemAssets.ts";
+import { screamPresentation } from "./screamPresentation.ts";
 
 const SESSION_KEY = "hako-onna-session-v1";
 
@@ -709,11 +710,11 @@ export function App() {
                     : game.phase === "P06_INTERRUPT_WINDOW"
                       ? snapshot.you.role === "hako-onna"
                         ? "访客已经公开声明行动和目标。你可以在结算前决定是否使用已设置的 Open This、I Want Her、My Dear Mary 或 The Phone Rings；两张中断型 Set Power 可在同一次中断中依次使用。"
-                        : "访客已经公开声明行动与目标。等待箱女决定是否中断。"
+                        : "访客已经公开声明行动与目标。当前有合法中断时，等待箱女选择；没有时服务器会直接继续。"
                       : game.phase === "VISITOR_ACTION_DECLARED"
                         ? snapshot.visitorAction?.status === "resolved"
                           ? "已声明行动完成。处理必要结果后结束访客回合。"
-                          : "箱女没有中断。服务器会按声明重新校验并结算原行动。"
+                          : "中断窗口已关闭。服务器会按公开声明重新校验并结算原行动。"
                         : game.phase === "VISITOR_ITEM_ANSWER"
                           ? snapshot.you.role === "hako-onna"
                             ? "Visitor Item card 正在等待你的私有回答。真实答案与 P09 权限只发送给你。"
@@ -733,6 +734,8 @@ export function App() {
                         : "箱女行动。所有 Hakobito 完成后才能结束回合。"}
               </p>
             </div>
+
+            <ScreamEventBanner scream={snapshot.lastScream} />
 
             {snapshot.hakobitoState?.status === "eliminated" &&
             snapshot.board ? (
@@ -1087,6 +1090,7 @@ export function App() {
                   busy={busy}
                   visitorIds={visitorIds}
                   doorBarrier={snapshot.powerTable?.doorBarrier ?? null}
+                  screamRoomId={snapshot.lastScream?.roomId ?? null}
                   forcedLivingRoom={
                     snapshot.p10State?.status === "active" &&
                     game.phase === "VISITOR_MAIN_ACTION"
@@ -1706,6 +1710,7 @@ function HakoSetupStage({
               busy={busy}
               visitorIds={[]}
               doorBarrier={null}
+              screamRoomId={null}
               forcedLivingRoom={false}
               onMove={() => undefined}
               onPeek={() => undefined}
@@ -3761,6 +3766,54 @@ function HakoPublicProgress({
   );
 }
 
+function ScreamEventBanner({
+  scream,
+}: {
+  scream: RoomSnapshot["lastScream"];
+}) {
+  const presentation = screamPresentation(scream);
+  const bannerRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!presentation) {
+      return;
+    }
+    const frame = window.requestAnimationFrame(() => {
+      bannerRef.current?.scrollIntoView({
+        block: "start",
+        behavior: window.matchMedia(
+          "(prefers-reduced-motion: reduce)",
+        ).matches
+          ? "auto"
+          : "smooth",
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [presentation?.headline, presentation?.roomName]);
+
+  if (!presentation) {
+    return null;
+  }
+  return (
+    <section
+      ref={bannerRef}
+      className="scream-event-banner"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      aria-label={presentation.announcement}
+    >
+      <span className="scream-event-mark" aria-hidden="true">
+        {presentation.headline}
+      </span>
+      <div>
+        <strong>{presentation.roomName}</strong>
+        <p>{presentation.detail}</p>
+      </div>
+    </section>
+  );
+}
+
 function VisitorActionStatusPanel({
   snapshot,
   busy,
@@ -3845,7 +3898,7 @@ function VisitorActionStatusPanel({
           {game.phase === "P06_INTERRUPT_WINDOW"
             ? snapshot.interruptChain.length > 0
               ? "第一张中断 Power 已结算；若另一张 Set Power 仍有合法目标，可以继续使用。完成后由箱女结束中断窗口。"
-              : "目标已经公开。箱女不中断时，服务器会重新校验并结算原行动。"
+              : "目标已经公开。若没有适用的中断 Power，服务器会自动关闭窗口并继续结算。"
             : game.phase === "VISITOR_ITEM_ANSWER"
               ? snapshot.you.role === "hako-onna"
                 ? "真实答案、P09 可选范围与最终提交均由服务器校验。普通玩家只会看到问题正在等待回答。"
@@ -4422,6 +4475,7 @@ function MapBoard({
   busy,
   visitorIds,
   doorBarrier,
+  screamRoomId,
   forcedLivingRoom,
   onMove,
   onPeek,
@@ -4431,6 +4485,7 @@ function MapBoard({
   busy: boolean;
   visitorIds: readonly string[];
   doorBarrier: DoorBarrierView | null;
+  screamRoomId: string | null;
   forcedLivingRoom: boolean;
   onMove: (roomId: string) => void;
   onPeek: (shadowId: string) => void;
@@ -4512,6 +4567,7 @@ function MapBoard({
               busy={busy}
               visitorIds={visitorIds}
               doorBarrier={doorBarrier}
+              screamRoomId={screamRoomId}
               onMove={onMove}
               onPeek={onPeek}
               style={{
@@ -4533,6 +4589,7 @@ function MapBoard({
             busy={busy}
             visitorIds={visitorIds}
             doorBarrier={doorBarrier}
+            screamRoomId={screamRoomId}
             onMove={onMove}
             onPeek={onPeek}
           />
@@ -4549,6 +4606,7 @@ function MapTileCard({
   busy,
   visitorIds,
   doorBarrier,
+  screamRoomId,
   onMove,
   onPeek,
   style,
@@ -4559,6 +4617,7 @@ function MapTileCard({
   busy: boolean;
   visitorIds: readonly string[];
   doorBarrier: DoorBarrierView | null;
+  screamRoomId: string | null;
   onMove: (roomId: string) => void;
   onPeek: (shadowId: string) => void;
   style?: CSSProperties;
@@ -4598,6 +4657,7 @@ function MapTileCard({
             busy={busy}
             visitorIds={visitorIds}
             doorBarrier={doorBarrier}
+            screamRoomId={screamRoomId}
             onMove={onMove}
           />
         ))}
@@ -4727,6 +4787,7 @@ function MapRoomZone({
   busy,
   visitorIds,
   doorBarrier,
+  screamRoomId,
   onMove,
 }: {
   room: MapRoomSnapshot;
@@ -4735,6 +4796,7 @@ function MapRoomZone({
   busy: boolean;
   visitorIds: readonly string[];
   doorBarrier: DoorBarrierView | null;
+  screamRoomId: string | null;
   onMove: (roomId: string) => void;
 }) {
   const occupants = board.occupants.filter(
@@ -4756,6 +4818,7 @@ function MapRoomZone({
         `room-${room.area}`,
         available ? "move-target" : "",
         current ? "current-room" : "",
+        screamRoomId === room.roomId ? "scream-room" : "",
       ]
         .filter(Boolean)
         .join(" ")}
@@ -4765,7 +4828,9 @@ function MapRoomZone({
           onMove(room.roomId);
         }
       }}
-      aria-label={`${room.name}${available ? "，可移动" : ""}`}
+      aria-label={`${room.name}${
+        screamRoomId === room.roomId ? "，Scream 公开房间" : ""
+      }${available ? "，可移动" : ""}`}
     >
       <span className="map-room-name">{room.name}</span>
       <small>{room.subtitle}</small>

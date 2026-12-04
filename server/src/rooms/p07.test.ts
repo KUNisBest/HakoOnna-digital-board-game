@@ -256,6 +256,10 @@ test("P07 steals an owned Visitor Item card, cancels Move, and returns to hand",
   );
   assert.equal(redeclared.result.duplicate, false);
   assert.equal(
+    redeclared.result.snapshot.game?.phase,
+    "VISITOR_ACTION_DECLARED",
+  );
+  assert.equal(
     afterUseView.game?.allowedActions.some((type) =>
       type.startsWith("power.p07."),
     ),
@@ -272,7 +276,7 @@ test("P07 steals an owned Visitor Item card, cancels Move, and returns to hand",
           actionId: "p07-without-reset",
         },
       ),
-    ruleError("P07_NOT_AVAILABLE"),
+    ruleError("INVALID_PHASE"),
   );
 });
 
@@ -448,6 +452,10 @@ test("P07 cannot be used without a set card, by a visitor, or outside a declared
     ),
     false,
   );
+  assert.equal(
+    noCardHako.game?.phase,
+    "VISITOR_ACTION_DECLARED",
+  );
   assert.throws(
     () =>
       noCard.rooms.performAction(
@@ -459,7 +467,7 @@ test("P07 cannot be used without a set card, by a visitor, or outside a declared
           actionId: "p07-not-set",
         },
       ),
-    ruleError("P07_NOT_AVAILABLE"),
+    ruleError("INVALID_PHASE"),
   );
 
   const context = createP07Room();

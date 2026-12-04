@@ -335,13 +335,9 @@ test("the first visitor to enter Living Room completes P10 immediately and only 
     { type: "move", roomId: "living-room" },
     "arrival-replanned",
   );
-  context.rooms.performAction(
-    "PTEN24",
-    context.hako.session.playerId,
-    {
-      type: "power.p06.decline",
-      actionId: "p10-arrival-no-interrupt",
-    },
+  assert.equal(
+    context.rooms.getSnapshot("PTEN24", hostId).game?.phase,
+    "VISITOR_ACTION_DECLARED",
   );
   const resolved = context.rooms.performAction(
     "PTEN24",
@@ -747,7 +743,7 @@ test("P10 completes immediately when visitors are already in Living Room and res
     { type: "peek", shadowId: livingRoomShadow.shadowId },
     "already-arrived-normal-peek",
   ).snapshot;
-  assert.equal(normalPeek.game?.phase, "P06_INTERRUPT_WINDOW");
+  assert.equal(normalPeek.game?.phase, "VISITOR_ACTION_DECLARED");
 
   const duplicate = useP10(context, "p10-already-arrived");
   assert.equal(duplicate.duplicate, true);
@@ -799,7 +795,7 @@ test("P10 completed at activation does not Move-lock a later visitor turn", () =
     action: { type: "peek", shadowId: shadow.shadowId },
     actionId: "p10-later-turn-second-peek",
   }).snapshot;
-  assert.equal(declared.game?.phase, "P06_INTERRUPT_WINDOW");
+  assert.equal(declared.game?.phase, "VISITOR_ACTION_DECLARED");
   assert.equal(declared.p10State?.status, "complete");
 });
 

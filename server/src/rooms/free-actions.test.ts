@@ -133,6 +133,23 @@ function expectRuleCode(fn: () => unknown, code: string): void {
   });
 }
 
+function continueWithoutInterrupt(
+  context: ReturnType<typeof createFreeActionRoom>,
+  actionId: string,
+): void {
+  const current = context.rooms.getSnapshot(
+    "FREE24",
+    context.hako.session.playerId,
+  );
+  if (current.game?.phase !== "P06_INTERRUPT_WINDOW") {
+    return;
+  }
+  context.rooms.performAction("FREE24", context.hako.session.playerId, {
+    type: "power.p06.decline",
+    actionId,
+  });
+}
+
 test("same-room show reveals only to the chosen visitor and is idempotent", () => {
   const context = createFreeActionRoom();
   const hostId = context.host.session.playerId;
@@ -644,10 +661,7 @@ test("free actions remain available after a resolved main action and before endi
     action: { type: "peek", shadowId: hallShadow.shadowId },
     actionId: "free-main-after-declare",
   });
-  context.rooms.performAction("FREE24", context.hako.session.playerId, {
-    type: "power.p06.decline",
-    actionId: "free-main-after-decline",
-  });
+  continueWithoutInterrupt(context, "free-main-after-decline");
   const afterPeek = context.rooms.performAction("FREE24", hostId, {
     type: "visitor.action.resolve",
     actionId: "free-main-after-resolve",
@@ -741,10 +755,7 @@ test("Key Ring ownership from a free offer is used by the next Secret Exit Peek"
     action: { type: "peek", shadowId: secretShadow.shadowId },
     actionId: "free-second-secret-declare",
   });
-  context.rooms.performAction("FREE24", context.hako.session.playerId, {
-    type: "power.p06.decline",
-    actionId: "free-second-secret-decline",
-  });
+  continueWithoutInterrupt(context, "free-second-secret-decline");
   context.rooms.performAction("FREE24", secondId, {
     type: "visitor.action.resolve",
     actionId: "free-second-secret-win",
@@ -786,10 +797,7 @@ test("free actions reject Hako and Hakobito participants", () => {
     action: { type: "peek", shadowId: hallShadow.shadowId },
     actionId: "free-hakobito-declare-peek",
   });
-  context.rooms.performAction("FREE24", context.hako.session.playerId, {
-    type: "power.p06.decline",
-    actionId: "free-hakobito-decline",
-  });
+  continueWithoutInterrupt(context, "free-hakobito-decline");
   context.rooms.performAction("FREE24", hostId, {
     type: "visitor.action.resolve",
     actionId: "free-hakobito-resolve",
@@ -963,10 +971,7 @@ test("Doll Mary ownership from a free offer immediately enables a Bones Peek win
     action: { type: "peek", shadowId: bonesShadow.shadowId },
     actionId: "free-declare-mary-win",
   });
-  context.rooms.performAction("FREE24", context.hako.session.playerId, {
-    type: "power.p06.decline",
-    actionId: "free-decline-mary-win",
-  });
+  continueWithoutInterrupt(context, "free-decline-mary-win");
   context.rooms.performAction("FREE24", secondId, {
     type: "visitor.action.resolve",
     actionId: "free-resolve-mary-win",

@@ -129,6 +129,13 @@ function declareV10(
 }
 
 function declineInterrupt(context: Context, actionId = "v10-no-interrupt") {
+  const current = context.rooms.getSnapshot(
+    ROOM_CODE,
+    context.hako.session.playerId,
+  );
+  if (current.game?.phase !== "P06_INTERRUPT_WINDOW") {
+    return current;
+  }
   return context.rooms.performAction(
     ROOM_CODE,
     context.hako.session.playerId,
@@ -136,7 +143,7 @@ function declineInterrupt(context: Context, actionId = "v10-no-interrupt") {
       type: "power.p06.decline",
       actionId,
     },
-  );
+  ).snapshot;
 }
 
 function resolveV10(
@@ -247,7 +254,10 @@ test("V10 requires ownership and the current visitor, selects a public room, and
   context.getStory().visitorItemCards[hostId] = owned ?? [];
 
   const declared = declareV10(context, "living-room");
-  assert.equal(declared.snapshot.game?.phase, "P06_INTERRUPT_WINDOW");
+  assert.equal(
+    declared.snapshot.game?.phase,
+    "VISITOR_ACTION_DECLARED",
+  );
   assert.equal(declared.snapshot.visitorAction?.roomName, "Living Room");
   assert.equal(declared.snapshot.board?.mainActionUsed, false);
   declineInterrupt(context);

@@ -6299,7 +6299,7 @@ function visitorActionMessage(intent: VisitorActionIntentState): string {
     case "interrupt-window":
       return "主动作已按桌面规则公开声明，等待箱女决定是否中断。";
     case "declared":
-      return "箱女未中断该行动；服务器将重新校验声明目标后结算。";
+      return "中断窗口已关闭；服务器将重新校验声明目标后结算。";
     case "resolved":
       return "已声明的行动已经结算。";
     case "interrupted":

@@ -214,6 +214,7 @@ import {
   setHakoPreviewRoom,
   setHakobitoPreviewRoom,
   finishHakobitoTurn,
+  findMaryHolderPlayerId,
   shadowSlotsForRoom,
   storyTileSnapshot,
   STRANGE_CHARM_TILE_ID,
@@ -3111,10 +3112,7 @@ export class RoomManager {
           action.action,
           target.roomId,
         );
-        this.#appendLog(
-          room,
-          "访客行动已声明，等待箱女决定是否中断。",
-        );
+        this.#openOrSkipInterruptWindow(room);
         this.#touch(room);
         break;
       }
@@ -3606,7 +3604,7 @@ export class RoomManager {
     room.game = nextGame;
     room.revision += 1;
     room.processedActions[action.actionId] = signature;
-    this.#appendLog(
+    this.#openOrSkipInterruptWindow(
       room,
       "Visitor Item card 已公开声明，等待箱女决定是否中断。",
     );
@@ -5771,7 +5769,12 @@ export class RoomManager {
     ) {
       return false;
     }
-    return true;
+    return (
+      findMaryHolderPlayerId(
+        room.story,
+        room.game.visitorOrder,
+      ) !== null
+    );
   }
 
   #canUseP10Interrupt(room: RoomRecord): boolean {
@@ -5783,7 +5786,8 @@ export class RoomManager {
       room.game.phase !== "P06_INTERRUPT_WINDOW" ||
       room.story.visitorActionIntent?.status !== "interrupt-window" ||
       !isP10Set(room.powers) ||
-      room.powers.p10State.usedThisGame
+      room.powers.p10State.usedThisGame ||
+      room.powers.p10State.status !== "inactive"
     ) {
       return false;
     }
@@ -5820,6 +5824,21 @@ export class RoomManager {
       this.#canUseP07Interrupt(room, "random-tile") ||
       this.#canUseP08Interrupt(room) ||
       this.#canUseP10Interrupt(room)
+    );
+  }
+
+  #openOrSkipInterruptWindow(
+    room: RoomRecord,
+    waitingMessage = "访客行动已声明，等待箱女决定是否中断。",
+  ): void {
+    if (this.#hasRemainingInterrupt(room)) {
+      this.#appendLog(room, waitingMessage);
+      return;
+    }
+    this.#finalizeInterruptWindow(room);
+    this.#appendLog(
+      room,
+      "没有适用于当前行动的中断 Power，行动直接结算。",
     );
   }
 

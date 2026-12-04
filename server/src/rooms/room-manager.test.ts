@@ -3007,10 +3007,26 @@ test("Scream publicly identifies the room but not Shadow, drawn card, or hand", 
     "TEST24",
     players.host.session.playerId,
   );
+  const otherVisitor = setup.rooms.getSnapshot(
+    "TEST24",
+    players.second.session.playerId,
+  );
+  const hakoSnapshot = setup.rooms.getSnapshot("TEST24", hakoId);
   assert.equal(visitor.lastScream?.roomId, "red-bedroom");
+  assert.deepEqual(visitor.lastScream, otherVisitor.lastScream);
+  assert.deepEqual(visitor.lastScream, hakoSnapshot.lastScream);
+  assert.deepEqual(visitor.lastScream, {
+    roomId: "red-bedroom",
+    roomName: "Red Bedroom",
+    message: "箱女发出了 Scream，并公开指出了自己所在的房间。",
+  });
   assert.equal(JSON.stringify(visitor).includes("ST-DIARY-01"), false);
   assert.equal(JSON.stringify(visitor).includes("Close to You"), false);
+  assert.equal(JSON.stringify(visitor).includes("hakoShadowId"), false);
+  assert.equal(JSON.stringify(visitor).includes("hakoRoomId"), false);
+  assert.equal(JSON.stringify(visitor).includes("setPowers"), false);
   assert.equal(visitor.hakoOnnaState, null);
+  assert.equal(otherVisitor.hakoOnnaState, null);
 });
 
 test("P05 cannot be activated manually and preserves the set card", () => {

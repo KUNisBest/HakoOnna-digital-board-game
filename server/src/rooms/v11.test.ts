@@ -199,11 +199,18 @@ function declineInterrupt(
   context: Context,
   actionId = "v11-no-interrupt",
 ) {
+  const current = context.rooms.getSnapshot(
+    ROOM_CODE,
+    context.hako.session.playerId,
+  );
+  if (current.game?.phase !== "P06_INTERRUPT_WINDOW") {
+    return current;
+  }
   return context.rooms.performAction(
     ROOM_CODE,
     context.hako.session.playerId,
     { type: "power.p06.decline", actionId },
-  );
+  ).snapshot;
 }
 
 function resolveV11(
@@ -665,14 +672,7 @@ test("V10 private inspection includes the real Empty inside the Suitcase Shadow"
     },
     actionId: "v11-v10-declare",
   });
-  context.rooms.performAction(
-    ROOM_CODE,
-    context.hako.session.playerId,
-    {
-      type: "power.p06.decline",
-      actionId: "v11-v10-no-interrupt",
-    },
-  );
+  declineInterrupt(context, "v11-v10-no-interrupt");
   context.rooms.performAction(ROOM_CODE, secondId, {
     type: "visitor.action.resolve",
     actionId: "v11-v10-resolve",

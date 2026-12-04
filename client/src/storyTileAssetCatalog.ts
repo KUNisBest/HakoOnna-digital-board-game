@@ -45,7 +45,10 @@ export const STORY_TILE_CATEGORY_COUNTS = Object.freeze({
   "hako-onna": 1,
 } satisfies Record<StoryTileCategory, number>);
 
-export const STORY_TILE_BACK_PATH = "assets/story-tiles/exports/story-tile-back.png";
+export const STORY_TILE_LEGACY_BACK_PATH: string =
+  "assets/story-tiles/exports/story-tile-back.png";
+export const STORY_TILE_BACK_PATH =
+  "assets/story-tiles/exports/STORY-TILE-BACK-OFFICIAL-EYE.png";
 export const STORY_TILE_EMPTY_PROVISIONAL_FRONT_PATH =
   "assets/story-tiles/exports/ST-EMPTY-01-front.png";
 export const STORY_TILE_EMPTY_DISPLAY_BASE_PATH =
@@ -63,7 +66,7 @@ export const STORY_TILE_ASSET_RECORDS: readonly StoryTileAssetRecord[] =
         officialNumber: tile.officialNumber,
         displayName: tile.displayName,
         front: tile.front,
-        back: tile.back,
+        back: STORY_TILE_BACK_PATH,
         displayBasePath,
         preferredFrontPath: displayBasePath ?? tile.front,
         verification: tile.verification as StoryTileVerification,
@@ -168,7 +171,11 @@ function assertStoryTileCatalog(tiles: readonly StoryTileAssetRecord[]): void {
       `故事板块唯一 display-base 数量应为 19，实际为 ${displayBases.size}。`,
     );
   }
-  if (backs.size !== 1 || !backs.has(STORY_TILE_BACK_PATH)) {
+  if (
+    backs.size !== 1 ||
+    !backs.has(STORY_TILE_BACK_PATH) ||
+    STORY_TILE_LEGACY_BACK_PATH === STORY_TILE_BACK_PATH
+  ) {
     throw new Error("58 个故事板块 ID 必须共用同一张背面。");
   }
 

@@ -221,6 +221,13 @@ function declineInterrupt(
   context: Context,
   actionId = "v13-no-interrupt",
 ) {
+  const current = context.rooms.getSnapshot(
+    ROOM_CODE,
+    context.hako.session.playerId,
+  );
+  if (current.game?.phase !== "P06_INTERRUPT_WINDOW") {
+    return current;
+  }
   return context.rooms.performAction(
     ROOM_CODE,
     context.hako.session.playerId,
@@ -228,7 +235,7 @@ function declineInterrupt(
       type: "power.p06.decline",
       actionId,
     },
-  );
+  ).snapshot;
 }
 
 function resolvePeek(

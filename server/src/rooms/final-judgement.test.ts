@@ -150,6 +150,23 @@ function perform(
   return context.rooms.performAction(ROOM_CODE, playerId, action);
 }
 
+function continueWithoutInterrupt(
+  context: ReturnType<typeof createFinalRoom>,
+  suffix: string,
+) {
+  const current = context.rooms.getSnapshot(
+    ROOM_CODE,
+    context.hako.session.playerId,
+  );
+  if (current.game?.phase !== "P06_INTERRUPT_WINDOW") {
+    return current;
+  }
+  return perform(context, context.hako.session.playerId, {
+    type: "power.p06.decline",
+    actionId: `final-${suffix}-decline`,
+  }).snapshot;
+}
+
 function startSurrender(
   context: ReturnType<typeof createFinalRoom>,
   playerId: string,
@@ -241,10 +258,7 @@ function forcePeekWin(
     action: { type: "peek", shadowId: slot.shadowId },
     actionId: "final-win-declare",
   });
-  perform(context, context.hako.session.playerId, {
-    type: "power.p06.decline",
-    actionId: "final-win-decline",
-  });
+  continueWithoutInterrupt(context, "win");
   const resolved = perform(context, currentId, {
     type: "visitor.action.resolve",
     actionId: "final-win-resolve",
@@ -275,10 +289,7 @@ function killCurrentVisitor(
     action: { type: "peek", shadowId: hakoShadowId },
     actionId: "final-death-declare",
   });
-  perform(context, context.hako.session.playerId, {
-    type: "power.p06.decline",
-    actionId: "final-death-decline",
-  });
+  continueWithoutInterrupt(context, "death");
   perform(context, currentId, {
     type: "visitor.action.resolve",
     actionId: "final-death-resolve",
@@ -464,10 +475,7 @@ test("a dangerous item that performs the final permanent removal triggers inevit
     },
     actionId: "final-danger-declare",
   });
-  perform(context, context.hako.session.playerId, {
-    type: "power.p06.decline",
-    actionId: "final-danger-decline",
-  });
+  continueWithoutInterrupt(context, "danger");
   const ended = perform(context, hostId, {
     type: "visitor.action.resolve",
     actionId: "final-danger-resolve",
@@ -585,10 +593,7 @@ test("normal visitor actions continue while a surrender request is pending", () 
     action: { type: "move", roomId: destination },
     actionId: "surrender-normal-move-declare",
   });
-  perform(context, context.hako.session.playerId, {
-    type: "power.p06.decline",
-    actionId: "surrender-normal-move-decline",
-  });
+  continueWithoutInterrupt(context, "surrender-normal-move");
   const moved = perform(context, context.host.session.playerId, {
     type: "visitor.action.resolve",
     actionId: "surrender-normal-move-resolve",

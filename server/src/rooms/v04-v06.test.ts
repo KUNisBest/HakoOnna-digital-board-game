@@ -163,6 +163,13 @@ function declareItem(
 }
 
 function declineInterrupt(context: Context, actionId = "v456-no-interrupt") {
+  const current = context.rooms.getSnapshot(
+    ROOM_CODE,
+    context.hako.session.playerId,
+  );
+  if (current.game?.phase !== "P06_INTERRUPT_WINDOW") {
+    return current;
+  }
   return context.rooms.performAction(
     ROOM_CODE,
     context.hako.session.playerId,
@@ -170,7 +177,7 @@ function declineInterrupt(context: Context, actionId = "v456-no-interrupt") {
       type: "power.p06.decline",
       actionId,
     },
-  );
+  ).snapshot;
 }
 
 function resolveItem(
@@ -393,7 +400,7 @@ test("V04 Camera returns only a private boolean for any public room and is consu
   ).board?.availableMoves[0];
   assert.ok(moveTarget);
   withDiary.getPowers().setPowers.left = "P07";
-  withDiary.rooms.performAction(
+  const noLegalP07 = withDiary.rooms.performAction(
     ROOM_CODE,
     withDiary.second.session.playerId,
     {
@@ -401,6 +408,10 @@ test("V04 Camera returns only a private boolean for any public room and is consu
       action: { type: "move", roomId: moveTarget },
       actionId: "v04-second-declare",
     },
+  );
+  assert.equal(
+    noLegalP07.snapshot.game?.phase,
+    "VISITOR_ACTION_DECLARED",
   );
   assert.throws(
     () =>
@@ -413,7 +424,7 @@ test("V04 Camera returns only a private boolean for any public room and is consu
           actionId: "v04-p07-used-card",
         },
       ),
-    ruleError("P07_VISITOR_ITEM_NOT_OWNED"),
+    ruleError("INVALID_PHASE"),
   );
 
   const withoutDiary = createV04V06Room({ cards: ["V04"] });

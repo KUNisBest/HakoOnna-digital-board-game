@@ -738,20 +738,17 @@ test("forced Safe Peek reuses Safe resolution and grants Key Ring only to the in
   );
 });
 
-test("without a set P06 the same public window closes with decline and cannot leak through visitor actions", () => {
+test("without any legal interrupt the declaration skips the window and keeps the original action", () => {
   const context = createP06Room({ p06Set: false });
   const main = enterMainAction(context);
   const destination = main.board?.availableMoves[0];
   assert.ok(destination);
   const declared = declare(context, { type: "move", roomId: destination });
-  assert.equal(declared.snapshot.game?.phase, "P06_INTERRUPT_WINDOW");
-  assert.deepEqual(
-    context.rooms.getSnapshot(
-      "PXSIXT",
-      context.hako.session.playerId,
-    ).game?.allowedActions,
-    ["power.p06.decline"],
+  assert.equal(
+    declared.snapshot.game?.phase,
+    "VISITOR_ACTION_DECLARED",
   );
+  assert.equal(declared.snapshot.visitorAction?.status, "declared");
   assert.deepEqual(
     context.rooms.getSnapshot(
       "PXSIXT",
@@ -761,9 +758,12 @@ test("without a set P06 the same public window closes with decline and cannot le
   );
   assert.throws(
     () => interrupt(context),
-    ruleError("P06_NOT_AVAILABLE"),
+    ruleError("INVALID_PHASE"),
   );
-  decline(context);
+  assert.throws(
+    () => decline(context),
+    ruleError("INVALID_PHASE"),
+  );
   const resolved = context.rooms.performAction(
     "PXSIXT",
     context.host.session.playerId,
@@ -853,7 +853,7 @@ test("Made Noise never opens the P06 action declaration window", () => {
   );
 });
 
-test("ordinary visitor snapshots do not reveal whether P06 is set", () => {
+test("ordinary visitor snapshots never reveal the interrupt card identity", () => {
   const withP06 = createP06Room();
   const withoutP06 = createP06Room({ p06Set: false });
   const setMain = enterMainAction(withP06);
@@ -873,23 +873,8 @@ test("ordinary visitor snapshots do not reveal whether P06 is set", () => {
     "PXSIXT",
     withoutP06.second.session.playerId,
   );
-  assert.equal(setView.game?.phase, emptyView.game?.phase);
-  assert.equal(setView.game?.actorId, setView.game?.hakoOnnaId);
-  assert.equal(emptyView.game?.actorId, emptyView.game?.hakoOnnaId);
-  assert.deepEqual(
-    setView.game?.allowedActions,
-    emptyView.game?.allowedActions,
-  );
-  assert.deepEqual(
-    {
-      ...setView.visitorAction,
-      playerId: null,
-    },
-    {
-      ...emptyView.visitorAction,
-      playerId: null,
-    },
-  );
+  assert.equal(setView.game?.phase, "P06_INTERRUPT_WINDOW");
+  assert.equal(emptyView.game?.phase, "VISITOR_ACTION_DECLARED");
   assert.equal(setView.hakoOnnaState, null);
   assert.equal(emptyView.hakoOnnaState, null);
   assert.equal(JSON.stringify(setView).includes('"P06"'), false);

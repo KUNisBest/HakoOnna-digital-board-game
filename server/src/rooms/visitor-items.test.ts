@@ -133,6 +133,13 @@ function declareItem(
 }
 
 function declineInterrupt(context: Context, actionId = "item-no-interrupt") {
+  const current = context.rooms.getSnapshot(
+    "ITEMS2",
+    context.hako.session.playerId,
+  );
+  if (current.game?.phase !== "P06_INTERRUPT_WINDOW") {
+    return current;
+  }
   return context.rooms.performAction(
     "ITEMS2",
     context.hako.session.playerId,
@@ -140,7 +147,7 @@ function declineInterrupt(context: Context, actionId = "item-no-interrupt") {
       type: "power.p06.decline",
       actionId,
     },
-  );
+  ).snapshot;
 }
 
 function resolveItem(context: Context, actionId = "item-resolve") {
@@ -264,7 +271,10 @@ test("V01-V03 require the owner, current visitor turn, and a public declaration"
     "V02",
     { kind: "dowsing-rod" },
   );
-  assert.equal(declared.snapshot.game?.phase, "P06_INTERRUPT_WINDOW");
+  assert.equal(
+    declared.snapshot.game?.phase,
+    "VISITOR_ACTION_DECLARED",
+  );
   assert.equal(declared.snapshot.visitorAction?.kind, "use-item");
   assert.equal(
     declared.snapshot.visitorAction?.visitorItemCardId,

@@ -11,6 +11,7 @@ import {
   STORY_TILE_EMPTY_DISPLAY_BASE_PATH,
   STORY_TILE_EMPTY_PROVISIONAL_FRONT_PATH,
   STORY_TILE_HAKOBITO_COLOR_MAPPING,
+  STORY_TILE_LEGACY_BACK_PATH,
   storyTileAssetRecord,
 } from "./storyTileAssetCatalog.ts";
 
@@ -73,6 +74,12 @@ test("all 24 Empty IDs share the display base and all IDs share one back", () =>
     new Set(STORY_TILE_ASSET_RECORDS.map((tile) => tile.back)).size,
     1,
   );
+  assert.equal(
+    STORY_TILE_BACK_PATH,
+    "assets/story-tiles/exports/STORY-TILE-BACK-OFFICIAL-EYE.png",
+  );
+  assert.notEqual(STORY_TILE_LEGACY_BACK_PATH, STORY_TILE_BACK_PATH);
+  assert.equal(pngInfo(STORY_TILE_LEGACY_BACK_PATH).width, 1440);
 });
 
 test("the catalog exposes 35 preferred front images and every output is a 1440-square PNG", () => {
@@ -97,6 +104,30 @@ test("the catalog exposes 35 preferred front images and every output is a 1440-s
     );
     assert.equal(info.colorType, 6, `${assetPath} must be RGBA`);
   }
+});
+
+test("the shared face-down art is the official PDF eye crop and remains distinct from every front", () => {
+  const backPaths = new Set(
+    STORY_TILE_ASSET_RECORDS.map((tile) => tile.back),
+  );
+  const frontPaths = new Set(
+    STORY_TILE_ASSET_RECORDS.flatMap((tile) => [
+      tile.front,
+      tile.preferredFrontPath,
+    ]),
+  );
+  assert.deepEqual(backPaths, new Set([STORY_TILE_BACK_PATH]));
+  assert.equal(frontPaths.has(STORY_TILE_BACK_PATH), false);
+
+  const backBytes = readFileSync(
+    fileURLToPath(new URL(`../../${STORY_TILE_BACK_PATH}`, import.meta.url)),
+  );
+  const legacyBytes = readFileSync(
+    fileURLToPath(
+      new URL(`../../${STORY_TILE_LEGACY_BACK_PATH}`, import.meta.url),
+    ),
+  );
+  assert.notDeepEqual(backBytes, legacyBytes);
 });
 
 test("19 processed unique fronts resolve to display-base", () => {

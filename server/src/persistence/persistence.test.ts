@@ -9,6 +9,7 @@ import { io, type Socket } from "socket.io-client";
 
 import type {
   ActionResult,
+  GameActionPayload,
   ReconnectResponse,
   RoomSnapshot,
   SessionResponse,
@@ -161,6 +162,22 @@ function placeHakoInRoom(
   story.hakoShadowId = slot.shadowId;
   board.hakoRoomId = roomId;
   return slot.shadowId;
+}
+
+function continueWithoutInterruptIfOpen(
+  rooms: RoomManager,
+  roomCode: string,
+  hakoPlayerId: string,
+  actionId: string,
+): void {
+  const snapshot = rooms.getSnapshot(roomCode, hakoPlayerId);
+  if (snapshot.game?.phase !== "P06_INTERRUPT_WINDOW") {
+    return;
+  }
+  rooms.performAction(roomCode, hakoPlayerId, {
+    type: "power.p06.decline",
+    actionId,
+  });
 }
 
 function connectSocket(uri: string): Promise<Socket> {
@@ -605,6 +622,116 @@ test("processed action signatures survive restart with duplicate and conflict se
   }
 });
 
+test("an auto-skipped interrupt window survives SQLite restart as a declared action", () => {
+  const temporary = createTempDatabasePath();
+  let first: PersistentContext | null = null;
+  let second: PersistentContext | null = null;
+  try {
+    let boardState: BoardState | null = null;
+    let storyState: StoryState | null = null;
+    first = openPersistentManager(temporary.path, {
+      autoCompleteHakoStartSetup: true,
+      storyStateFactory: (board) => {
+        const story = createStoryState(board, {
+          shuffle: (values) => [...values],
+        });
+        const hall = board.shadowSlots.find(
+          (slot) => slot.roomId === "1f-hall",
+        );
+        assert.ok(hall);
+        detachStoryTile(story, "ST-DIARY-06");
+        story.slots[hall.shadowId] = ["ST-DIARY-06"];
+        boardState = board;
+        storyState = story;
+        return story;
+      },
+      powerStateFactory: () =>
+        createPowerState({
+          shuffle: (values) => [...values],
+        }),
+    });
+    const players = createThreePlayers(first.rooms);
+    first.rooms.startGame("PERS26", players.host.session.playerId);
+    assert.ok(boardState !== null && storyState !== null);
+    const hall = (boardState as BoardState).shadowSlots.find(
+      (slot) => slot.roomId === "1f-hall",
+    );
+    assert.ok(hall);
+    const hostId = players.host.session.playerId;
+    first.rooms.performAction("PERS26", hostId, {
+      type: "noise.flip",
+      cardPosition: 0,
+      actionId: "persist-auto-noise",
+    });
+    const declaration: GameActionPayload = {
+      type: "visitor.action.declare",
+      action: { type: "peek", shadowId: hall.shadowId },
+      actionId: "persist-auto-declare",
+    };
+    const declared = first.rooms.performAction(
+      "PERS26",
+      hostId,
+      declaration,
+    );
+    assert.equal(
+      declared.snapshot.game?.phase,
+      "VISITOR_ACTION_DECLARED",
+    );
+    assert.equal(declared.snapshot.visitorAction?.status, "declared");
+    assert.equal(
+      declared.snapshot.log.some((line) =>
+        line.includes("没有适用于当前行动的中断 Power"),
+      ),
+      true,
+    );
+    const revision = declared.snapshot.revision;
+    first.rooms.close();
+    first = null;
+
+    second = openPersistentManager(temporary.path);
+    const restored = second.rooms.reconnect(
+      players.host.session,
+      "persist-auto-host",
+    ).snapshot;
+    const hako = second.rooms.reconnect(
+      players.hako.session,
+      "persist-auto-hako",
+    ).snapshot;
+    assert.equal(restored.game?.phase, "VISITOR_ACTION_DECLARED");
+    assert.deepEqual(restored.game?.allowedActions, [
+      "visitor.action.resolve",
+    ]);
+    assert.equal(restored.visitorAction?.status, "declared");
+    assert.equal(restored.forcedPeek, null);
+    assert.equal(restored.revision, revision);
+    assert.equal(hako.game?.phase, "VISITOR_ACTION_DECLARED");
+    const restoredRecord = second.repository.loadRooms()[0];
+    assert.equal(
+      restoredRecord?.story?.visitorActionIntent?.status,
+      "declared",
+    );
+    assert.equal(restoredRecord?.story?.p06ForcedPeek, null);
+
+    const duplicate = second.rooms.performAction(
+      "PERS26",
+      hostId,
+      declaration,
+    );
+    assert.equal(duplicate.duplicate, true);
+    assert.equal(duplicate.snapshot.revision, revision);
+    const visitorJson = JSON.stringify(restored);
+    assert.equal(visitorJson.includes('"hand"'), false);
+    assert.equal(visitorJson.includes('"setPowers"'), false);
+    assert.equal(visitorJson.includes('"P06"'), false);
+    assert.equal(visitorJson.includes("hakoShadowId"), false);
+    assert.equal(visitorJson.includes("hakoRoomId"), false);
+  } finally {
+    first?.rooms.close();
+    second?.rooms.close();
+    rmSync(temporary.directory, { recursive: true, force: true });
+  }
+});
+
 class ToggleFailureRepository implements RoomRepository {
   failSaves = false;
   readonly #delegate: SqliteRoomRepository;
@@ -808,10 +935,12 @@ test("dangerous-item elimination and its empty Shadow survive SQLite restart", (
       action: { type: "peek", shadowId: hall.shadowId },
       actionId: "persist-danger-kill-declare",
     });
-    first.rooms.performAction("PERS26", hakoId, {
-      type: "power.p06.decline",
-      actionId: "persist-danger-kill-decline",
-    });
+    continueWithoutInterruptIfOpen(
+      first.rooms,
+      "PERS26",
+      hakoId,
+      "persist-danger-kill-decline",
+    );
     first.rooms.performAction("PERS26", hostId, {
       type: "visitor.action.resolve",
       actionId: "persist-danger-kill-resolve",
@@ -845,10 +974,12 @@ test("dangerous-item elimination and its empty Shadow survive SQLite restart", (
       },
       actionId: "persist-danger-attack-declare",
     });
-    first.rooms.performAction("PERS26", hakoId, {
-      type: "power.p06.decline",
-      actionId: "persist-danger-attack-decline",
-    });
+    continueWithoutInterruptIfOpen(
+      first.rooms,
+      "PERS26",
+      hakoId,
+      "persist-danger-attack-decline",
+    );
     const resolved = first.rooms.performAction("PERS26", secondId, {
       type: "visitor.action.resolve",
       actionId: "persist-danger-attack-resolve",
@@ -976,10 +1107,12 @@ test("a dangerous-item SQLite write failure rolls back the whole resolution", ()
       },
       actionId: "persist-fail-danger-declare",
     });
-    first.rooms.performAction("PERS26", hakoId, {
-      type: "power.p06.decline",
-      actionId: "persist-fail-danger-decline",
-    });
+    continueWithoutInterruptIfOpen(
+      first.rooms,
+      "PERS26",
+      hakoId,
+      "persist-fail-danger-decline",
+    );
     const beforeFailure = first.rooms.getSnapshot("PERS26", hostId);
     failingRepository.failSaves = true;
     assert.throws(
@@ -1194,15 +1327,18 @@ test("real Socket.IO flow reconnects after a database-backed service restart and
       },
     );
     assert.equal(declared.ok, true);
-    const declined = await emitAck<ActionResult>(
-      restoredHako,
-      "game.action",
-      {
-        type: "power.p06.decline",
-        actionId: "socket-restart-p06-decline",
-      },
-    );
-    assert.equal(declined.ok, true);
+    const beforeDecline = declared.data?.snapshot.game?.phase;
+    if (beforeDecline === "P06_INTERRUPT_WINDOW") {
+      const declined = await emitAck<ActionResult>(
+        restoredHako,
+        "game.action",
+        {
+          type: "power.p06.decline",
+          actionId: "socket-restart-p06-decline",
+        },
+      );
+      assert.equal(declined.ok, true);
+    }
     const resolved = await emitAck<ActionResult>(
       restoredHost,
       "game.action",
@@ -1791,13 +1927,11 @@ test("V13 same-room Diary death survives reconnect and SQLite restart", () => {
       },
       actionId: "persist-v13-declare",
     });
-    first.rooms.performAction(
+    continueWithoutInterruptIfOpen(
+      first.rooms,
       "PERS26",
       players.hako.session.playerId,
-      {
-        type: "power.p06.decline",
-        actionId: "persist-v13-decline",
-      },
+      "persist-v13-decline",
     );
     const died = first.rooms.performAction(
       "PERS26",
@@ -2013,10 +2147,12 @@ test("P08 recipient death and returned-card state survive SQLite restart", () =>
       action: { type: "peek", shadowId: shadow.shadowId },
       actionId: "p08-persist-peek",
     });
-    first.rooms.performAction("PERS26", players.hako.session.playerId, {
-      type: "power.p06.decline",
-      actionId: "p08-persist-decline",
-    });
+    continueWithoutInterruptIfOpen(
+      first.rooms,
+      "PERS26",
+      players.hako.session.playerId,
+      "p08-persist-decline",
+    );
     const death = first.rooms.performAction("PERS26", hostId, {
       type: "visitor.action.resolve",
       actionId: "p08-persist-death",

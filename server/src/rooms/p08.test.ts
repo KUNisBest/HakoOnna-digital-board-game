@@ -345,10 +345,10 @@ test("a Hako Onna Peek that kills the P08 recipient ends the binding and returns
     action: { type: "peek", shadowId: hakoShadowId },
     actionId: "p08-hako-peek-declare",
   });
-  context.rooms.performAction("PEIGHT", context.hako.session.playerId, {
-    type: "power.p06.decline",
-    actionId: "p08-hako-peek-no-interrupt",
-  });
+  assert.equal(
+    context.rooms.getSnapshot("PEIGHT", hostId).game?.phase,
+    "VISITOR_ACTION_DECLARED",
+  );
   const death = context.rooms.performAction("PEIGHT", hostId, {
     type: "visitor.action.resolve",
     actionId: "p08-hako-peek-resolve",
@@ -398,10 +398,10 @@ test("a wrong-weakness death also returns P08 instead of leaving a pending bindi
     },
     actionId: "p08-wrong-weakness-declare",
   });
-  context.rooms.performAction("PEIGHT", context.hako.session.playerId, {
-    type: "power.p06.decline",
-    actionId: "p08-wrong-weakness-no-interrupt",
-  });
+  assert.equal(
+    context.rooms.getSnapshot("PEIGHT", hostId).game?.phase,
+    "VISITOR_ACTION_DECLARED",
+  );
   const death = context.rooms.performAction("PEIGHT", hostId, {
     type: "visitor.action.resolve",
     actionId: "p08-wrong-weakness-resolve",
@@ -416,23 +416,23 @@ test("a wrong-weakness death also returns P08 instead of leaving a pending bindi
   assert.ok(death.lastP08Interrupt);
 });
 
-test("P08 without Mary returns the physical card to the Hako hand and preserves the original action choice", () => {
+test("P08 without Mary is not a legal interrupt and skips the window", () => {
   const context = createP08Room();
   enterMainAction(context);
-  declareHostMove(context, "nothing");
-  const resolved = useP08(context, "p08-nothing").snapshot;
+  const declared = declareHostMove(context, "nothing");
 
-  assert.equal(resolved.p08Binding, null);
-  assert.equal(resolved.lastP08Interrupt?.outcome, "nothing-happened");
-  assert.equal(resolved.lastP08Interrupt?.cardLocation, "hand");
-  assert.equal(resolved.lastP08Interrupt?.originalActionCancelled, false);
-  assert.equal(resolved.game?.phase, "VISITOR_MAIN_ACTION");
-  assert.equal(resolved.visitorAction, null);
-  assert.deepEqual(context.getPowers().hand, ["P08"]);
+  assert.equal(declared.game?.phase, "VISITOR_ACTION_DECLARED");
+  assert.equal(declared.p08Binding, null);
+  assert.equal(declared.lastP08Interrupt, null);
+  assert.deepEqual(context.getPowers().hand, []);
   assert.deepEqual(context.getPowers().setPowers, {
-    left: null,
+    left: "P08",
     right: null,
   });
+  assert.throws(
+    () => useP08(context, "p08-nothing"),
+    ruleError("P08_NOT_AVAILABLE"),
+  );
 });
 
 test("P08 rejects invalid users, timing, unset cards, and forged target fields without consuming the card", () => {
@@ -480,14 +480,6 @@ test("P08 rejects invalid users, timing, unset cards, and forged target fields w
   const afterResolution = createP08Room();
   enterMainAction(afterResolution);
   declareHostMove(afterResolution, "after-resolution");
-  afterResolution.rooms.performAction(
-    "PEIGHT",
-    afterResolution.hako.session.playerId,
-    {
-      type: "power.p06.decline",
-      actionId: "p08-decline-before-resolution",
-    },
-  );
   afterResolution.rooms.performAction(
     "PEIGHT",
     afterResolution.host.session.playerId,
