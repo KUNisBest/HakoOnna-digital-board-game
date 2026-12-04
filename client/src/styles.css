@@ -8123,8 +8123,11 @@ input:focus {
 
   .visitor-item-inspect-dialog {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(14rem, 34dvh) auto;
     gap: 0.65rem;
     width: min(100%, 32rem);
+    height: auto;
+    min-height: 100dvh;
     max-height: none;
     overflow: visible;
     padding: 0.7rem;
@@ -8138,6 +8141,13 @@ input:focus {
 
   .visitor-item-inspect-copy {
     max-height: none;
+    overflow: visible;
+  }
+
+  .visitor-item-inspect-body {
+    flex: 0 0 auto;
+    min-height: auto;
+    overflow: visible;
   }
 
   .visitor-item-inspect-header {
