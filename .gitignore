@@ -18,3 +18,5 @@ data/
 *.db
 *.db-wal
 *.db-shm
+*.server.lock
+.backup.lock

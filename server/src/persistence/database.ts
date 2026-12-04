@@ -1,4 +1,9 @@
-import { mkdirSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -84,6 +89,84 @@ export function openHakoDatabase(
     }
     throw error;
   }
+}
+
+/**
+ * 只读检查并读取现有数据库。
+ *
+ * 用于 dry-run、在线备份源与离线检查；不会创建数据库、应用迁移或改写结构。
+ */
+export function openHakoDatabaseReadonly(
+  databasePath: string,
+): HakoDatabase {
+  const resolvedPath = resolve(databasePath);
+  if (!existsSync(resolvedPath)) {
+    throw new DatabaseCompatibilityError(
+      resolvedPath,
+      "数据库文件不存在。只读操作不会创建空数据库。",
+    );
+  }
+  const sqlite = new Database(resolvedPath, {
+    readonly: true,
+    fileMustExist: true,
+  });
+  sqlite.pragma("busy_timeout = 5000");
+  const initialSidecars = sqliteSidecarState(resolvedPath);
+  try {
+    assertCompatibleDatabase(sqlite, resolvedPath);
+    if (hasTable(sqlite, "rooms")) {
+      assertSupportedStateVersions(sqlite, resolvedPath);
+    }
+    return {
+      path: resolvedPath,
+      sqlite,
+      orm: drizzle(sqlite, { schema }),
+      close: () => {
+        if (sqlite.open) {
+          sqlite.close();
+        }
+        removeTransientSidecars(resolvedPath, initialSidecars);
+      },
+    };
+  } catch (error) {
+    if (sqlite.open) {
+      sqlite.close();
+    }
+    removeTransientSidecars(resolvedPath, initialSidecars);
+    throw error;
+  }
+}
+
+export function removeTransientSidecars(
+  sqlitePath: string,
+  initialState: ReturnType<typeof sqliteSidecarState>,
+): void {
+  const walPath = `${sqlitePath}-wal`;
+  if (existsSync(walPath) && statSync(walPath).size > 0) {
+    return;
+  }
+  for (const suffix of ["-wal", "-shm"] as const) {
+    const path = `${sqlitePath}${suffix}`;
+    if (initialState[path] || !existsSync(path)) {
+      continue;
+    }
+    try {
+      rmSync(path, { force: true });
+    } catch {
+      // 只在 WAL 为空时清理本次只读操作新建的伴生文件。
+    }
+  }
+}
+
+export function sqliteSidecarState(
+  sqlitePath: string,
+): Record<string, boolean> {
+  return Object.fromEntries(
+    ["-wal", "-shm"].map((suffix) => [
+      `${sqlitePath}${suffix}`,
+      existsSync(`${sqlitePath}${suffix}`),
+    ]),
+  );
 }
 
 function assertCompatibleDatabase(

@@ -263,6 +263,11 @@ import type {
   PlayerRecord,
   RoomRecord,
 } from "./room-record.ts";
+import {
+  classifyRoomForCleanup,
+  type RoomRetentionCandidate,
+  type RoomRetentionPolicy,
+} from "./room-retention.ts";
 
 export interface ConnectedPlayer {
   playerId: string;
@@ -6344,6 +6349,53 @@ export class RoomManager {
       this.#requirePlayer(room, playerId);
       return this.#snapshotFor(room, playerId);
     });
+  }
+
+  previewExpiredRooms(
+    policy: RoomRetentionPolicy,
+    now: number = this.#now(),
+  ): RoomRetentionCandidate[] {
+    return [...this.#rooms.values()]
+      .flatMap((room) => {
+        const candidate = classifyRoomForCleanup(room, policy, now);
+        return candidate ? [candidate] : [];
+      })
+      .sort((left, right) =>
+        left.lastActivityAt.localeCompare(right.lastActivityAt),
+      );
+  }
+
+  hasOnlinePlayersForMaintenance(roomCode: string): boolean | null {
+    const room = this.#rooms.get(roomCode);
+    return room
+      ? room.players.some(
+          (player) => player.connected && player.socketId !== null,
+        )
+      : null;
+  }
+
+  cleanupRoomIfExpired(
+    roomCode: string,
+    policy: RoomRetentionPolicy,
+    now: number = this.#now(),
+  ): RoomRetentionCandidate | null {
+    const room = this.#rooms.get(roomCode);
+    if (!room) {
+      return null;
+    }
+
+    // 删除前按最新内存状态再检查一次；同步临界区内不会插入重连动作。
+    const candidate = classifyRoomForCleanup(room, policy, now);
+    if (!candidate) {
+      return null;
+    }
+    if (!this.#repository) {
+      return null;
+    }
+
+    this.#repository.deleteRoom(room.code);
+    this.#rooms.delete(room.code);
+    return candidate;
   }
 
   describeRoom(roomCode: string): RoomDescription {

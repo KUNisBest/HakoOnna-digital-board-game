@@ -36,6 +36,10 @@ import {
   type HakoDatabase,
 } from "./persistence/database.ts";
 import { SqliteRoomRepository } from "./persistence/room-repository.ts";
+import {
+  RoomCleanupScheduler,
+} from "./rooms/room-cleanup-scheduler.ts";
+import type { RoomRetentionPolicy } from "./rooms/room-retention.ts";
 
 interface InterServerEvents {}
 
@@ -54,6 +58,7 @@ export interface GameServer {
   >;
   rooms: RoomManager;
   database: HakoDatabase | null;
+  roomCleanupScheduler: RoomCleanupScheduler | null;
 }
 
 export interface GameServerOptions extends RoomManagerOptions {
@@ -62,6 +67,8 @@ export interface GameServerOptions extends RoomManagerOptions {
   clientDistPath?: string;
   /** 省略时保持纯内存模式；生产入口会提供默认 data/ 路径。 */
   databasePath?: string;
+  /** 生产入口传入时启用启动清理与定时清理；测试和夹具默认不启用。 */
+  roomRetentionPolicy?: RoomRetentionPolicy;
 }
 
 export function createGameServer(
@@ -93,7 +100,31 @@ export function createGameServer(
     database?.close();
     throw error;
   }
+  let roomCleanupScheduler: RoomCleanupScheduler | null = null;
+  try {
+    if (options.roomRetentionPolicy) {
+      roomCleanupScheduler = new RoomCleanupScheduler({
+        rooms,
+        policy: options.roomRetentionPolicy,
+        ...(options.now ? { now: options.now } : {}),
+        logger: {
+          info: (fields, message) => {
+            app.log.info(fields, message);
+          },
+          error: (fields, message) => {
+            app.log.error(fields, message);
+          },
+        },
+      });
+      roomCleanupScheduler.start();
+    }
+  } catch (error) {
+    roomCleanupScheduler?.close();
+    rooms.close();
+    throw error;
+  }
   app.addHook("onClose", async () => {
+    roomCleanupScheduler?.close();
     rooms.close();
   });
   const io = new SocketIOServer<
@@ -326,7 +357,7 @@ export function createGameServer(
     });
   });
 
-  return { app, io, rooms, database };
+  return { app, io, rooms, database, roomCleanupScheduler };
 }
 
 function staticCacheControl(filePath: string): string {

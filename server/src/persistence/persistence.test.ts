@@ -863,6 +863,10 @@ class ToggleFailureRepository implements RoomRepository {
     return this.#delegate.hasRoom(roomCode);
   }
 
+  deleteRoom(roomCode: string): void {
+    this.#delegate.deleteRoom(roomCode);
+  }
+
   close(): void {
     this.#delegate.close();
   }

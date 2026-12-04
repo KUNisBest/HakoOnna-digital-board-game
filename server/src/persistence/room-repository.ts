@@ -20,6 +20,7 @@ export interface RoomRepository {
   loadRooms(): RoomRecord[];
   saveRoom(room: RoomRecord): void;
   hasRoom(roomCode: string): boolean;
+  deleteRoom(roomCode: string): void;
   close(): void;
 }
 
@@ -315,6 +316,43 @@ export class SqliteRoomRepository implements RoomRepository {
         .where(eq(rooms.code, roomCode))
         .get(),
     );
+  }
+
+  deleteRoom(roomCode: string): void {
+    this.#assertOpen();
+    try {
+      this.#database.sqlite.transaction(() => {
+        this.#database.orm
+          .delete(rooms)
+          .where(eq(rooms.code, roomCode))
+          .run();
+        const orphanedPlayers = this.#database.sqlite
+          .prepare(
+            "SELECT 1 FROM players WHERE room_code = ? LIMIT 1",
+          )
+          .get(roomCode);
+        const orphanedEvents = this.#database.sqlite
+          .prepare(
+            "SELECT 1 FROM event_log WHERE room_code = ? LIMIT 1",
+          )
+          .get(roomCode);
+        const orphanedActions = this.#database.sqlite
+          .prepare(
+            "SELECT 1 FROM processed_actions WHERE room_code = ? LIMIT 1",
+          )
+          .get(roomCode);
+        if (orphanedPlayers || orphanedEvents || orphanedActions) {
+          throw new Error("room deletion left orphaned rows");
+        }
+      })();
+    } catch (error) {
+      if (error instanceof RoomPersistenceError) {
+        throw error;
+      }
+      throw new RoomPersistenceError(
+        "房间及其关联数据无法原子清理，本次清理未提交。",
+      );
+    }
   }
 
   close(): void {

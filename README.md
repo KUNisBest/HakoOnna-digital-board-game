@@ -59,18 +59,79 @@ npm run db:generate --workspace server
 
 既有数据库如果缺少已识别迁移结构、包含损坏状态、状态校验和不匹配，或状态格式版本高于当前服务端支持范围，服务端会明确报错并保留原文件，不会清空或自动创建替代房间。
 
-当前持久化状态格式版本为 `7`。版本 `6` 及更早的测试局不会迁移，服务端会拒绝加载并保留原文件；升级前应先结束或放弃旧测试局。版本 `7` 新增逐张移除板块的补位待决、原始栈、逐项选择进度、已消耗 Empty 与已移出 carried 的自有板块字段。
+当前持久化状态格式版本为 `9`。版本 `8` 及更早的测试局不会静默迁移，服务端会拒绝加载并保留原文件。版本 `9` 包含 P10 `completedAtActivation`、P08 `held | stolen` 绑定和接收者死亡回手结构。
 
 服务端重启后会恢复大厅、设置和进行中的对局。玩家初始显示为离线，必须使用原 `reconnectToken` 重新绑定席位；旧 socket 或连接的 `socketId` 不会作为持久在线状态。
 
-备份建议先停止服务，等待数据库连接关闭和 WAL 检查点完成，再复制主数据库文件：
+### 房间保留与清理
+
+服务启动时会立即清理一次过期房间，之后按配置间隔清理。房间是否过期同时依据 SQLite 权威 `updated_at`、实时在线玩家、房间顶层状态与 `game.phase`；活动时间来自服务端成功提交的房间变更，不从 `eventLog` 文本猜测。
+
+现有 `rooms.updated_at` 已由初始迁移建立，并由每次权威房间提交更新，因此本轮无需新增或静默修改 schema；继续使用持久化状态版本 `9`。
+
+| 房间类型 | 默认保留 |
+|---|---:|
+| 未开局大厅 | 最后活动后 24 小时 |
+| 设置中或进行中 | 无在线玩家时，最后活动后 30 天 |
+| 已结束（`GAME_OVER`） | 最后活动后 7 天 |
+
+只要房间内仍有一名在线玩家，任何类型都不会被清理。已结束房间在保留期内仍可使用原 `reconnectToken` 恢复并查看结果。清理前会再次检查最新在线状态；删除事务会同时移除房间、玩家与重连令牌、事件日志和 `processedActions`，并通过外键与孤立记录检查。
+
+环境变量必须是大于 `0` 的十进制整数；空值使用默认值，非法值会在启动时明确报错且不会打开或改写数据库：
+
+- `HAKO_LOBBY_RETENTION_HOURS`：默认 `24`。
+- `HAKO_ACTIVE_ROOM_RETENTION_DAYS`：默认 `30`。
+- `HAKO_FINISHED_ROOM_RETENTION_DAYS`：默认 `7`。
+- `HAKO_ROOM_CLEANUP_INTERVAL_MINUTES`：默认 `60`。
+
+只读预览：
 
 ```powershell
-Copy-Item -LiteralPath "D:\app\HakoOnna-digital\data\hako-onna.sqlite" `
-  -Destination "D:\hako-backups\hako-onna-2026-12-02.sqlite"
+npm run db:cleanup:dry-run --workspace server
 ```
 
-不要在服务运行期间只复制主数据库而忽略 `-wal` 与 `-shm`；停止服务后复制主文件是当前阶段的推荐备份方式。
+该命令只输出当前会清理的房间码、状态、最后活动时间、过期时间和原因。它使用只读 SQLite 连接，不运行迁移、不清理房间，也不改写数据库主文件。
+
+清理日志只记录 `roomCode`、`status`、`lastActivityAt` 和 `reason`，不输出重连令牌、卡牌内容、Hako 位置或其他秘密状态。清理定时器使用 `unref()`，并在服务关闭时停止。
+
+### SQLite 在线备份
+
+服务运行期间使用 SQLite 在线备份 API，不会只复制主文件而漏掉 WAL。备份按页分步执行并在步骤间让出事件循环；同一备份目录通过进程内状态和 `.backup.lock` 保证一次只运行一个备份任务。
+
+```powershell
+npm run db:backup --workspace server
+npm run db:backup --workspace server -- --output "D:\hako-backups\manual.sqlite"
+```
+
+默认数据库仍由 `HAKO_DATABASE_PATH` 决定。默认备份目录为 `data/backups`，文件名使用 UTC 时间；可通过 `HAKO_BACKUP_DIR` 修改。显式 `--output` 已存在时会拒绝覆盖。
+
+每个备份先写临时文件，然后执行以下检查，全部通过后才原子重命名为正式文件：
+
+- `PRAGMA integrity_check` 为 `ok`。
+- `PRAGMA foreign_key_check` 没有外键孤儿。
+- Drizzle 迁移表、`rooms`、`players`、`event_log` 与 `processed_actions` 均存在。
+- `rooms.updated_at` 与 `rooms.state_version` 可用，状态版本不高于当前服务端 `9`。
+- 所有房间都能由现有 `SqliteRoomRepository` 解析，JSON、P08/P10 结构、元数据与状态校验和一致。
+
+默认只清理本项目自动命名的 `hako-onna-<UTC时间>.sqlite`：
+
+- `HAKO_BACKUP_RETENTION_DAYS`：默认保留 `30` 天。
+- `HAKO_BACKUP_MAX_COUNT`：默认最多保留 `30` 份。
+
+手工命名文件不会被自动删除。不要把运行中的主 `.sqlite` 文件单独复制；需要运行期快照时应使用 `db:backup`。
+
+### SQLite 停服恢复
+
+恢复前停止服务并等待进程退出。恢复命令会持有与生产服务相同的数据库单实例锁；若服务仍在使用数据库，会拒绝继续。
+
+```powershell
+npm run db:restore --workspace server -- `
+  --backup "D:\hako-backups\manual.sqlite"
+```
+
+默认目标仍为 `HAKO_DATABASE_PATH` 或 `data/hako-onna.sqlite`，也可显式传入 `--database`。命令会先校验备份的完整性、外键和 schema，再把备份复制到目标目录的临时文件并再次校验。随后把现有数据库及可能的 `-wal` / `-shm` 移入 `*.pre-restore-*` 保留目录、安装恢复文件并再次校验记录数量。失败时会回滚到原文件；成功后原库仍保留在回滚目录，供人工确认。
+
+确认恢复结果无误后，再人工清理保留目录。强制终止服务可能遗留 `.server.lock`；下次启动会按锁内 PID 识别已退出进程并自动回收，只有锁内 PID 仍存活时才拒绝启动或恢复。
 
 ## 开发运行
 
@@ -94,6 +155,7 @@ npm start
 - `HAKO_DATABASE_PATH`：SQLite 数据库路径。
 - `PORT`：HTTP 端口，默认 `3000`。
 - `HOST`：监听地址，默认 `0.0.0.0`。
+- 房间保留、在线备份与恢复变量见数据库章节。
 
 ## 验证
 
@@ -135,6 +197,6 @@ npm run build
 - V04–V06 作为私人房规 v0.1 参与基础发牌；官方字段仍为 `pending`。V09、V12 与 P11 等未确认或冲突内容继续保持 `pending/conflict`。
 - V07–V13 不进入本次初始发牌；完整进阶牌组和进阶物品选择留到后续阶段。
 
-当前自动化测试基线为 451 项：共享协议 5、服务端 437、客户端资产 9。
+当前自动化测试基线为 524 项：共享协议 5、服务端 478、客户端 41。
 
 官方资料与美术仅用于私人项目，不得公开传播或用于商业化。
