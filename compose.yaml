@@ -1,0 +1,104 @@
+name: hako-onna
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: hako-onna-app:local
+    init: true
+    expose:
+      - "3000"
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOST: 0.0.0.0
+      HAKO_DATABASE_PATH: ${HAKO_DATABASE_PATH:-/app/data/hako-onna.sqlite}
+      HAKO_BACKUP_DIR: ${HAKO_BACKUP_DIR:-/app/backups}
+      TZ: ${TZ:-Asia/Shanghai}
+      HAKO_LOBBY_RETENTION_HOURS: ${HAKO_LOBBY_RETENTION_HOURS:-24}
+      HAKO_ACTIVE_ROOM_RETENTION_DAYS: ${HAKO_ACTIVE_ROOM_RETENTION_DAYS:-30}
+      HAKO_FINISHED_ROOM_RETENTION_DAYS: ${HAKO_FINISHED_ROOM_RETENTION_DAYS:-7}
+      HAKO_ROOM_CLEANUP_INTERVAL_MINUTES: ${HAKO_ROOM_CLEANUP_INTERVAL_MINUTES:-60}
+      HAKO_BACKUP_RETENTION_DAYS: ${HAKO_BACKUP_RETENTION_DAYS:-30}
+      HAKO_BACKUP_MAX_COUNT: ${HAKO_BACKUP_MAX_COUNT:-30}
+    volumes:
+      - hako-data:/app/data
+      - hako-backups:/app/backups
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/health').then(async r => { const body = await r.json(); if (!r.ok || body.ok !== true) process.exit(1); }).catch(() => process.exit(1))"
+        ]
+      interval: 10s
+      timeout: 3s
+      start_period: 45s
+      retries: 6
+    restart: unless-stopped
+    stop_grace_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: ${HAKO_APP_MEMORY_LIMIT:-512m}
+    logging:
+      driver: json-file
+      options:
+        max-size: ${HAKO_LOG_MAX_SIZE:-10m}
+        max-file: "${HAKO_LOG_MAX_FILES:-5}"
+    networks:
+      - hako
+
+  caddy:
+    image: caddy:2.10.2-alpine
+    init: true
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      HAKO_SITE_ADDRESS: ${HAKO_SITE_ADDRESS:-:80}
+      TZ: ${TZ:-Asia/Shanghai}
+    ports:
+      - "${HAKO_HTTP_BIND:-0.0.0.0}:${HAKO_HTTP_PORT:-8080}:80"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -q -O /dev/null http://127.0.0.1/health || exit 1"
+        ]
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+      retries: 5
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: ${HAKO_CADDY_MEMORY_LIMIT:-128m}
+    logging:
+      driver: json-file
+      options:
+        max-size: ${HAKO_LOG_MAX_SIZE:-10m}
+        max-file: "${HAKO_LOG_MAX_FILES:-5}"
+    networks:
+      - hako
+
+networks:
+  hako:
+    driver: bridge
+
+volumes:
+  hako-data:
+  hako-backups:
+  caddy-data:
+  caddy-config:

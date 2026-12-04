@@ -157,6 +157,116 @@ npm start
 - `HOST`：监听地址，默认 `0.0.0.0`。
 - 房间保留、在线备份与恢复变量见数据库章节。
 
+## Docker 本地部署演练
+
+Docker 部署保持单实例拓扑：`app` 只在 Compose 内部暴露 `3000`，宿主机唯一入口是 Caddy 的 `8080`。Caddy 同时代理 Fastify HTTP API、Socket.IO WebSocket 和生产前端文件。
+
+本机需要 Docker Engine 与 Docker Compose v2。首次运行：
+
+```powershell
+cd "D:\app\HakoOnna-digital"
+Copy-Item .\deploy\.env.example .\.env
+docker compose config
+docker compose build
+docker compose up -d
+docker compose ps
+```
+
+浏览器访问：
+
+- 本机：`http://localhost:8080`
+- 同一局域网手机：`http://<电脑局域网IP>:8080`
+
+Windows 首次从手机访问时，需要允许防火墙放行 TCP `8080`；这是宿主机网络权限，不是应用或 Caddy 配置。
+
+### 镜像和构建输入
+
+- `Dockerfile` 使用 Node.js 24 多阶段构建。构建阶段执行 `npm ci --include=dev`、`npm run typecheck`、shared/client/server 生产构建，再通过 `npm prune --omit=dev` 删除 TypeScript、Vite、测试等开发依赖。
+- `better-sqlite3` 在 Node.js 24 / Debian 构建阶段安装，最终运行阶段保持相同 Node.js 主版本和 Debian ABI，不复制宿主机原生模块。
+- Docker 构建直接使用仓库中已提交的 `assets/optimized/*.webp`。它不会执行依赖本机 Chrome 的 `npm run optimize:images`，因此 Linux 容器构建可重复。
+- 运行镜像只复制 `server/dist`、`client/dist`、`shared/dist`、迁移文件、包清单和剪除后的生产依赖；不包含原始美术全集、参考 PDF、验收截图、开发文档或 TypeScript 源码。
+- Node 依赖层先于源码复制，并使用 BuildKit npm 缓存。网络缺失时，只要缓存中已有全部锁定包，依赖层仍可重建；代码与产物由提交内容决定。
+- 容器使用镜像内置的非 root `node` 用户。`/app/data` 和 `/app/backups` 已授予该用户写权限。
+
+`.dockerignore` 排除了 Git、依赖、构建产物、运行数据库、日志、`_backup`、`artifacts`、参考/导入核对资产，以及 Vite 未引用的卡牌、长板和故事板块子目录。按同一排除规则核算，当前构建源为 457 个文件、约 `124.98 MiB`；Docker 实际 `transferring context` 数值应在具备 Docker Engine 的机器上由 `docker compose build` 再确认。
+
+### Compose 配置
+
+| 项目 | 默认值 |
+|---|---|
+| 宿主 HTTP 入口 | `0.0.0.0:8080` |
+| app 监听 | 仅容器网络 `3000` |
+| SQLite | 命名卷 `hako-data` → `/app/data` |
+| 自动备份 | 命名卷 `hako-backups` → `/app/backups` |
+| Caddy 数据 | 命名卷 `caddy-data` → `/data` |
+| Caddy 配置状态 | 命名卷 `caddy-config` → `/config` |
+| app 内存上限 | `512m` |
+| Caddy 内存上限 | `128m` |
+| Docker 日志 | 单文件 `10m`，保留 `5` 个 |
+
+`app` 的健康检查请求 `http://127.0.0.1:3000/health`。`start_period` 为 45 秒，连续 6 次失败后标记 unhealthy；Caddy 使用 `depends_on.condition: service_healthy`，因此 app 完成 SQLite 迁移并开始监听后才启动。两个服务都是 `restart: unless-stopped`。
+
+`docker compose down` 只删除容器和网络，不删除四个命名卷。只有显式执行 `docker compose down --volumes` 才会删除 SQLite、备份和 Caddy 持久数据；该命令不可恢复。
+
+### Caddy、缓存与日志
+
+`deploy/Caddyfile` 从环境变量读取站点地址，默认 `:80`。本地必须继续使用 HTTP，Caddy 不做本地 TLS 或域名申请。未来云端可保持同一文件，将 `HAKO_SITE_ADDRESS` 设为实际域名，并在云部署配置中公开 Caddy 的 HTTP/HTTPS 端口；本轮没有创建或修改任何云资源。
+
+Caddy 对可压缩文本响应启用 gzip，并跳过 PNG/WebP/AVIF 等已压缩媒体。当前官方 `caddy:2.10.2-alpine` 构建未包含 Brotli 模块；Node 服务已有的 Brotli/gzip 响应会由 Caddy 原样转发，不会重复压缩。
+
+`/assets/*` 由 Vite 输出的哈希资源组成，使用一年 immutable 缓存；`index.html` 使用 `no-cache`；API、Socket.IO 和健康检查使用 `no-store`。反向代理保留真实客户端 IP 的 `X-Forwarded-*`/`X-Real-IP` 头，Caddy 自动处理 WebSocket Upgrade，立即刷新流式响应，并将空闲连接上限设为 2 小时。
+
+响应包含 `X-Content-Type-Options: nosniff`、`Referrer-Policy: strict-origin-when-cross-origin` 和 `X-Frame-Options: DENY`。当前没有强加 CSP，避免破坏现有页面。
+
+Caddy 访问日志输出到容器标准输出，由 Docker `json-file` 轮转。Caddy 不记录请求体；重连令牌位于 Socket.IO 动作载荷，不进入 URL，因此不会写入访问日志。
+
+### 运维命令
+
+```powershell
+docker compose ps
+docker compose logs --tail=100 app
+docker compose logs --tail=100 caddy
+docker compose restart app
+docker compose down
+```
+
+在服务运行期间创建经过完整性校验的 SQLite 在线备份：
+
+```powershell
+docker compose exec app npm run db:backup --workspace server
+```
+
+停服恢复必须保持 `app` 停止，并使用同一命名卷：
+
+```powershell
+docker compose stop app
+docker compose run --rm --no-deps app npm run db:restore --workspace server -- --backup /app/backups/<备份文件>.sqlite
+docker compose up -d app
+```
+
+### Docker 环境变量
+
+`.env` 从 `deploy/.env.example` 复制，已被 `.gitignore` 排除；示例文件本身明确保留在 Git 中。
+
+| 变量 | 默认值 | 用途 |
+|---|---|---|
+| `TZ` | `Asia/Shanghai` | app/Caddy 时区 |
+| `HAKO_SITE_ADDRESS` | `:80` | Caddy 内部监听地址；未来云端可换为域名 |
+| `HAKO_HTTP_BIND` | `0.0.0.0` | 宿主端口绑定地址 |
+| `HAKO_HTTP_PORT` | `8080` | 宿主 HTTP 端口 |
+| `HAKO_DATABASE_PATH` | `/app/data/hako-onna.sqlite` | SQLite 文件 |
+| `HAKO_BACKUP_DIR` | `/app/backups` | 自动备份目录 |
+| `HAKO_LOBBY_RETENTION_HOURS` | `24` | 大厅保留小时数 |
+| `HAKO_ACTIVE_ROOM_RETENTION_DAYS` | `30` | 设置/进行中房间保留天数 |
+| `HAKO_FINISHED_ROOM_RETENTION_DAYS` | `7` | 已结束房间保留天数 |
+| `HAKO_ROOM_CLEANUP_INTERVAL_MINUTES` | `60` | 房间清理间隔 |
+| `HAKO_BACKUP_RETENTION_DAYS` | `30` | 自动备份保留天数 |
+| `HAKO_BACKUP_MAX_COUNT` | `30` | 自动备份最大数量 |
+| `HAKO_APP_MEMORY_LIMIT` | `512m` | app 内存上限 |
+| `HAKO_CADDY_MEMORY_LIMIT` | `128m` | Caddy 内存上限 |
+| `HAKO_LOG_MAX_SIZE` | `10m` | 单份 Docker 日志上限 |
+| `HAKO_LOG_MAX_FILES` | `5` | 每服务日志保留数量 |
+
 ## 验证
 
 ```powershell
@@ -193,7 +303,7 @@ npm run build
 - 自动终局只按 Escape、Defeat、Give Rest 三条访客胜利路线是否永久不可行判断；LOCATION、STOLEN ITEMS、Shadow、暂时占据或无法到达不会被误判为永久失败。
 - 全部存活访客可以发起一致放弃。发起者自动同意，其他玩家逐一确认；掉线时请求保持 pending，不设倒计时，也不会自动代投；pending 期间正常游戏动作继续可用。
 - 六类 `game.endReason` 会公开并随重连、SQLite 重启恢复；GAME_OVER 后状态动作继续拒绝。
-- Docker Compose 和 Caddy 尚未接入，作为下一阶段单独实施。
+- Docker Compose、Caddy 和本地持久卷配置已接入；正式云部署仍未实施。
 - V04–V06 作为私人房规 v0.1 参与基础发牌；官方字段仍为 `pending`。V09、V12 与 P11 等未确认或冲突内容继续保持 `pending/conflict`。
 - V07–V13 不进入本次初始发牌；完整进阶牌组和进阶物品选择留到后续阶段。
 

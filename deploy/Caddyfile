@@ -1,0 +1,45 @@
+{
+	admin off
+	servers {
+		timeouts {
+			read_body 15s
+			read_header 10s
+			write 0
+			idle 2h
+		}
+	}
+}
+
+{$HAKO_SITE_ADDRESS::80} {
+	encode gzip
+
+	@hashedAssets path /assets/*
+	header @hashedAssets Cache-Control "public, max-age=31536000, immutable"
+
+	header /index.html Cache-Control "no-cache"
+
+	@dynamic path /api/* /socket.io/* /health
+	header @dynamic Cache-Control "no-store"
+
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+	}
+
+	log {
+		output stdout
+		format json
+	}
+
+	reverse_proxy app:3000 {
+		# Caddy forwards Upgrade/Connection automatically for WebSocket handshakes.
+		header_up X-Real-IP {remote_host}
+		transport http {
+			dial_timeout 5s
+			response_header_timeout 30s
+		}
+		# Flush immediately so Socket.IO upgrades and long-lived streams are not buffered.
+		flush_interval -1
+	}
+}
