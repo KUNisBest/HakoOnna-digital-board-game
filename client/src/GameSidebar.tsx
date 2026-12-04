@@ -14,7 +14,7 @@ import type {
   StoryTileSnapshot,
 } from "@hako/shared";
 
-import { CardInspectDialog } from "./CardInspectDialog.tsx";
+import { LazyCardInspectDialog as CardInspectDialog } from "./LazyCardInspectDialog.tsx";
 import {
   powerInspectContent,
   storyTileInspectContent,
@@ -27,12 +27,21 @@ import {
   powerSidebarStatus,
   sidebarSectionOrder,
 } from "./gameSidebarModel.ts";
-import { storyTileBackAsset, storyTileFrontAsset } from "./storyTileAssets.ts";
+import {
+  storyTileBackAsset,
+  storyTileFrontAsset,
+  storyTileLargeThumbnailAsset,
+  storyTileThumbnailAsset,
+} from "./storyTileAssets.ts";
+import { OptimizedImage } from "./OptimizedImage.tsx";
 import { VisitorItemsPanel } from "./VisitorItemsPanel.tsx";
 import {
   visiblePowerCardAsset,
+  visiblePowerCardThumbnailAsset,
   visitorItemCardAsset,
   visitorItemCardBackAsset,
+  visitorItemCardBackThumbnailAsset,
+  visitorItemCardThumbnailAsset,
 } from "./visitorItemAssets.ts";
 
 interface InspectTarget {
@@ -372,15 +381,23 @@ export function GameSidebar({
                         inspectVisitorCard(card, event.currentTarget)
                       }
                     >
-                      <img
+                      <OptimizedImage
                         src={
                           card.id === "V13" &&
                           snapshot.infraredGoggles?.status === "facedown"
                             ? visitorItemCardBackAsset()
                             : visitorItemCardAsset(card.id)
                         }
+                        thumbnailSrc={
+                          card.id === "V13" &&
+                          snapshot.infraredGoggles?.status === "facedown"
+                            ? visitorItemCardBackThumbnailAsset()
+                            : visitorItemCardThumbnailAsset(card.id)
+                        }
                         alt=""
                         loading="lazy"
+                        width={320}
+                        height={480}
                       />
                       <span>
                         <small>{card.id} · VISITOR ITEM</small>
@@ -602,10 +619,13 @@ function HakoSecretLocationSection({
           )
         }
       >
-        <img
+        <OptimizedImage
           src={storyTileFrontAsset("ST-HAKO-01")}
+          thumbnailSrc={storyTileLargeThumbnailAsset("ST-HAKO-01")}
           alt="箱女 ST-HAKO-01 当前秘密位置"
           loading="lazy"
+          width={512}
+          height={512}
         />
         <span className="hako-secret-location-copy">
           <small>ST-HAKO-01 · HAKO ONNA</small>
@@ -677,7 +697,14 @@ function PowerCardButton({
       aria-label={`查看 Power ${card.officialName}，${status}`}
       onClick={(event) => onInspect(card, status, event.currentTarget)}
     >
-      <img src={visiblePowerCardAsset(card.id)} alt="" loading="lazy" />
+      <OptimizedImage
+        src={visiblePowerCardAsset(card.id)}
+        thumbnailSrc={visiblePowerCardThumbnailAsset(card.id)}
+        alt=""
+        loading="lazy"
+        width={320}
+        height={480}
+      />
       <span>
         <small>
           {card.officialNumber} · {card.id}
@@ -727,7 +754,14 @@ function StoryTileButton({
         )
       }
     >
-      <img src={storyTileFrontAsset(tile.id)} alt="" loading="lazy" />
+      <OptimizedImage
+        src={storyTileFrontAsset(tile.id)}
+        thumbnailSrc={storyTileThumbnailAsset(tile.id)}
+        alt=""
+        loading="lazy"
+        width={256}
+        height={256}
+      />
       <span>
         <small>{tile.id} · {storyCategoryShort(tile.category)}</small>
         <strong>{tile.displayName}</strong>
@@ -776,56 +810,67 @@ function PublicVisitorItemsSection({
         <span aria-hidden="true">{expanded ? "收起" : "展开"}</span>
       </button>
       <div id={panelId} hidden={!expanded}>
-        <p className="public-visitor-note">
-          全桌可见持有者、卡名、编号与正反面；结果与私有故事板块不在此处公开。
-        </p>
-        {entries.length > 0 ? (
-          <div className="sidebar-card-list public-visitor-list">
-            {entries.map((entry) => {
-              const status = `${entry.faceUp ? "正面" : "背面"} · ${
-                entry.location === "hako-stolen-items"
-                  ? "STOLEN ITEMS"
-                  : "公开物品牌"
-              }`;
-              return (
-                <button
-                  key={`${entry.location}:${entry.playerId}:${entry.card.id}`}
-                  type="button"
-                  className="sidebar-card-button public-visitor-card"
-                  aria-haspopup="dialog"
-                  aria-label={`查看 ${entry.playerName} 的公开 Visitor Item ${visitorItemName(entry.card)}`}
-                  onClick={(event) =>
-                    onInspect(
-                      entry.card,
-                      status,
-                      entry.faceUp,
-                      event.currentTarget,
-                    )
-                  }
-                >
-                  <img
-                    src={
-                      entry.faceUp
-                        ? visitorItemCardAsset(entry.card.id)
-                        : visitorItemCardBackAsset()
-                    }
-                    alt=""
-                    loading="lazy"
-                  />
-                  <span>
-                    <small>
-                      {entry.playerName} · {entry.card.id}
-                    </small>
-                    <strong>{visitorItemName(entry.card)}</strong>
-                    <em>{status}</em>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        ) : (
-          <p className="sidebar-empty">当前没有公开的访客持卡。</p>
-        )}
+        {expanded ? (
+          <>
+            <p className="public-visitor-note">
+              全桌可见持有者、卡名、编号与正反面；结果与私有故事板块不在此处公开。
+            </p>
+            {entries.length > 0 ? (
+              <div className="sidebar-card-list public-visitor-list">
+                {entries.map((entry) => {
+                  const status = `${entry.faceUp ? "正面" : "背面"} · ${
+                    entry.location === "hako-stolen-items"
+                      ? "STOLEN ITEMS"
+                      : "公开物品牌"
+                  }`;
+                  return (
+                    <button
+                      key={`${entry.location}:${entry.playerId}:${entry.card.id}`}
+                      type="button"
+                      className="sidebar-card-button public-visitor-card"
+                      aria-haspopup="dialog"
+                      aria-label={`查看 ${entry.playerName} 的公开 Visitor Item ${visitorItemName(entry.card)}`}
+                      onClick={(event) =>
+                        onInspect(
+                          entry.card,
+                          status,
+                          entry.faceUp,
+                          event.currentTarget,
+                        )
+                      }
+                    >
+                      <OptimizedImage
+                        src={
+                          entry.faceUp
+                            ? visitorItemCardAsset(entry.card.id)
+                            : visitorItemCardBackAsset()
+                        }
+                        thumbnailSrc={
+                          entry.faceUp
+                            ? visitorItemCardThumbnailAsset(entry.card.id)
+                            : visitorItemCardBackThumbnailAsset()
+                        }
+                        alt=""
+                        loading="lazy"
+                        width={320}
+                        height={480}
+                      />
+                      <span>
+                        <small>
+                          {entry.playerName} · {entry.card.id}
+                        </small>
+                        <strong>{visitorItemName(entry.card)}</strong>
+                        <em>{status}</em>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="sidebar-empty">当前没有公开的访客持卡。</p>
+            )}
+          </>
+        ) : null}
       </div>
     </section>
   );

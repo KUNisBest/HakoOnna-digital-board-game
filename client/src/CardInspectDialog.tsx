@@ -34,6 +34,7 @@ export function CardInspectDialog({
 }) {
   const [language, setLanguage] = useState<InspectionLanguage>("en");
   const [imageFailed, setImageFailed] = useState(false);
+  const [imageLoaded, setImageLoaded] = useState(false);
   const titleId = useId();
   const englishTabId = useId();
   const chineseTabId = useId();
@@ -45,6 +46,7 @@ export function CardInspectDialog({
 
   useEffect(() => {
     setImageFailed(false);
+    setImageLoaded(false);
   }, [imageUrl]);
 
   useEffect(() => {
@@ -120,13 +122,34 @@ export function CardInspectDialog({
         aria-labelledby={titleId}
         onKeyDown={trapFocus}
       >
-        <div className="visitor-item-inspect-art">
+        <div
+          className="visitor-item-inspect-art"
+          data-kind={content.kind}
+        >
           {imageUrl && !imageFailed ? (
-            <img
-              src={imageUrl}
-              alt={`${content.titleEn} 卡面`}
-              onError={() => setImageFailed(true)}
-            />
+            <>
+              <img
+                src={imageUrl}
+                alt={`${content.titleEn} 卡面`}
+                width={1440}
+                height={content.kind === "story" ? 1440 : 2160}
+                loading="eager"
+                decoding="async"
+                fetchPriority="high"
+                data-loaded={imageLoaded ? "true" : "false"}
+                onLoad={() => setImageLoaded(true)}
+                onError={() => setImageFailed(true)}
+              />
+              {!imageLoaded ? (
+                <div
+                  className="visitor-item-inspect-loading"
+                  role="status"
+                >
+                  <span aria-hidden="true">◉</span>
+                  <strong>正在载入放大图</strong>
+                </div>
+              ) : null}
+            </>
           ) : (
             <div
               className="visitor-item-inspect-art-fallback"

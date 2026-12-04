@@ -453,6 +453,7 @@ input:focus {
 .sidebar-card-button > img {
   display: block;
   width: 100%;
+  height: auto;
   aspect-ratio: 2 / 3;
   object-fit: contain;
   filter: drop-shadow(0 0.2rem 0.3rem rgba(0, 0, 0, 0.38));
@@ -650,6 +651,7 @@ input:focus {
 .hako-secret-location-card > img {
   display: block;
   width: 100%;
+  height: auto;
   aspect-ratio: 1;
   object-fit: contain;
   filter: drop-shadow(0 0.2rem 0.35rem rgba(0, 0, 0, 0.45));
@@ -3491,10 +3493,63 @@ input:focus {
 
 .visitor-item-inspect-art > img {
   display: block;
+  grid-area: 1 / 1;
   width: 100%;
+  aspect-ratio: 2 / 3;
   max-height: calc(100dvh - 6rem);
   object-fit: contain;
+  z-index: 1;
   filter: drop-shadow(0 1.1rem 1.5rem rgba(0, 0, 0, 0.54));
+}
+
+.visitor-item-inspect-art[data-kind="story"] > img {
+  aspect-ratio: 1;
+}
+
+.visitor-item-inspect-loading {
+  display: grid;
+  z-index: 0;
+  grid-area: 1 / 1;
+  place-content: center;
+  gap: 0.35rem;
+  width: min(100%, 20rem);
+  aspect-ratio: 2 / 3;
+  border: 1px solid rgba(214, 181, 117, 0.28);
+  color: var(--muted);
+  background:
+    linear-gradient(145deg, rgba(142, 32, 39, 0.12), transparent 46%),
+    rgba(13, 11, 9, 0.82);
+  text-align: center;
+}
+
+.visitor-item-inspect-art[data-kind="story"] .visitor-item-inspect-loading {
+  aspect-ratio: 1;
+}
+
+.visitor-item-inspect-loading span {
+  color: var(--brass);
+  font-size: 1.5rem;
+}
+
+.visitor-item-inspect-loading strong {
+  font-family: Georgia, "Microsoft YaHei", serif;
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+}
+
+.card-inspect-module-loading {
+  position: fixed;
+  z-index: 90;
+  top: 50%;
+  left: 50%;
+  border: 1px solid rgba(214, 181, 117, 0.35);
+  padding: 0.8rem 1rem;
+  color: var(--paper);
+  background: rgba(13, 11, 9, 0.94);
+  box-shadow: 0 1rem 2rem rgba(0, 0, 0, 0.45);
+  font-size: 0.72rem;
+  transform: translate(-50%, -50%);
 }
 
 .visitor-item-inspect-art-fallback {
@@ -7131,6 +7186,27 @@ input:focus {
   color: var(--muted);
 }
 
+.story-tile-art,
+.visitor-item-card-art > img,
+.visitor-item-inspect-art > img,
+.flashlight-tile-grid img,
+.story-item-action-heading > img,
+.suitcase-public-state > img,
+.visitor-item-viewed-power img,
+.v10-inspected-tile > img,
+.free-action-tile img,
+.free-action-offers img,
+.free-known-tiles img,
+.public-enemy-reveal-card > img,
+.infrared-status-panel > img,
+.infrared-reward-heading > img,
+.infrared-reward-grid img,
+.replacement-own-grid img,
+.visitor-item-setup-card-art > img,
+.visitor-item-setup-grid img {
+  height: auto;
+}
+
 .replacement-own-grid > button > span:last-child {
   min-width: 0;
 }
@@ -7765,6 +7841,14 @@ input:focus {
     max-width: 100%;
     max-height: 100%;
     object-fit: contain;
+  }
+
+  .visitor-item-inspect-loading {
+    position: absolute;
+    inset: 0.55rem;
+    width: calc(100% - 1.1rem);
+    height: calc(100% - 1.1rem);
+    aspect-ratio: auto;
   }
 
   .visitor-item-inspect-art-fallback {

@@ -12,12 +12,19 @@ import type {
 
 import {
   visiblePowerCardAsset,
+  visiblePowerCardThumbnailAsset,
   visitorItemCardBackAsset,
+  visitorItemCardBackThumbnailAsset,
   visitorItemCardAsset,
+  visitorItemCardThumbnailAsset,
 } from "./visitorItemAssets.ts";
-import { storyTileFrontAsset } from "./storyTileAssets.ts";
+import {
+  storyTileFrontAsset,
+  storyTileThumbnailAsset,
+} from "./storyTileAssets.ts";
+import { OptimizedImage } from "./OptimizedImage.tsx";
 import { UiIcon } from "./UiIcon.tsx";
-import { CardInspectDialog } from "./CardInspectDialog.tsx";
+import { LazyCardInspectDialog as CardInspectDialog } from "./LazyCardInspectDialog.tsx";
 import {
   powerInspectContent,
   visitorItemInspectContent,
@@ -573,9 +580,12 @@ export function VisitorItemsPanel({
       {storyItemAction ? (
         <section className="story-item-action" aria-label="Strange Charm">
           <div className="story-item-action-heading">
-            <img
+            <OptimizedImage
               src={storyTileFrontAsset("ST-ITEM-07") ?? undefined}
+              thumbnailSrc={storyTileThumbnailAsset("ST-ITEM-07")}
               alt="Strange Charm 正面"
+              width={256}
+              height={256}
             />
             <div>
               <p className="eyebrow">STORY ITEM · MAIN ACTION</p>
@@ -718,9 +728,12 @@ export function VisitorItemsPanel({
                     (tile, index) => (
                       <article key={`${tile.id}-${index}`}>
                         {storyTileFrontAsset(tile.id) ? (
-                          <img
+                          <OptimizedImage
                             src={storyTileFrontAsset(tile.id) ?? undefined}
+                            thumbnailSrc={storyTileThumbnailAsset(tile.id)}
                             alt={`${tile.displayName} 正面`}
+                            width={256}
+                            height={256}
                           />
                         ) : null}
                         <div>
@@ -782,9 +795,14 @@ export function VisitorItemsPanel({
               className="visitor-item-viewed-power"
               onClick={() => setZoomedPower(result.viewedPower)}
             >
-              <img
+              <OptimizedImage
                 src={visiblePowerCardAsset(result.viewedPower.id)}
+                thumbnailSrc={visiblePowerCardThumbnailAsset(
+                  result.viewedPower.id,
+                )}
                 alt={`${result.viewedPower.officialName} 正面`}
+                width={320}
+                height={480}
               />
               <span>
                 <small>Smartphone 查看结果</small>
@@ -864,9 +882,16 @@ function VisitorItemCardArtwork({
 
   if (src && !imageFailed) {
     return (
-      <img
+      <OptimizedImage
         src={src}
+        thumbnailSrc={
+          src === visitorItemCardBackAsset()
+            ? visitorItemCardBackThumbnailAsset()
+            : visitorItemCardThumbnailAsset(card.id)
+        }
         alt={name}
+        width={320}
+        height={480}
         onError={() => setImageFailed(true)}
       />
     );
@@ -1004,9 +1029,12 @@ function SuitcasePublicState({
       className="visitor-item-result suitcase-public-state"
       aria-live="polite"
     >
-      <img
+      <OptimizedImage
         src={visitorItemCardAsset("V11")}
+        thumbnailSrc={visitorItemCardThumbnailAsset("V11")}
         alt="Suitcase 正面"
+        width={320}
+        height={480}
       />
       <div>
         <p className="eyebrow">SUITCASE · PUBLIC ROOM STATE</p>
@@ -1105,7 +1133,13 @@ function V10InspectionPanel({
                       }`}
                     >
                       {image ? (
-                        <img src={image} alt={`${tile.displayName} 正面`} />
+                        <OptimizedImage
+                          src={image}
+                          thumbnailSrc={storyTileThumbnailAsset(tile.id)}
+                          alt={`${tile.displayName} 正面`}
+                          width={256}
+                          height={256}
+                        />
                       ) : null}
                       <div>
                         <small>

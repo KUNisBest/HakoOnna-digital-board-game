@@ -1,4 +1,12 @@
 import assert from "node:assert/strict";
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 import { io, type Socket } from "socket.io-client";
@@ -13,6 +21,28 @@ import type {
 } from "@hako/shared";
 
 import { createGameServer } from "./app.ts";
+
+function createStaticFixture() {
+  const directory = mkdtempSync(join(tmpdir(), "hako-static-"));
+  mkdirSync(join(directory, "assets"));
+  writeFileSync(
+    join(directory, "index.html"),
+    '<!doctype html><script type="module" src="/assets/main-ABCDEFGH.js"></script>',
+  );
+  writeFileSync(
+    join(directory, "assets", "main-ABCDEFGH.js"),
+    `console.log(${JSON.stringify("compressed JavaScript ".repeat(120))});`,
+  );
+  writeFileSync(
+    join(directory, "assets", "diagram-ABCDEFGH.svg"),
+    `<svg xmlns="http://www.w3.org/2000/svg"><text>${"compressible svg ".repeat(120)}</text></svg>`,
+  );
+  writeFileSync(
+    join(directory, "assets", "image-ABCDEFGH.png"),
+    Buffer.alloc(4096, 7),
+  );
+  return directory;
+}
 
 interface Ack<T> {
   ok: boolean;
@@ -264,5 +294,68 @@ test("Socket.IO room flow assigns roles, hides values, and resumes a seat", asyn
       client.disconnect();
     }
     await gameServer.app.close();
+  }
+});
+
+test("production static files use compression and version-safe caching", async () => {
+  const staticRoot = createStaticFixture();
+  const gameServer = createGameServer({
+    serveClient: true,
+    clientDistPath: staticRoot,
+  });
+
+  try {
+    const index = await gameServer.app.inject({
+      method: "GET",
+      url: "/",
+    });
+    assert.equal(index.statusCode, 200);
+    assert.equal(index.headers["cache-control"], "no-cache");
+
+    const javascript = await gameServer.app.inject({
+      method: "GET",
+      url: "/assets/main-ABCDEFGH.js",
+      headers: {
+        "accept-encoding": "gzip",
+      },
+    });
+    assert.equal(javascript.statusCode, 200);
+    assert.equal(
+      javascript.headers["cache-control"],
+      "public, max-age=31536000, immutable",
+    );
+    assert.equal(javascript.headers["content-encoding"], "gzip");
+    assert.match(
+      String(javascript.headers["content-type"]),
+      /javascript/,
+    );
+
+    const svg = await gameServer.app.inject({
+      method: "GET",
+      url: "/assets/diagram-ABCDEFGH.svg",
+      headers: {
+        "accept-encoding": "br",
+      },
+    });
+    assert.equal(svg.statusCode, 200);
+    assert.equal(svg.headers["content-encoding"], "br");
+    assert.match(String(svg.headers["content-type"]), /svg/);
+
+    const png = await gameServer.app.inject({
+      method: "GET",
+      url: "/assets/image-ABCDEFGH.png",
+      headers: {
+        "accept-encoding": "br, gzip",
+      },
+    });
+    assert.equal(png.statusCode, 200);
+    assert.equal(
+      png.headers["cache-control"],
+      "public, max-age=31536000, immutable",
+    );
+    assert.equal(png.headers["content-encoding"], undefined);
+  } finally {
+    await gameServer.app.close();
+    rmSync(staticRoot, { recursive: true, force: true });
   }
 });

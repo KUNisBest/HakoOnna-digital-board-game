@@ -6,7 +6,11 @@ import type {
   StoryTileCategory,
 } from "@hako/shared";
 
-import { storyTileFrontAsset } from "./storyTileAssets.ts";
+import { OptimizedImage } from "./OptimizedImage.tsx";
+import {
+  storyTileFrontAsset,
+  storyTileThumbnailAsset,
+} from "./storyTileAssets.ts";
 import { UiIcon } from "./UiIcon.tsx";
 
 type DraftChoice =
@@ -171,7 +175,13 @@ export function ReplacementPanel({
                         }
                       >
                         {image ? (
-                          <img src={image} alt="" />
+                          <OptimizedImage
+                            src={image}
+                            thumbnailSrc={storyTileThumbnailAsset(tile.id)}
+                            alt=""
+                            width={256}
+                            height={256}
+                          />
                         ) : (
                           <span className="replacement-tile-placeholder">
                             ?

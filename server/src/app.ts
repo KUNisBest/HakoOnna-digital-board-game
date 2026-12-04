@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+import compress from "@fastify/compress";
 import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyInstance } from "fastify";
 import { Server as SocketIOServer } from "socket.io";
@@ -58,6 +59,7 @@ export interface GameServer {
 export interface GameServerOptions extends RoomManagerOptions {
   logger?: boolean;
   serveClient?: boolean;
+  clientDistPath?: string;
   /** 省略时保持纯内存模式；生产入口会提供默认 data/ 路径。 */
   databasePath?: string;
 }
@@ -67,6 +69,15 @@ export function createGameServer(
 ): GameServer {
   const logger = options.logger ?? false;
   const app = Fastify({ logger });
+  void app.register(compress, {
+    global: true,
+    threshold: 1024,
+    encodings: ["br", "gzip"],
+    customTypes: (contentType) =>
+      /^(?:text\/|application\/(?:javascript|json|xml|manifest\+json)|image\/svg\+xml)/i.test(
+        contentType,
+      ),
+  });
   const database = options.databasePath
     ? openHakoDatabase(options.databasePath)
     : null;
@@ -113,18 +124,26 @@ export function createGameServer(
     },
   );
 
-  const clientDist = fileURLToPath(
-    new URL("../../client/dist", import.meta.url),
-  );
+  const clientDist =
+    options.clientDistPath ??
+    fileURLToPath(new URL("../../client/dist", import.meta.url));
   const serveClient =
     (options.serveClient ?? true) && existsSync(clientDist);
   if (serveClient) {
     void app.register(fastifyStatic, {
       root: clientDist,
       prefix: "/",
+      cacheControl: false,
+      setHeaders(response, filePath) {
+        response.setHeader(
+          "Cache-Control",
+          staticCacheControl(filePath),
+        );
+      },
     });
     app.setNotFoundHandler(async (request, reply) => {
       if (request.method === "GET" && !request.url.startsWith("/api/")) {
+        reply.header("Cache-Control", "no-cache");
         return reply.sendFile("index.html");
       }
       return reply.code(404).send({
@@ -308,6 +327,16 @@ export function createGameServer(
   });
 
   return { app, io, rooms, database };
+}
+
+function staticCacheControl(filePath: string): string {
+  const normalized = filePath.replaceAll("\\", "/");
+  if (
+    /\/assets\/[^/]+-[A-Za-z0-9_-]{8,}\.[^./]+$/.test(normalized)
+  ) {
+    return "public, max-age=31536000, immutable";
+  }
+  return "no-cache";
 }
 
 function bindSocket(

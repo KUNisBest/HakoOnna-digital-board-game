@@ -12,6 +12,7 @@ import visitorBlueUrl from "../../assets/markers/display-base/M05-visitor-pawn-b
 import visitorGreenUrl from "../../assets/markers/display-base/M04-visitor-pawn-green-base.png";
 import visitorWhiteUrl from "../../assets/markers/display-base/M02-visitor-pawn-white-base.png";
 import visitorYellowUrl from "../../assets/markers/display-base/M03-visitor-pawn-yellow-base.png";
+import { optimizedTableThumbnail } from "./optimizedImageAssets.generated.ts";
 
 export interface TableAssetReference {
   id: string;
@@ -125,4 +126,20 @@ export function visitorPawnAssetFor(
 ): string | undefined {
   const index = visitorIds.indexOf(playerId);
   return index < 0 ? undefined : VISITOR_PAWN_ASSETS[index % 4];
+}
+
+export function tableAssetThumbnail(assetId: string): string | undefined {
+  return optimizedTableThumbnail(assetId);
+}
+
+export function visitorPawnThumbnailFor(
+  playerId: string,
+  visitorIds: readonly string[],
+): string | undefined {
+  const index = visitorIds.indexOf(playerId);
+  if (index < 0) {
+    return undefined;
+  }
+  const markerId = ["M02", "M03", "M04", "M05"][index % 4];
+  return markerId ? tableAssetThumbnail(markerId) : undefined;
 }

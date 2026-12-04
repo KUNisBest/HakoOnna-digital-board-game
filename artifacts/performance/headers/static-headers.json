@@ -1,0 +1,50 @@
+{
+  "capturedAt": "2026-12-04T08:32:50.396Z",
+  "samples": [
+    {
+      "path": "/",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "contentEncoding": null,
+      "cacheControl": "no-cache",
+      "vary": null,
+      "decodedBodyBytes": 879
+    },
+    {
+      "path": "/assets/index-DvXxdiQC.js",
+      "status": 200,
+      "contentType": "application/javascript; charset=utf-8",
+      "contentEncoding": "br",
+      "cacheControl": "public, max-age=31536000, immutable",
+      "vary": "accept-encoding",
+      "decodedBodyBytes": 557798
+    },
+    {
+      "path": "/assets/index-DdD34pKH.css",
+      "status": 200,
+      "contentType": "text/css; charset=utf-8",
+      "contentEncoding": "br",
+      "cacheControl": "public, max-age=31536000, immutable",
+      "vary": "accept-encoding",
+      "decodedBodyBytes": 138781
+    },
+    {
+      "path": "/assets/hako-map-tile-01-hall-2f-Ck6YnZI1.svg",
+      "status": 200,
+      "contentType": "image/svg+xml",
+      "contentEncoding": "br",
+      "cacheControl": "public, max-age=31536000, immutable",
+      "vary": "accept-encoding",
+      "decodedBodyBytes": 16871
+    },
+    {
+      "path": "/assets/B01-hako-onna-board-front-CbJb9NKm.webp",
+      "status": 200,
+      "contentType": "image/webp",
+      "contentEncoding": null,
+      "cacheControl": "public, max-age=31536000, immutable",
+      "vary": null,
+      "decodedBodyBytes": 17944
+    }
+  ]
+}

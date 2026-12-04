@@ -1,0 +1,945 @@
+{
+  "format": "webp",
+  "assets": [
+    {
+      "source": "assets/boards/exports/B01-hako-onna-board-front.png",
+      "output": "assets/optimized/tables/B01-hako-onna-board-front.webp",
+      "group": "table",
+      "width": 640,
+      "height": 960,
+      "originalBytes": 1405776,
+      "optimizedBytes": 17944,
+      "quality": 0.84
+    },
+    {
+      "source": "assets/boards/exports/B02-hako-onna-summary-front.png",
+      "output": "assets/optimized/tables/B02-hako-onna-summary-front.webp",
+      "group": "table",
+      "width": 640,
+      "height": 400,
+      "originalBytes": 895120,
+      "optimizedBytes": 13472,
+      "quality": 0.84
+    },
+    {
+      "source": "assets/boards/exports/B03-safe-board-front.png",
+      "output": "assets/optimized/tables/B03-safe-board-front.webp",
+      "group": "table",
+      "width": 640,
+      "height": 400,
+      "originalBytes": 1348104,
+      "optimizedBytes": 8596,
+      "quality": 0.84
+    },
+    {
+      "source": "assets/boards/exports/B04-visitor-summary-white-front.png",
+      "output": "assets/optimized/tables/B04-visitor-summary-white-front.webp",
+      "group": "table",
+      "width": 640,
+      "height": 400,
+      "originalBytes": 1062050,
+      "optimizedBytes": 10998,
+      "quality": 0.84
+    },
+    {
+      "source": "assets/boards/exports/B05-visitor-summary-yellow-front.png",
+      "output": "assets/optimized/tables/B05-visitor-summary-yellow-front.webp",
+      "group": "table",
+      "width": 640,
+      "height": 400,
+      "originalBytes": 1036156,
+      "optimizedBytes": 11470,
+      "quality": 0.84
+    },
+    {
+      "source": "assets/boards/exports/B06-visitor-summary-green-front.png",
+      "output": "assets/optimized/tables/B06-visitor-summary-green-front.webp",
+      "group": "table",
+      "width": 640,
+      "height": 400,
+      "originalBytes": 993995,
+      "optimizedBytes": 10550,
+      "quality": 0.84
+    },
+    {
+      "source": "assets/boards/exports/B07-visitor-summary-blue-front.png",
+      "output": "assets/optimized/tables/B07-visitor-summary-blue-front.webp",
+      "group": "table",
+      "width": 640,
+      "height": 400,
+      "originalBytes": 1003543,
+      "optimizedBytes": 10998,
+      "quality": 0.84
+    },
+    {
+      "source": "assets/cards/exports/card-BACK-VISITOR-ITEM-1440x2160.png",
+      "output": "assets/optimized/cards/card-BACK-VISITOR-ITEM-1440x2160.webp",
+      "group": "card",
+      "width": 320,
+      "height": 480,
+      "originalBytes": 1472779,
+      "optimizedBytes": 2966,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/cards/exports/card-P01-1440x2160.png",
+      "output": "assets/optimized/cards/card-P01-1440x2160.webp",
+      "group": "card",
+      "width": 320,
+      "height": 480,
+      "originalBytes": 1023022,
+      "optimizedBytes": 7706,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/cards/exports/card-P02-1440x2160.png",
+      "output": "assets/optimized/cards/card-P02-1440x2160.webp",
+      "group": "card",
+      "width": 320,
+      "height": 480,
+      "originalBytes": 1012548,
+      "optimizedBytes": 7492,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/cards/exports/card-P03-1440x2160.png",
+      "output": "assets/optimized/cards/card-P03-1440x2160.webp",
+      "group": "card",
+      "width": 320,
+      "height": 480,
+      "originalBytes": 1031186,
+      "optimizedBytes": 9498,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/cards/exports/card-P04-1440x2160.png",
+      "output": "assets/optimized/cards/card-P04-1440x2160.webp",
+      "group": "card",
+      "width": 320,
+      "height": 480,
+      "originalBytes": 1067692,
+      "optimizedBytes": 10740,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/cards/exports/card-P05-1440x2160.png",
+      "output": "assets/optimized/cards/card-P05-1440x2160.webp",
+      "group": "card",
+      "width": 320,
+      "height": 480,
+      "originalBytes": 1077272,
+      "optimizedBytes": 11808,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/cards/exports/card-P06-1440x2160.png",
+      "output": "assets/optimized/cards/card-P06-1440x2160.webp",
+      "group": "card",
+      "width": 320,
+      "height": 480,
+      "originalBytes": 1030136,
+      "optimizedBytes": 9158,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/cards/exports/card-P07-1440x2160.png",
+      "output": "assets/optimized/cards/card-P07-1440x2160.webp",
+      "group": "card",
+      "width": 320,
+      "height": 480,
+      "originalBytes": 1064178,
+      "optimizedBytes": 11146,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/cards/exports/card-P08-1440x2160.png",
+      "output": "assets/optimized/cards/card-P08-1440x2160.webp",
+      "group": "card",
+      "width": 320,
+      "height": 480,
+      "originalBytes": 1058731,
+      "optimizedBytes": 10454,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/cards/exports/card-P09-1440x2160.png",
+      "output": "assets/optimized/cards/card-P09-1440x2160.webp",
+      "group": "card",
+      "width": 320,
+      "height": 480,
+      "originalBytes": 1075835,
+      "optimizedBytes": 10540,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/cards/exports/card-P10-1440x2160.png",
+      "output": "assets/optimized/cards/card-P10-1440x2160.webp",
+      "group": "card",
+      "width": 320,
+      "height": 480,
+      "originalBytes": 1068804,
+      "optimizedBytes": 11996,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/cards/exports/card-P12-1440x2160.png",
+      "output": "assets/optimized/cards/card-P12-1440x2160.webp",
+      "group": "card",
+      "width": 320,
+      "height": 480,
+      "originalBytes": 1116504,
+      "optimizedBytes": 13792,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/cards/exports/card-T01-1440x2160.png",
+      "output": "assets/optimized/cards/card-T01-1440x2160.webp",
+      "group": "card",
+      "width": 320,
+      "height": 480,
+      "originalBytes": 1156528,
+      "optimizedBytes": 10732,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/cards/exports/card-V01-1440x2160.png",
+      "output": "assets/optimized/cards/card-V01-1440x2160.webp",
+      "group": "card",
+      "width": 320,
+      "height": 480,
+      "originalBytes": 464907,
+      "optimizedBytes": 6404,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/cards/exports/card-V02-1440x2160.png",
+      "output": "assets/optimized/cards/card-V02-1440x2160.webp",
+      "group": "card",
+      "width": 320,
+      "height": 480,
+      "originalBytes": 542237,
+      "optimizedBytes": 9974,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/cards/exports/card-V03-1440x2160.png",
+      "output": "assets/optimized/cards/card-V03-1440x2160.webp",
+      "group": "card",
+      "width": 320,
+      "height": 480,
+      "originalBytes": 529044,
+      "optimizedBytes": 8864,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/cards/exports/card-V04-1440x2160.png",
+      "output": "assets/optimized/cards/card-V04-1440x2160.webp",
+      "group": "card",
+      "width": 320,
+      "height": 480,
+      "originalBytes": 512927,
+      "optimizedBytes": 9282,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/cards/exports/card-V05-1440x2160.png",
+      "output": "assets/optimized/cards/card-V05-1440x2160.webp",
+      "group": "card",
+      "width": 320,
+      "height": 480,
+      "originalBytes": 540849,
+      "optimizedBytes": 9714,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/cards/exports/card-V06-1440x2160.png",
+      "output": "assets/optimized/cards/card-V06-1440x2160.webp",
+      "group": "card",
+      "width": 320,
+      "height": 480,
+      "originalBytes": 559755,
+      "optimizedBytes": 10472,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/cards/exports/card-V07-1440x2160.png",
+      "output": "assets/optimized/cards/card-V07-1440x2160.webp",
+      "group": "card",
+      "width": 320,
+      "height": 480,
+      "originalBytes": 496742,
+      "optimizedBytes": 7740,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/cards/exports/card-V08-1440x2160.png",
+      "output": "assets/optimized/cards/card-V08-1440x2160.webp",
+      "group": "card",
+      "width": 320,
+      "height": 480,
+      "originalBytes": 479966,
+      "optimizedBytes": 7648,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/cards/exports/card-V10-1440x2160.png",
+      "output": "assets/optimized/cards/card-V10-1440x2160.webp",
+      "group": "card",
+      "width": 320,
+      "height": 480,
+      "originalBytes": 510815,
+      "optimizedBytes": 8586,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/cards/exports/card-V11-1440x2160.png",
+      "output": "assets/optimized/cards/card-V11-1440x2160.webp",
+      "group": "card",
+      "width": 320,
+      "height": 480,
+      "originalBytes": 485450,
+      "optimizedBytes": 7942,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/cards/exports/card-V13-1440x2160.png",
+      "output": "assets/optimized/cards/card-V13-1440x2160.webp",
+      "group": "card",
+      "width": 320,
+      "height": 480,
+      "originalBytes": 530858,
+      "optimizedBytes": 9510,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/markers/display-base/M01-door-barrier-base.png",
+      "output": "assets/optimized/tables/M01-door-barrier-base.webp",
+      "group": "table",
+      "width": 128,
+      "height": 46,
+      "originalBytes": 97037,
+      "optimizedBytes": 1726,
+      "quality": 0.84
+    },
+    {
+      "source": "assets/markers/display-base/M02-visitor-pawn-white-base.png",
+      "output": "assets/optimized/tables/M02-visitor-pawn-white-base.webp",
+      "group": "table",
+      "width": 128,
+      "height": 168,
+      "originalBytes": 128562,
+      "optimizedBytes": 3178,
+      "quality": 0.84
+    },
+    {
+      "source": "assets/markers/display-base/M03-visitor-pawn-yellow-base.png",
+      "output": "assets/optimized/tables/M03-visitor-pawn-yellow-base.webp",
+      "group": "table",
+      "width": 128,
+      "height": 168,
+      "originalBytes": 119436,
+      "optimizedBytes": 3880,
+      "quality": 0.84
+    },
+    {
+      "source": "assets/markers/display-base/M04-visitor-pawn-green-base.png",
+      "output": "assets/optimized/tables/M04-visitor-pawn-green-base.webp",
+      "group": "table",
+      "width": 128,
+      "height": 168,
+      "originalBytes": 128704,
+      "optimizedBytes": 3586,
+      "quality": 0.84
+    },
+    {
+      "source": "assets/markers/display-base/M05-visitor-pawn-blue-base.png",
+      "output": "assets/optimized/tables/M05-visitor-pawn-blue-base.webp",
+      "group": "table",
+      "width": 128,
+      "height": 168,
+      "originalBytes": 123387,
+      "optimizedBytes": 3834,
+      "quality": 0.84
+    },
+    {
+      "source": "assets/markers/exports/M06-current-player-marker.png",
+      "output": "assets/optimized/tables/M06-current-player-marker.webp",
+      "group": "table",
+      "width": 128,
+      "height": 128,
+      "originalBytes": 82318,
+      "optimizedBytes": 5414,
+      "quality": 0.84
+    },
+    {
+      "source": "assets/markers/exports/M07-location-status-marker.png",
+      "output": "assets/optimized/tables/M07-location-status-marker.webp",
+      "group": "table",
+      "width": 128,
+      "height": 128,
+      "originalBytes": 78457,
+      "optimizedBytes": 2982,
+      "quality": 0.84
+    },
+    {
+      "source": "assets/story-tiles/display-base/ST-EMPTY-01-base.png",
+      "output": "assets/optimized/story-tiles/256/ST-EMPTY-01-base.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 2043009,
+      "optimizedBytes": 10840,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/display-base/ST-HAKO-01-base.png",
+      "output": "assets/optimized/story-tiles/256/ST-HAKO-01-base.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 1413343,
+      "optimizedBytes": 7908,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/display-base/ST-HAKO-01-base.png",
+      "output": "assets/optimized/story-tiles/512/ST-HAKO-01-base.webp",
+      "group": "story-large",
+      "width": 512,
+      "height": 512,
+      "originalBytes": 1413343,
+      "optimizedBytes": 20964,
+      "quality": 0.84
+    },
+    {
+      "source": "assets/story-tiles/display-base/ST-HAKOBITO-01-base.png",
+      "output": "assets/optimized/story-tiles/256/ST-HAKOBITO-01-base.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 1705075,
+      "optimizedBytes": 9072,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/display-base/ST-HAKOBITO-02-base.png",
+      "output": "assets/optimized/story-tiles/256/ST-HAKOBITO-02-base.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 1719755,
+      "optimizedBytes": 11922,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/display-base/ST-HAKOBITO-03-base.png",
+      "output": "assets/optimized/story-tiles/256/ST-HAKOBITO-03-base.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 1790077,
+      "optimizedBytes": 10206,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/display-base/ST-HAKOBITO-04-base.png",
+      "output": "assets/optimized/story-tiles/256/ST-HAKOBITO-04-base.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 1538092,
+      "optimizedBytes": 11494,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/display-base/ST-ITEM-01-base.png",
+      "output": "assets/optimized/story-tiles/256/ST-ITEM-01-base.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 1643551,
+      "optimizedBytes": 9666,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/display-base/ST-ITEM-02-base.png",
+      "output": "assets/optimized/story-tiles/256/ST-ITEM-02-base.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 1599619,
+      "optimizedBytes": 6452,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/display-base/ST-ITEM-03-base.png",
+      "output": "assets/optimized/story-tiles/256/ST-ITEM-03-base.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 1808681,
+      "optimizedBytes": 9600,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/display-base/ST-ITEM-04-base.png",
+      "output": "assets/optimized/story-tiles/256/ST-ITEM-04-base.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 2047100,
+      "optimizedBytes": 14064,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/display-base/ST-ITEM-05-base.png",
+      "output": "assets/optimized/story-tiles/256/ST-ITEM-05-base.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 1867339,
+      "optimizedBytes": 11210,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/display-base/ST-ITEM-06-base.png",
+      "output": "assets/optimized/story-tiles/256/ST-ITEM-06-base.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 2003795,
+      "optimizedBytes": 14584,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/display-base/ST-ITEM-07-base.png",
+      "output": "assets/optimized/story-tiles/256/ST-ITEM-07-base.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 2058053,
+      "optimizedBytes": 14640,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/display-base/ST-ITEM-08-base.png",
+      "output": "assets/optimized/story-tiles/256/ST-ITEM-08-base.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 1742569,
+      "optimizedBytes": 10456,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/display-base/ST-ITEM-09-base.png",
+      "output": "assets/optimized/story-tiles/256/ST-ITEM-09-base.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 2314587,
+      "optimizedBytes": 17734,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/display-base/ST-ITEM-10-base.png",
+      "output": "assets/optimized/story-tiles/256/ST-ITEM-10-base.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 1878456,
+      "optimizedBytes": 10376,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/display-base/ST-WEAKNESS-01-base.png",
+      "output": "assets/optimized/story-tiles/256/ST-WEAKNESS-01-base.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 1465167,
+      "optimizedBytes": 10026,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/display-base/ST-WEAKNESS-02-base.png",
+      "output": "assets/optimized/story-tiles/256/ST-WEAKNESS-02-base.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 1841088,
+      "optimizedBytes": 13342,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/display-base/ST-WEAKNESS-03-base.png",
+      "output": "assets/optimized/story-tiles/256/ST-WEAKNESS-03-base.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 1771275,
+      "optimizedBytes": 10494,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-COMBINATION-01-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-COMBINATION-01-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 799649,
+      "optimizedBytes": 5550,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-COMBINATION-02-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-COMBINATION-02-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 803354,
+      "optimizedBytes": 5810,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-COMBINATION-03-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-COMBINATION-03-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 815753,
+      "optimizedBytes": 6154,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-COMBINATION-04-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-COMBINATION-04-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 804348,
+      "optimizedBytes": 5798,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-COMBINATION-05-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-COMBINATION-05-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 811230,
+      "optimizedBytes": 5956,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-COMBINATION-06-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-COMBINATION-06-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 816766,
+      "optimizedBytes": 6040,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-DIARY-01-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-DIARY-01-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 848316,
+      "optimizedBytes": 5762,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-DIARY-02-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-DIARY-02-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 852344,
+      "optimizedBytes": 5882,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-DIARY-03-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-DIARY-03-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 848775,
+      "optimizedBytes": 5942,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-DIARY-04-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-DIARY-04-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 851859,
+      "optimizedBytes": 5824,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-DIARY-05-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-DIARY-05-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 848425,
+      "optimizedBytes": 5856,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-DIARY-06-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-DIARY-06-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 851856,
+      "optimizedBytes": 5748,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-DIARY-07-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-DIARY-07-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 849707,
+      "optimizedBytes": 5652,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-DIARY-08-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-DIARY-08-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 854630,
+      "optimizedBytes": 5824,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-DIARY-09-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-DIARY-09-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 852624,
+      "optimizedBytes": 5746,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-DIARY-10-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-DIARY-10-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 848709,
+      "optimizedBytes": 5766,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-EMPTY-01-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-EMPTY-01-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 815762,
+      "optimizedBytes": 5416,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-HAKO-01-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-HAKO-01-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 451413,
+      "optimizedBytes": 6174,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-HAKOBITO-01-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-HAKOBITO-01-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 765592,
+      "optimizedBytes": 5716,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-HAKOBITO-02-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-HAKOBITO-02-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 674227,
+      "optimizedBytes": 6002,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-HAKOBITO-03-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-HAKOBITO-03-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 605259,
+      "optimizedBytes": 5056,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-HAKOBITO-04-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-HAKOBITO-04-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 603018,
+      "optimizedBytes": 5352,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-ITEM-01-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-ITEM-01-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 755444,
+      "optimizedBytes": 6514,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-ITEM-02-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-ITEM-02-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 732238,
+      "optimizedBytes": 5854,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-ITEM-03-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-ITEM-03-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 746481,
+      "optimizedBytes": 6434,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-ITEM-04-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-ITEM-04-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 751972,
+      "optimizedBytes": 6526,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-ITEM-05-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-ITEM-05-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 746891,
+      "optimizedBytes": 6470,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-ITEM-06-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-ITEM-06-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 741470,
+      "optimizedBytes": 6446,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-ITEM-07-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-ITEM-07-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 754549,
+      "optimizedBytes": 6652,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-ITEM-08-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-ITEM-08-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 748981,
+      "optimizedBytes": 6426,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-ITEM-09-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-ITEM-09-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 754094,
+      "optimizedBytes": 6724,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-ITEM-10-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-ITEM-10-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 740248,
+      "optimizedBytes": 6252,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-WEAKNESS-01-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-WEAKNESS-01-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 464121,
+      "optimizedBytes": 7090,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-WEAKNESS-02-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-WEAKNESS-02-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 486692,
+      "optimizedBytes": 7240,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/ST-WEAKNESS-03-front.png",
+      "output": "assets/optimized/story-tiles/256/ST-WEAKNESS-03-front.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 461289,
+      "optimizedBytes": 6880,
+      "quality": 0.82
+    },
+    {
+      "source": "assets/story-tiles/exports/STORY-TILE-BACK-OFFICIAL-EYE.png",
+      "output": "assets/optimized/story-tiles/256/STORY-TILE-BACK-OFFICIAL-EYE.webp",
+      "group": "story",
+      "width": 256,
+      "height": 256,
+      "originalBytes": 973998,
+      "optimizedBytes": 6720,
+      "quality": 0.82
+    }
+  ]
+}

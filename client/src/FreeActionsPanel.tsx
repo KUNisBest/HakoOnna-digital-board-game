@@ -8,8 +8,15 @@ import type {
   VisitorItemCardSnapshot,
 } from "@hako/shared";
 
-import { storyTileFrontAsset } from "./storyTileAssets.ts";
-import { visitorItemCardAsset } from "./visitorItemAssets.ts";
+import { OptimizedImage } from "./OptimizedImage.tsx";
+import {
+  storyTileFrontAsset,
+  storyTileThumbnailAsset,
+} from "./storyTileAssets.ts";
+import {
+  visitorItemCardAsset,
+  visitorItemCardThumbnailAsset,
+} from "./visitorItemAssets.ts";
 
 type FreeActionMode = "show" | "offer" | "request" | "discard" | null;
 
@@ -362,10 +369,13 @@ export function FreeActionsPanel({
           <div>
             {snapshot.knownTiles.map((entry) => (
               <article key={`${entry.tile.id}-${entry.shownByPlayerId}`}>
-                <img
+                <OptimizedImage
                   src={storyTileFrontAsset(entry.tile.id)}
+                  thumbnailSrc={storyTileThumbnailAsset(entry.tile.id)}
                   alt=""
                   loading="lazy"
+                  width={256}
+                  height={256}
                 />
                 <span>{entry.tile.displayName}</span>
                 <small>
@@ -558,10 +568,13 @@ function WalkieTalkiePanel({
                         className="walkie-story-item"
                         key={`${participant.playerId}-${tile.id}`}
                       >
-                        <img
+                        <OptimizedImage
                           src={storyTileFrontAsset(tile.id)}
+                          thumbnailSrc={storyTileThumbnailAsset(tile.id)}
                           alt=""
                           loading="lazy"
+                          width={256}
+                          height={256}
                         />
                         <span>{tile.displayName}</span>
                       </div>
@@ -655,7 +668,14 @@ function WalkieTalkiePanel({
 function WalkieCards({ card }: { card: VisitorItemCardSnapshot }) {
   return (
     <div className="walkie-visitor-card">
-      <img src={visitorItemCardAsset(card.id)} alt="" loading="lazy" />
+      <OptimizedImage
+        src={visitorItemCardAsset(card.id)}
+        thumbnailSrc={visitorItemCardThumbnailAsset(card.id)}
+        alt=""
+        loading="lazy"
+        width={320}
+        height={480}
+      />
       <span>{card.officialName ?? `${card.id} · pending`}</span>
     </div>
   );
@@ -711,7 +731,14 @@ function FreeActionTileButton({
       }`}
       onClick={onClick}
     >
-      <img src={storyTileFrontAsset(tile.id)} alt="" loading="lazy" />
+      <OptimizedImage
+        src={storyTileFrontAsset(tile.id)}
+        thumbnailSrc={storyTileThumbnailAsset(tile.id)}
+        alt=""
+        loading="lazy"
+        width={256}
+        height={256}
+      />
       <span>{tile.displayName}</span>
       {detail ? <small>{detail}</small> : null}
     </button>
@@ -736,7 +763,13 @@ function FreeActionOffers({
       <p className="eyebrow">{title}</p>
       {offers.map((offer) => (
         <article key={offer.offerId}>
-          <img src={storyTileFrontAsset(offer.tile.id)} alt="" />
+          <OptimizedImage
+            src={storyTileFrontAsset(offer.tile.id)}
+            thumbnailSrc={storyTileThumbnailAsset(offer.tile.id)}
+            alt=""
+            width={256}
+            height={256}
+          />
           <div>
             <strong>{offer.tile.displayName}</strong>
             <span>

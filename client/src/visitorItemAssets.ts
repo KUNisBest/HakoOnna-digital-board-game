@@ -21,6 +21,7 @@ import p08Url from "../../assets/cards/exports/card-P08-1440x2160.png";
 import p09Url from "../../assets/cards/exports/card-P09-1440x2160.png";
 import p10Url from "../../assets/cards/exports/card-P10-1440x2160.png";
 import timeOfDespairUrl from "../../assets/cards/exports/card-T01-1440x2160.png";
+import { optimizedCardThumbnail } from "./optimizedImageAssets.generated.ts";
 
 const VISITOR_ITEM_URLS: Readonly<Record<string, string>> = Object.freeze({
   V01: smartphoneUrl,
@@ -60,4 +61,20 @@ export function visitorItemCardBackAsset(): string {
 
 export function visiblePowerCardAsset(cardId: string): string | undefined {
   return POWER_URLS[cardId];
+}
+
+export function visitorItemCardThumbnailAsset(
+  cardId: string,
+): string | undefined {
+  return optimizedCardThumbnail(cardId);
+}
+
+export function visitorItemCardBackThumbnailAsset(): string | undefined {
+  return optimizedCardThumbnail("BACK");
+}
+
+export function visiblePowerCardThumbnailAsset(
+  cardId: string,
+): string | undefined {
+  return optimizedCardThumbnail(cardId);
 }

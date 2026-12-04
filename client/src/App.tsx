@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useEffect,
   useMemo,
   useRef,
@@ -55,14 +57,19 @@ import { mapTileAsset } from "./mapAssets.ts";
 import {
   storyTileBackAsset,
   storyTileFrontAsset,
+  storyTileThumbnailAsset,
+  storyTileThumbnailAssetFor,
 } from "./storyTileAssets.ts";
 import {
   BOARD_ASSET_REFERENCES,
   MARKER_ASSET_REFERENCES,
+  tableAssetThumbnail,
+  visitorPawnThumbnailFor,
   visitorPawnAssetFor,
 } from "./tableAssets.ts";
 import { UiIcon } from "./UiIcon.tsx";
-import { CardInspectDialog } from "./CardInspectDialog.tsx";
+import { OptimizedImage } from "./OptimizedImage.tsx";
+import { LazyCardInspectDialog as CardInspectDialog } from "./LazyCardInspectDialog.tsx";
 import {
   powerInspectContent,
   storyTileInspectContent,
@@ -73,7 +80,6 @@ import {
   p08InterruptUiAsset,
   p10StatusUiAsset,
 } from "./uiAssets.ts";
-import { GameSidebar } from "./GameSidebar.tsx";
 import {
   powerInitialCandidateStatus,
   powerSidebarStatus,
@@ -85,10 +91,19 @@ import {
 import { SurrenderPanel } from "./SurrenderPanel.tsx";
 import {
   visiblePowerCardAsset,
+  visiblePowerCardThumbnailAsset,
   visitorItemCardAsset,
   visitorItemCardBackAsset,
+  visitorItemCardBackThumbnailAsset,
+  visitorItemCardThumbnailAsset,
 } from "./visitorItemAssets.ts";
 import { screamPresentation } from "./screamPresentation.ts";
+
+const GameSidebar = lazy(() =>
+  import("./GameSidebar.tsx").then((module) => ({
+    default: module.GameSidebar,
+  })),
+);
 
 const SESSION_KEY = "hako-onna-session-v1";
 
@@ -116,6 +131,9 @@ export function App() {
     useState(false);
   const [p07SheetOpen, setP07SheetOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [compactLayout, setCompactLayout] = useState(() =>
+    window.matchMedia("(max-width: 1050px)").matches,
+  );
   const [hakoStartPreview, setHakoStartPreview] =
     useState<HakoStartPreview | null>(null);
   const [p04Preview, setP04Preview] = useState<P04RoomPreview | null>(null);
@@ -199,6 +217,13 @@ export function App() {
       socket.off("disconnect", onDisconnect);
       socket.off("connect", onConnect);
     };
+  }, []);
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 1050px)");
+    const update = () => setCompactLayout(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
   }, []);
 
   useEffect(() => {
@@ -624,22 +649,40 @@ export function App() {
           >
             物品与能力
           </button>
-          <GameSidebar
-            snapshot={snapshot}
-            busy={busy}
-            open={sidebarOpen}
-            onClose={() => {
-              setSidebarOpen(false);
-              sidebarToggleRef.current?.focus();
-            }}
-            onAction={(action) => void handleAction(action)}
-            onUseDangerousItem={(tileId) => {
-              if (isDangerousItemId(tileId)) {
-                setSelectedDangerousItemId(tileId);
+          {!compactLayout || sidebarOpen ? (
+            <Suspense
+              fallback={
+                <aside
+                  id="game-sidebar"
+                  className={`game-sidebar game-sidebar-loading${
+                    sidebarOpen ? " open" : ""
+                  }`}
+                  aria-live="polite"
+                >
+                  <p className="eyebrow">FIELD LEDGER</p>
+                  <h2>物品与能力</h2>
+                  <p>正在载入侧栏…</p>
+                </aside>
               }
-            }}
-            canUseDangerousItem={canUseDangerous}
-          />
+            >
+              <GameSidebar
+                snapshot={snapshot}
+                busy={busy}
+                open={sidebarOpen}
+                onClose={() => {
+                  setSidebarOpen(false);
+                  sidebarToggleRef.current?.focus();
+                }}
+                onAction={(action) => void handleAction(action)}
+                onUseDangerousItem={(tileId) => {
+                  if (isDangerousItemId(tileId)) {
+                    setSelectedDangerousItemId(tileId);
+                  }
+                }}
+                canUseDangerousItem={canUseDangerous}
+              />
+            </Suspense>
+          ) : null}
           {sidebarOpen ? (
             <button
               type="button"
@@ -1756,10 +1799,13 @@ function VisitorItemSetupPanel({
   const renderCardArt = (card: VisitorItemCardSnapshot) => {
     const asset = visitorItemCardAsset(card.id);
     return asset ? (
-      <img
+      <OptimizedImage
         src={asset}
+        thumbnailSrc={visitorItemCardThumbnailAsset(card.id)}
         alt={`${visitorItemCardName(card)} 正面`}
         loading="lazy"
+        width={320}
+        height={480}
       />
     ) : (
       <span className="visitor-item-setup-placeholder" aria-hidden="true">
@@ -4642,7 +4688,13 @@ function MapTileCard({
       style={{ ...style, aspectRatio: tile.aspectRatio }}
     >
       {asset ? (
-        <img src={asset} alt="" draggable={false} />
+        <img
+          src={asset}
+          alt=""
+          draggable={false}
+          loading="lazy"
+          decoding="async"
+        />
       ) : (
         <div className="map-asset-missing">{tile.title}</div>
       )}
@@ -4850,10 +4902,16 @@ function MapRoomZone({
               key={occupant.playerId}
             >
               {pawnAssetFor(occupant.playerId) ? (
-                <img
+                <OptimizedImage
                   src={pawnAssetFor(occupant.playerId)}
+                  thumbnailSrc={visitorPawnThumbnailFor(
+                    occupant.playerId,
+                    visitorIds,
+                  )}
                   alt=""
                   aria-hidden="true"
+                  width={96}
+                  height={126}
                 />
               ) : (
                 occupant.displayName.slice(0, 1)
@@ -4865,12 +4923,15 @@ function MapRoomZone({
       ) : null}
       {barrierHere ? (
         <span className="map-door-barrier-chip">
-          <img
+          <OptimizedImage
             src={
               MARKER_ASSET_REFERENCES.find((asset) => asset.id === "M01")?.src
             }
+            thumbnailSrc={tableAssetThumbnail("M01")}
             alt=""
             aria-hidden="true"
+            width={128}
+            height={128}
           />
           Door sealed
         </span>
@@ -4880,40 +4941,58 @@ function MapRoomZone({
 }
 
 function TableAssetReference() {
+  const [expanded, setExpanded] = useState(false);
   return (
-    <details className="table-asset-reference">
+    <details
+      className="table-asset-reference"
+      onToggle={(event) => setExpanded(event.currentTarget.open)}
+    >
       <summary>
         <span>桌面板块与标记</span>
         <small>内部 provisional 母版 · 不含隐藏状态</small>
       </summary>
-      <section aria-labelledby="board-reference-title">
-        <h3 id="board-reference-title">长方形板块</h3>
-        <div className="board-reference-grid">
-          {BOARD_ASSET_REFERENCES.map((asset) => (
-            <figure key={asset.id} className={`board-reference ${asset.id}`}>
-              <img src={asset.src} alt={`${asset.label} 电子母版`} loading="lazy" />
-              <figcaption>
-                <strong>{asset.label}</strong>
-                <span>{asset.note}</span>
-              </figcaption>
-            </figure>
-          ))}
-        </div>
-      </section>
-      <section aria-labelledby="marker-reference-title">
-        <h3 id="marker-reference-title">棋子与状态标记</h3>
-        <div className="marker-reference-grid">
-          {MARKER_ASSET_REFERENCES.map((asset) => (
-            <figure key={asset.id} className="marker-reference">
-              <img src={asset.src} alt={`${asset.label} 电子母版`} loading="lazy" />
-              <figcaption>
-                <strong>{asset.label}</strong>
-                <span>{asset.note}</span>
-              </figcaption>
-            </figure>
-          ))}
-        </div>
-      </section>
+      {expanded ? (
+        <>
+          <section aria-labelledby="board-reference-title">
+            <h3 id="board-reference-title">长方形板块</h3>
+            <div className="board-reference-grid">
+              {BOARD_ASSET_REFERENCES.map((asset) => (
+                <figure key={asset.id} className={`board-reference ${asset.id}`}>
+                  <OptimizedImage
+                    src={asset.src}
+                    thumbnailSrc={tableAssetThumbnail(asset.id)}
+                    alt={`${asset.label} 电子母版`}
+                    loading="lazy"
+                  />
+                  <figcaption>
+                    <strong>{asset.label}</strong>
+                    <span>{asset.note}</span>
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          </section>
+          <section aria-labelledby="marker-reference-title">
+            <h3 id="marker-reference-title">棋子与状态标记</h3>
+            <div className="marker-reference-grid">
+              {MARKER_ASSET_REFERENCES.map((asset) => (
+                <figure key={asset.id} className="marker-reference">
+                  <OptimizedImage
+                    src={asset.src}
+                    thumbnailSrc={tableAssetThumbnail(asset.id)}
+                    alt={`${asset.label} 电子母版`}
+                    loading="lazy"
+                  />
+                  <figcaption>
+                    <strong>{asset.label}</strong>
+                    <span>{asset.note}</span>
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          </section>
+        </>
+      ) : null}
     </details>
   );
 }
@@ -5114,9 +5193,12 @@ function PeekGogglesChoice({
       className={`peek-goggles-choice${checked ? " selected" : ""}`}
       aria-label="Infrared Goggles Peek 选择"
     >
-      <img
+      <OptimizedImage
         src={visitorItemCardAsset("V13")}
+        thumbnailSrc={visitorItemCardThumbnailAsset("V13")}
         alt="V13 Infrared Goggles 正面"
+        width={320}
+        height={480}
       />
       <div>
         <p className="eyebrow">V13 · BEFORE LOOKING</p>
@@ -5143,13 +5225,20 @@ function InfraredGogglesStatusPanel({
   const faceup = goggles.status === "faceup";
   return (
     <section className="infrared-status-panel" aria-live="polite">
-      <img
+      <OptimizedImage
         src={
           faceup
             ? visitorItemCardAsset("V13")
             : visitorItemCardBackAsset()
         }
+        thumbnailSrc={
+          faceup
+            ? visitorItemCardThumbnailAsset("V13")
+            : visitorItemCardBackThumbnailAsset()
+        }
         alt={faceup ? "Infrared Goggles 正面" : "Infrared Goggles 背面"}
+        width={320}
+        height={480}
       />
       <div>
         <p className="eyebrow">PUBLIC TABLE STATE · V13</p>
@@ -5183,7 +5272,13 @@ function PublicEnemyRevealPanel({
       />
       <div className="public-enemy-reveal-card">
         {image ? (
-          <img src={image} alt="Hako Onna 板块正面" />
+          <OptimizedImage
+            src={image}
+            thumbnailSrc={storyTileThumbnailAsset(reveal.tile.id)}
+            alt="Hako Onna 板块正面"
+            width={256}
+            height={256}
+          />
         ) : (
           <span className="public-enemy-reveal-placeholder">
             HAKO
@@ -5231,9 +5326,12 @@ function InfraredRewardPanel({
       aria-labelledby="infrared-reward-title"
     >
       <div className="infrared-reward-heading">
-        <img
+        <OptimizedImage
           src={visitorItemCardAsset("V13")}
+          thumbnailSrc={visitorItemCardThumbnailAsset("V13")}
           alt="V13 Infrared Goggles 正面"
+          width={320}
+          height={480}
         />
         <div>
           <p className="eyebrow">
@@ -5267,9 +5365,12 @@ function InfraredRewardPanel({
               onClick={() => setSelectedCardId(card.id)}
             >
               {asset ? (
-                <img
+                <OptimizedImage
                   src={asset}
+                  thumbnailSrc={visitorItemCardThumbnailAsset(card.id)}
                   alt={`${card.officialName ?? card.id} 正面`}
+                  width={320}
+                  height={480}
                 />
               ) : (
                 <span className="infrared-reward-placeholder">
@@ -5681,10 +5782,13 @@ function StoryTileArt({
   }
 
   return (
-    <img
+    <OptimizedImage
       className={["story-tile-art", className].filter(Boolean).join(" ")}
       src={src}
+      thumbnailSrc={storyTileThumbnailAssetFor(src)}
       alt={alt}
+      width={256}
+      height={256}
       draggable={false}
       onError={() => setFailed(true)}
     />
@@ -5772,7 +5876,7 @@ function Lobby({
             disabled={busy || !snapshot.canStart}
             onClick={() => void onStart()}
           >
-            开始游戏
+            {busy ? "正在进入宅邸…" : "开始游戏"}
           </button>
         ) : (
           <p className="waiting-chip">等待房主开始</p>

@@ -1,5 +1,12 @@
 import backImageUrl from "../../assets/story-tiles/exports/STORY-TILE-BACK-OFFICIAL-EYE.png";
-import { STORY_TILE_FRONT_URL_BY_PATH } from "./storyTileDisplayAssets.ts";
+import {
+  STORY_TILE_FRONT_URL_BY_PATH,
+  storyTileThumbnailForFullUrl,
+} from "./storyTileDisplayAssets.ts";
+import {
+  optimizedStoryTileLargeThumbnail,
+  optimizedStoryTileThumbnail,
+} from "./optimizedImageAssets.generated.ts";
 
 import {
   STORY_TILE_ASSET_RECORDS,
@@ -29,4 +36,32 @@ export function storyTileFrontAsset(tileId: string): string | undefined {
 
 export function storyTileBackAsset(): string {
   return backImageUrl;
+}
+
+export function storyTileThumbnailAsset(tileId: string): string | undefined {
+  const tile = storyTileAssetRecord(tileId);
+  return tile
+    ? optimizedStoryTileThumbnail(tile.preferredFrontPath)
+    : undefined;
+}
+
+export function storyTileLargeThumbnailAsset(
+  tileId: string,
+): string | undefined {
+  const tile = storyTileAssetRecord(tileId);
+  return tile
+    ? optimizedStoryTileLargeThumbnail(tile.preferredFrontPath)
+    : undefined;
+}
+
+export function storyTileBackThumbnailAsset(): string | undefined {
+  return optimizedStoryTileThumbnail(STORY_TILE_BACK_PATH);
+}
+
+export function storyTileThumbnailAssetFor(
+  fullUrl: string | undefined,
+): string | undefined {
+  return fullUrl === backImageUrl
+    ? storyTileBackThumbnailAsset()
+    : storyTileThumbnailForFullUrl(fullUrl);
 }

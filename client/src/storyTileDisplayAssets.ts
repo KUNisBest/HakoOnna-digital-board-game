@@ -33,6 +33,15 @@ import item10BaseUrl from "../../assets/story-tiles/display-base/ST-ITEM-10-base
 import weakness01BaseUrl from "../../assets/story-tiles/display-base/ST-WEAKNESS-01-base.png";
 import weakness02BaseUrl from "../../assets/story-tiles/display-base/ST-WEAKNESS-02-base.png";
 import weakness03BaseUrl from "../../assets/story-tiles/display-base/ST-WEAKNESS-03-base.png";
+import {
+  optimizedStoryTileThumbnail,
+} from "./optimizedImageAssets.generated.ts";
+
+export function storyTileThumbnailByPath(
+  assetPath: string,
+): string | undefined {
+  return optimizedStoryTileThumbnail(assetPath);
+}
 
 export const STORY_TILE_FRONT_URL_BY_PATH: Readonly<Record<string, string>> =
   Object.freeze({
@@ -85,3 +94,23 @@ export const STORY_TILE_FRONT_URL_BY_PATH: Readonly<Record<string, string>> =
     "assets/story-tiles/exports/ST-DIARY-09-front.png": diary09Url,
     "assets/story-tiles/exports/ST-DIARY-10-front.png": diary10Url,
   });
+
+const STORY_TILE_THUMBNAIL_BY_FULL_URL: Readonly<Record<string, string>> =
+  Object.freeze(
+    Object.fromEntries(
+      Object.entries(STORY_TILE_FRONT_URL_BY_PATH).flatMap(
+        ([sourcePath, fullUrl]) => {
+          const thumbnailUrl = storyTileThumbnailByPath(sourcePath);
+          return thumbnailUrl ? [[fullUrl, thumbnailUrl]] : [];
+        },
+      ),
+    ),
+  );
+
+export function storyTileThumbnailForFullUrl(
+  fullUrl: string | undefined,
+): string | undefined {
+  return fullUrl
+    ? STORY_TILE_THUMBNAIL_BY_FULL_URL[fullUrl]
+    : undefined;
+}

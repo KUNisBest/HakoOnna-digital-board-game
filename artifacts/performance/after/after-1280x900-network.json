@@ -1,0 +1,1001 @@
+{
+  "label": "after-1280x900",
+  "capturedAt": "2026-12-04T08:30:49.018Z",
+  "viewport": {
+    "width": 1280,
+    "height": 900
+  },
+  "reducedMotion": "no-preference",
+  "compactLayout": false,
+  "mobileSidebarInitiallyMounted": true,
+  "entry": {
+    "phase": "entry",
+    "document": {
+      "domContentLoaded": 167.59999999962747,
+      "load": 167.7999999988824,
+      "transferSize": 814,
+      "encodedBodySize": 514,
+      "decodedBodySize": 879
+    },
+    "resources": [
+      {
+        "name": "http://127.0.0.1:3118/assets/index-DvXxdiQC.js",
+        "initiatorType": "script",
+        "startTime": 59,
+        "duration": 61.59999999962747,
+        "transferSize": 152520,
+        "encodedBodySize": 152220,
+        "decodedBodySize": 557798
+      },
+      {
+        "name": "http://127.0.0.1:3118/assets/index-DdD34pKH.css",
+        "initiatorType": "link",
+        "startTime": 59.40000000037253,
+        "duration": 27.799999998882413,
+        "transferSize": 26231,
+        "encodedBodySize": 25931,
+        "decodedBodySize": 138781
+      }
+    ],
+    "totals": {
+      "requests": 2,
+      "transfer": {
+        "bytes": 179565,
+        "kib": 175.4,
+        "mib": 0.17
+      },
+      "encodedBody": {
+        "bytes": 178665,
+        "kib": 174.5,
+        "mib": 0.17
+      },
+      "decodedBody": {
+        "bytes": 697458,
+        "kib": 681.1,
+        "mib": 0.67
+      }
+    },
+    "duplicates": [],
+    "largest": [
+      {
+        "url": "http://127.0.0.1:3118/assets/index-DvXxdiQC.js",
+        "transferSize": {
+          "bytes": 152520,
+          "kib": 148.9,
+          "mib": 0.15
+        },
+        "duration": 61.59999999962747
+      },
+      {
+        "url": "http://127.0.0.1:3118/assets/index-DdD34pKH.css",
+        "transferSize": {
+          "bytes": 26231,
+          "kib": 25.6,
+          "mib": 0.03
+        },
+        "duration": 27.799999998882413
+      }
+    ],
+    "byExtension": {
+      "js": {
+        "requests": 1,
+        "transfer": {
+          "bytes": 152520,
+          "kib": 148.9,
+          "mib": 0.15
+        }
+      },
+      "css": {
+        "requests": 1,
+        "transfer": {
+          "bytes": 26231,
+          "kib": 25.6,
+          "mib": 0.03
+        }
+      }
+    }
+  },
+  "visitorGame": {
+    "phase": "visitor-game-entry",
+    "document": {
+      "domContentLoaded": 167.59999999962747,
+      "load": 167.7999999988824,
+      "transferSize": 814,
+      "encodedBodySize": 514,
+      "decodedBodySize": 879
+    },
+    "resources": [
+      {
+        "name": "http://127.0.0.1:3118/assets/GameSidebar-DW0ceQ3e.js",
+        "initiatorType": "script",
+        "startTime": 2464,
+        "duration": 15.599999999627471,
+        "transferSize": 14343,
+        "encodedBodySize": 14043,
+        "decodedBodySize": 48997
+      },
+      {
+        "name": "http://127.0.0.1:3118/assets/status-current-actor@2x-Dezs2nK0.png",
+        "initiatorType": "img",
+        "startTime": 2464.0999999996275,
+        "duration": 9.099999999627471,
+        "transferSize": 14467,
+        "encodedBodySize": 14167,
+        "decodedBodySize": 14167
+      },
+      {
+        "name": "http://127.0.0.1:3118/assets/status-p10-complete@2x-CQ476l4O.png",
+        "initiatorType": "img",
+        "startTime": 2464.2999999988824,
+        "duration": 13.900000000372529,
+        "transferSize": 46278,
+        "encodedBodySize": 45978,
+        "decodedBodySize": 45978
+      },
+      {
+        "name": "http://127.0.0.1:3118/assets/card-V01-1440x2160-DAP4VmxL.webp",
+        "initiatorType": "img",
+        "startTime": 2812.9000000003725,
+        "duration": 4.099999999627471,
+        "transferSize": 6704,
+        "encodedBodySize": 6404,
+        "decodedBodySize": 6404
+      },
+      {
+        "name": "http://127.0.0.1:3118/assets/card-V03-1440x2160-JylEniRF.webp",
+        "initiatorType": "img",
+        "startTime": 2813,
+        "duration": 4.799999998882413,
+        "transferSize": 9164,
+        "encodedBodySize": 8864,
+        "decodedBodySize": 8864
+      }
+    ],
+    "totals": {
+      "requests": 5,
+      "transfer": {
+        "bytes": 90956,
+        "kib": 88.8,
+        "mib": 0.09
+      },
+      "encodedBody": {
+        "bytes": 89456,
+        "kib": 87.4,
+        "mib": 0.09
+      },
+      "decodedBody": {
+        "bytes": 124410,
+        "kib": 121.5,
+        "mib": 0.12
+      }
+    },
+    "duplicates": [],
+    "largest": [
+      {
+        "url": "http://127.0.0.1:3118/assets/status-p10-complete@2x-CQ476l4O.png",
+        "transferSize": {
+          "bytes": 46278,
+          "kib": 45.2,
+          "mib": 0.04
+        },
+        "duration": 13.900000000372529
+      },
+      {
+        "url": "http://127.0.0.1:3118/assets/status-current-actor@2x-Dezs2nK0.png",
+        "transferSize": {
+          "bytes": 14467,
+          "kib": 14.1,
+          "mib": 0.01
+        },
+        "duration": 9.099999999627471
+      },
+      {
+        "url": "http://127.0.0.1:3118/assets/GameSidebar-DW0ceQ3e.js",
+        "transferSize": {
+          "bytes": 14343,
+          "kib": 14,
+          "mib": 0.01
+        },
+        "duration": 15.599999999627471
+      },
+      {
+        "url": "http://127.0.0.1:3118/assets/card-V03-1440x2160-JylEniRF.webp",
+        "transferSize": {
+          "bytes": 9164,
+          "kib": 8.9,
+          "mib": 0.01
+        },
+        "duration": 4.799999998882413
+      },
+      {
+        "url": "http://127.0.0.1:3118/assets/card-V01-1440x2160-DAP4VmxL.webp",
+        "transferSize": {
+          "bytes": 6704,
+          "kib": 6.5,
+          "mib": 0.01
+        },
+        "duration": 4.099999999627471
+      }
+    ],
+    "byExtension": {
+      "js": {
+        "requests": 1,
+        "transfer": {
+          "bytes": 14343,
+          "kib": 14,
+          "mib": 0.01
+        }
+      },
+      "png": {
+        "requests": 2,
+        "transfer": {
+          "bytes": 60745,
+          "kib": 59.3,
+          "mib": 0.06
+        }
+      },
+      "webp": {
+        "requests": 2,
+        "transfer": {
+          "bytes": 15868,
+          "kib": 15.5,
+          "mib": 0.02
+        }
+      }
+    }
+  },
+  "hakoGame": {
+    "phase": "hako-game-entry",
+    "document": {
+      "domContentLoaded": 170.40000000037253,
+      "load": 170.5,
+      "transferSize": 814,
+      "encodedBodySize": 514,
+      "decodedBodySize": 879
+    },
+    "resources": [
+      {
+        "name": "http://127.0.0.1:3118/assets/GameSidebar-DW0ceQ3e.js",
+        "initiatorType": "script",
+        "startTime": 2457.5,
+        "duration": 16.800000000745058,
+        "transferSize": 14343,
+        "encodedBodySize": 14043,
+        "decodedBodySize": 48997
+      },
+      {
+        "name": "http://127.0.0.1:3118/assets/status-waiting-for-player@2x-DZ0chhyR.png",
+        "initiatorType": "img",
+        "startTime": 2457.60000000149,
+        "duration": 11.699999999254942,
+        "transferSize": 12621,
+        "encodedBodySize": 12321,
+        "decodedBodySize": 12321
+      },
+      {
+        "name": "http://127.0.0.1:3118/assets/status-p10-complete@2x-CQ476l4O.png",
+        "initiatorType": "img",
+        "startTime": 2457.7000000011176,
+        "duration": 13.699999999254942,
+        "transferSize": 46278,
+        "encodedBodySize": 45978,
+        "decodedBodySize": 45978
+      }
+    ],
+    "totals": {
+      "requests": 3,
+      "transfer": {
+        "bytes": 73242,
+        "kib": 71.5,
+        "mib": 0.07
+      },
+      "encodedBody": {
+        "bytes": 72342,
+        "kib": 70.6,
+        "mib": 0.07
+      },
+      "decodedBody": {
+        "bytes": 107296,
+        "kib": 104.8,
+        "mib": 0.1
+      }
+    },
+    "duplicates": [],
+    "largest": [
+      {
+        "url": "http://127.0.0.1:3118/assets/status-p10-complete@2x-CQ476l4O.png",
+        "transferSize": {
+          "bytes": 46278,
+          "kib": 45.2,
+          "mib": 0.04
+        },
+        "duration": 13.699999999254942
+      },
+      {
+        "url": "http://127.0.0.1:3118/assets/GameSidebar-DW0ceQ3e.js",
+        "transferSize": {
+          "bytes": 14343,
+          "kib": 14,
+          "mib": 0.01
+        },
+        "duration": 16.800000000745058
+      },
+      {
+        "url": "http://127.0.0.1:3118/assets/status-waiting-for-player@2x-DZ0chhyR.png",
+        "transferSize": {
+          "bytes": 12621,
+          "kib": 12.3,
+          "mib": 0.01
+        },
+        "duration": 11.699999999254942
+      }
+    ],
+    "byExtension": {
+      "js": {
+        "requests": 1,
+        "transfer": {
+          "bytes": 14343,
+          "kib": 14,
+          "mib": 0.01
+        }
+      },
+      "png": {
+        "requests": 2,
+        "transfer": {
+          "bytes": 58899,
+          "kib": 57.5,
+          "mib": 0.06
+        }
+      }
+    }
+  },
+  "visitorMap": {
+    "phase": "visitor-map-entry",
+    "document": {
+      "domContentLoaded": 167.59999999962747,
+      "load": 167.7999999988824,
+      "transferSize": 814,
+      "encodedBodySize": 514,
+      "decodedBodySize": 879
+    },
+    "resources": [
+      {
+        "name": "http://127.0.0.1:3118/assets/status-legal-target@2x-CzKo8gTD.png",
+        "initiatorType": "img",
+        "startTime": 4180.9000000003725,
+        "duration": 3.199999999254942,
+        "transferSize": 7781,
+        "encodedBodySize": 7481,
+        "decodedBodySize": 7481
+      },
+      {
+        "name": "http://127.0.0.1:3118/assets/hako-map-tile-01-hall-2f-Ck6YnZI1.svg",
+        "initiatorType": "img",
+        "startTime": 4225.199999999255,
+        "duration": 31.09999999962747,
+        "transferSize": 4761,
+        "encodedBodySize": 4461,
+        "decodedBodySize": 16871
+      },
+      {
+        "name": "http://127.0.0.1:3118/assets/STORY-TILE-BACK-OFFICIAL-EYE-g6gkYOFM.webp",
+        "initiatorType": "img",
+        "startTime": 4225.5,
+        "duration": 21.09999999962747,
+        "transferSize": 7020,
+        "encodedBodySize": 6720,
+        "decodedBodySize": 6720
+      },
+      {
+        "name": "http://127.0.0.1:3118/assets/hako-map-tile-02-study-red-room-BPk5r5Zr.svg",
+        "initiatorType": "img",
+        "startTime": 4225.5,
+        "duration": 31.699999999254942,
+        "transferSize": 5356,
+        "encodedBodySize": 5056,
+        "decodedBodySize": 19267
+      },
+      {
+        "name": "http://127.0.0.1:3118/assets/hako-map-tile-04-lumber-room-kitchen-cP-SnEnv.svg",
+        "initiatorType": "img",
+        "startTime": 4225.5999999996275,
+        "duration": 33.90000000037253,
+        "transferSize": 4488,
+        "encodedBodySize": 4188,
+        "decodedBodySize": 15772
+      },
+      {
+        "name": "http://127.0.0.1:3118/assets/hako-map-tile-07-bath-room-toilet-DPTGm_9U.svg",
+        "initiatorType": "img",
+        "startTime": 4225.5999999996275,
+        "duration": 35.80000000074506,
+        "transferSize": 4732,
+        "encodedBodySize": 4432,
+        "decodedBodySize": 17549
+      },
+      {
+        "name": "http://127.0.0.1:3118/assets/hako-map-tile-05-Living-Ds9_FZvc.svg",
+        "initiatorType": "img",
+        "startTime": 4225.799999998882,
+        "duration": 34.600000001490116,
+        "transferSize": 4226,
+        "encodedBodySize": 3926,
+        "decodedBodySize": 15733
+      },
+      {
+        "name": "http://127.0.0.1:3118/assets/hako-map-tile-06-kids-room-CMcIkSq2.svg",
+        "initiatorType": "img",
+        "startTime": 4225.799999998882,
+        "duration": 48.100000001490116,
+        "transferSize": 6814,
+        "encodedBodySize": 6514,
+        "decodedBodySize": 23652
+      },
+      {
+        "name": "http://127.0.0.1:3118/assets/hako-map-tile-03-blue-room-hall-2f-MmpvPBST.svg",
+        "initiatorType": "img",
+        "startTime": 4225.9000000003725,
+        "duration": 43,
+        "transferSize": 4095,
+        "encodedBodySize": 3795,
+        "decodedBodySize": 14295
+      },
+      {
+        "name": "http://127.0.0.1:3118/assets/hako-map-tile-09-dining-C8yW75vi.svg",
+        "initiatorType": "img",
+        "startTime": 4225.9000000003725,
+        "duration": 47.19999999925494,
+        "transferSize": 4702,
+        "encodedBodySize": 4402,
+        "decodedBodySize": 17962
+      },
+      {
+        "name": "http://127.0.0.1:3118/assets/hako-map-tile-08-basement-BkA_jEGI.svg",
+        "initiatorType": "img",
+        "startTime": 4226,
+        "duration": 46.79999999888241,
+        "transferSize": 4258,
+        "encodedBodySize": 3958,
+        "decodedBodySize": 14346
+      }
+    ],
+    "totals": {
+      "requests": 11,
+      "transfer": {
+        "bytes": 58233,
+        "kib": 56.9,
+        "mib": 0.06
+      },
+      "encodedBody": {
+        "bytes": 54933,
+        "kib": 53.6,
+        "mib": 0.05
+      },
+      "decodedBody": {
+        "bytes": 169648,
+        "kib": 165.7,
+        "mib": 0.16
+      }
+    },
+    "duplicates": [],
+    "largest": [
+      {
+        "url": "http://127.0.0.1:3118/assets/status-legal-target@2x-CzKo8gTD.png",
+        "transferSize": {
+          "bytes": 7781,
+          "kib": 7.6,
+          "mib": 0.01
+        },
+        "duration": 3.199999999254942
+      },
+      {
+        "url": "http://127.0.0.1:3118/assets/STORY-TILE-BACK-OFFICIAL-EYE-g6gkYOFM.webp",
+        "transferSize": {
+          "bytes": 7020,
+          "kib": 6.9,
+          "mib": 0.01
+        },
+        "duration": 21.09999999962747
+      },
+      {
+        "url": "http://127.0.0.1:3118/assets/hako-map-tile-06-kids-room-CMcIkSq2.svg",
+        "transferSize": {
+          "bytes": 6814,
+          "kib": 6.7,
+          "mib": 0.01
+        },
+        "duration": 48.100000001490116
+      },
+      {
+        "url": "http://127.0.0.1:3118/assets/hako-map-tile-02-study-red-room-BPk5r5Zr.svg",
+        "transferSize": {
+          "bytes": 5356,
+          "kib": 5.2,
+          "mib": 0.01
+        },
+        "duration": 31.699999999254942
+      },
+      {
+        "url": "http://127.0.0.1:3118/assets/hako-map-tile-01-hall-2f-Ck6YnZI1.svg",
+        "transferSize": {
+          "bytes": 4761,
+          "kib": 4.6,
+          "mib": 0
+        },
+        "duration": 31.09999999962747
+      },
+      {
+        "url": "http://127.0.0.1:3118/assets/hako-map-tile-07-bath-room-toilet-DPTGm_9U.svg",
+        "transferSize": {
+          "bytes": 4732,
+          "kib": 4.6,
+          "mib": 0
+        },
+        "duration": 35.80000000074506
+      },
+      {
+        "url": "http://127.0.0.1:3118/assets/hako-map-tile-09-dining-C8yW75vi.svg",
+        "transferSize": {
+          "bytes": 4702,
+          "kib": 4.6,
+          "mib": 0
+        },
+        "duration": 47.19999999925494
+      },
+      {
+        "url": "http://127.0.0.1:3118/assets/hako-map-tile-04-lumber-room-kitchen-cP-SnEnv.svg",
+        "transferSize": {
+          "bytes": 4488,
+          "kib": 4.4,
+          "mib": 0
+        },
+        "duration": 33.90000000037253
+      },
+      {
+        "url": "http://127.0.0.1:3118/assets/hako-map-tile-08-basement-BkA_jEGI.svg",
+        "transferSize": {
+          "bytes": 4258,
+          "kib": 4.2,
+          "mib": 0
+        },
+        "duration": 46.79999999888241
+      },
+      {
+        "url": "http://127.0.0.1:3118/assets/hako-map-tile-05-Living-Ds9_FZvc.svg",
+        "transferSize": {
+          "bytes": 4226,
+          "kib": 4.1,
+          "mib": 0
+        },
+        "duration": 34.600000001490116
+      },
+      {
+        "url": "http://127.0.0.1:3118/assets/hako-map-tile-03-blue-room-hall-2f-MmpvPBST.svg",
+        "transferSize": {
+          "bytes": 4095,
+          "kib": 4,
+          "mib": 0
+        },
+        "duration": 43
+      }
+    ],
+    "byExtension": {
+      "png": {
+        "requests": 1,
+        "transfer": {
+          "bytes": 7781,
+          "kib": 7.6,
+          "mib": 0.01
+        }
+      },
+      "svg": {
+        "requests": 9,
+        "transfer": {
+          "bytes": 43432,
+          "kib": 42.4,
+          "mib": 0.04
+        }
+      },
+      "webp": {
+        "requests": 1,
+        "transfer": {
+          "bytes": 7020,
+          "kib": 6.9,
+          "mib": 0.01
+        }
+      }
+    },
+    "timeToMapMs": 156
+  },
+  "hakoMap": {
+    "phase": "hako-map-entry",
+    "document": {
+      "domContentLoaded": 170.40000000037253,
+      "load": 170.5,
+      "transferSize": 814,
+      "encodedBodySize": 514,
+      "decodedBodySize": 879
+    },
+    "resources": [
+      {
+        "name": "http://127.0.0.1:3118/assets/hako-map-tile-01-hall-2f-Ck6YnZI1.svg",
+        "initiatorType": "img",
+        "startTime": 4207.10000000149,
+        "duration": 24.799999998882413,
+        "transferSize": 4761,
+        "encodedBodySize": 4461,
+        "decodedBodySize": 16871
+      },
+      {
+        "name": "http://127.0.0.1:3118/assets/STORY-TILE-BACK-OFFICIAL-EYE-g6gkYOFM.webp",
+        "initiatorType": "img",
+        "startTime": 4207.200000001118,
+        "duration": 18.5,
+        "transferSize": 7020,
+        "encodedBodySize": 6720,
+        "decodedBodySize": 6720
+      },
+      {
+        "name": "http://127.0.0.1:3118/assets/hako-map-tile-02-study-red-room-BPk5r5Zr.svg",
+        "initiatorType": "img",
+        "startTime": 4207.200000001118,
+        "duration": 30.799999998882413,
+        "transferSize": 5356,
+        "encodedBodySize": 5056,
+        "decodedBodySize": 19267
+      },
+      {
+        "name": "http://127.0.0.1:3118/assets/hako-map-tile-07-bath-room-toilet-DPTGm_9U.svg",
+        "initiatorType": "img",
+        "startTime": 4207.300000000745,
+        "duration": 32.5,
+        "transferSize": 4732,
+        "encodedBodySize": 4432,
+        "decodedBodySize": 17549
+      },
+      {
+        "name": "http://127.0.0.1:3118/assets/hako-map-tile-04-lumber-room-kitchen-cP-SnEnv.svg",
+        "initiatorType": "img",
+        "startTime": 4207.5,
+        "duration": 32,
+        "transferSize": 4488,
+        "encodedBodySize": 4188,
+        "decodedBodySize": 15772
+      },
+      {
+        "name": "http://127.0.0.1:3118/assets/hako-map-tile-05-Living-Ds9_FZvc.svg",
+        "initiatorType": "img",
+        "startTime": 4207.60000000149,
+        "duration": 34.09999999962747,
+        "transferSize": 4226,
+        "encodedBodySize": 3926,
+        "decodedBodySize": 15733
+      },
+      {
+        "name": "http://127.0.0.1:3118/assets/hako-map-tile-06-kids-room-CMcIkSq2.svg",
+        "initiatorType": "img",
+        "startTime": 4207.800000000745,
+        "duration": 50.5,
+        "transferSize": 6814,
+        "encodedBodySize": 6514,
+        "decodedBodySize": 23652
+      },
+      {
+        "name": "http://127.0.0.1:3118/assets/hako-map-tile-09-dining-C8yW75vi.svg",
+        "initiatorType": "img",
+        "startTime": 4207.9000000003725,
+        "duration": 48.40000000037253,
+        "transferSize": 4702,
+        "encodedBodySize": 4402,
+        "decodedBodySize": 17962
+      },
+      {
+        "name": "http://127.0.0.1:3118/assets/hako-map-tile-03-blue-room-hall-2f-MmpvPBST.svg",
+        "initiatorType": "img",
+        "startTime": 4208,
+        "duration": 51.100000001490116,
+        "transferSize": 4095,
+        "encodedBodySize": 3795,
+        "decodedBodySize": 14295
+      },
+      {
+        "name": "http://127.0.0.1:3118/assets/hako-map-tile-08-basement-BkA_jEGI.svg",
+        "initiatorType": "img",
+        "startTime": 4208.200000001118,
+        "duration": 52.19999999925494,
+        "transferSize": 4258,
+        "encodedBodySize": 3958,
+        "decodedBodySize": 14346
+      }
+    ],
+    "totals": {
+      "requests": 10,
+      "transfer": {
+        "bytes": 50452,
+        "kib": 49.3,
+        "mib": 0.05
+      },
+      "encodedBody": {
+        "bytes": 47452,
+        "kib": 46.3,
+        "mib": 0.05
+      },
+      "decodedBody": {
+        "bytes": 162167,
+        "kib": 158.4,
+        "mib": 0.15
+      }
+    },
+    "duplicates": [],
+    "largest": [
+      {
+        "url": "http://127.0.0.1:3118/assets/STORY-TILE-BACK-OFFICIAL-EYE-g6gkYOFM.webp",
+        "transferSize": {
+          "bytes": 7020,
+          "kib": 6.9,
+          "mib": 0.01
+        },
+        "duration": 18.5
+      },
+      {
+        "url": "http://127.0.0.1:3118/assets/hako-map-tile-06-kids-room-CMcIkSq2.svg",
+        "transferSize": {
+          "bytes": 6814,
+          "kib": 6.7,
+          "mib": 0.01
+        },
+        "duration": 50.5
+      },
+      {
+        "url": "http://127.0.0.1:3118/assets/hako-map-tile-02-study-red-room-BPk5r5Zr.svg",
+        "transferSize": {
+          "bytes": 5356,
+          "kib": 5.2,
+          "mib": 0.01
+        },
+        "duration": 30.799999998882413
+      },
+      {
+        "url": "http://127.0.0.1:3118/assets/hako-map-tile-01-hall-2f-Ck6YnZI1.svg",
+        "transferSize": {
+          "bytes": 4761,
+          "kib": 4.6,
+          "mib": 0
+        },
+        "duration": 24.799999998882413
+      },
+      {
+        "url": "http://127.0.0.1:3118/assets/hako-map-tile-07-bath-room-toilet-DPTGm_9U.svg",
+        "transferSize": {
+          "bytes": 4732,
+          "kib": 4.6,
+          "mib": 0
+        },
+        "duration": 32.5
+      },
+      {
+        "url": "http://127.0.0.1:3118/assets/hako-map-tile-09-dining-C8yW75vi.svg",
+        "transferSize": {
+          "bytes": 4702,
+          "kib": 4.6,
+          "mib": 0
+        },
+        "duration": 48.40000000037253
+      },
+      {
+        "url": "http://127.0.0.1:3118/assets/hako-map-tile-04-lumber-room-kitchen-cP-SnEnv.svg",
+        "transferSize": {
+          "bytes": 4488,
+          "kib": 4.4,
+          "mib": 0
+        },
+        "duration": 32
+      },
+      {
+        "url": "http://127.0.0.1:3118/assets/hako-map-tile-08-basement-BkA_jEGI.svg",
+        "transferSize": {
+          "bytes": 4258,
+          "kib": 4.2,
+          "mib": 0
+        },
+        "duration": 52.19999999925494
+      },
+      {
+        "url": "http://127.0.0.1:3118/assets/hako-map-tile-05-Living-Ds9_FZvc.svg",
+        "transferSize": {
+          "bytes": 4226,
+          "kib": 4.1,
+          "mib": 0
+        },
+        "duration": 34.09999999962747
+      },
+      {
+        "url": "http://127.0.0.1:3118/assets/hako-map-tile-03-blue-room-hall-2f-MmpvPBST.svg",
+        "transferSize": {
+          "bytes": 4095,
+          "kib": 4,
+          "mib": 0
+        },
+        "duration": 51.100000001490116
+      }
+    ],
+    "byExtension": {
+      "svg": {
+        "requests": 9,
+        "transfer": {
+          "bytes": 43432,
+          "kib": 42.4,
+          "mib": 0.04
+        }
+      },
+      "webp": {
+        "requests": 1,
+        "transfer": {
+          "bytes": 7020,
+          "kib": 6.9,
+          "mib": 0.01
+        }
+      }
+    },
+    "timeToMapMs": 156
+  },
+  "hakoSidebar": {
+    "phase": "hako-sidebar",
+    "document": {
+      "domContentLoaded": 170.40000000037253,
+      "load": 170.5,
+      "transferSize": 814,
+      "encodedBodySize": 514,
+      "decodedBodySize": 879
+    },
+    "resources": [],
+    "totals": {
+      "requests": 0,
+      "transfer": {
+        "bytes": 0,
+        "kib": 0,
+        "mib": 0
+      },
+      "encodedBody": {
+        "bytes": 0,
+        "kib": 0,
+        "mib": 0
+      },
+      "decodedBody": {
+        "bytes": 0,
+        "kib": 0,
+        "mib": 0
+      }
+    },
+    "duplicates": [],
+    "largest": [],
+    "byExtension": {}
+  },
+  "visitorSidebar": {
+    "phase": "visitor-sidebar",
+    "document": {
+      "domContentLoaded": 167.59999999962747,
+      "load": 167.7999999988824,
+      "transferSize": 814,
+      "encodedBodySize": 514,
+      "decodedBodySize": 879
+    },
+    "resources": [],
+    "totals": {
+      "requests": 0,
+      "transfer": {
+        "bytes": 0,
+        "kib": 0,
+        "mib": 0
+      },
+      "encodedBody": {
+        "bytes": 0,
+        "kib": 0,
+        "mib": 0
+      },
+      "decodedBody": {
+        "bytes": 0,
+        "kib": 0,
+        "mib": 0
+      }
+    },
+    "duplicates": [],
+    "largest": [],
+    "byExtension": {}
+  },
+  "cardInspect": {
+    "phase": "visitor-card-inspect",
+    "document": {
+      "domContentLoaded": 167.59999999962747,
+      "load": 167.7999999988824,
+      "transferSize": 814,
+      "encodedBodySize": 514,
+      "decodedBodySize": 879
+    },
+    "resources": [
+      {
+        "name": "http://127.0.0.1:3118/assets/CardInspectDialog-CDBWeDH0.js",
+        "initiatorType": "script",
+        "startTime": 8181.4000000003725,
+        "duration": 5.099999999627471,
+        "transferSize": 2278,
+        "encodedBodySize": 1978,
+        "decodedBodySize": 5042
+      },
+      {
+        "name": "http://127.0.0.1:3118/assets/card-V01-1440x2160-DrbZf0qP.png",
+        "initiatorType": "img",
+        "startTime": 8200.400000000373,
+        "duration": 13.399999998509884,
+        "transferSize": 465207,
+        "encodedBodySize": 464907,
+        "decodedBodySize": 464907
+      }
+    ],
+    "totals": {
+      "requests": 2,
+      "transfer": {
+        "bytes": 467485,
+        "kib": 456.5,
+        "mib": 0.45
+      },
+      "encodedBody": {
+        "bytes": 466885,
+        "kib": 455.9,
+        "mib": 0.45
+      },
+      "decodedBody": {
+        "bytes": 469949,
+        "kib": 458.9,
+        "mib": 0.45
+      }
+    },
+    "duplicates": [],
+    "largest": [
+      {
+        "url": "http://127.0.0.1:3118/assets/card-V01-1440x2160-DrbZf0qP.png",
+        "transferSize": {
+          "bytes": 465207,
+          "kib": 454.3,
+          "mib": 0.44
+        },
+        "duration": 13.399999998509884
+      },
+      {
+        "url": "http://127.0.0.1:3118/assets/CardInspectDialog-CDBWeDH0.js",
+        "transferSize": {
+          "bytes": 2278,
+          "kib": 2.2,
+          "mib": 0
+        },
+        "duration": 5.099999999627471
+      }
+    ],
+    "byExtension": {
+      "js": {
+        "requests": 1,
+        "transfer": {
+          "bytes": 2278,
+          "kib": 2.2,
+          "mib": 0
+        }
+      },
+      "png": {
+        "requests": 1,
+        "transfer": {
+          "bytes": 465207,
+          "kib": 454.3,
+          "mib": 0.44
+        }
+      }
+    }
+  },
+  "initialFullCardRequests": [],
+  "sharedBackRequestCount": 1,
+  "reducedMotionMatches": false,
+  "horizontalOverflow": {
+    "visitor": false,
+    "hako": false
+  },
+  "consoleErrors": []
+}
