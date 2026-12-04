@@ -555,6 +555,114 @@ test("active turn, noise, secret area, private items, private peek, and logs sur
   }
 });
 
+test("Hako private location and Diary archive survive reconnect and SQLite restart", () => {
+  const temporary = createTempDatabasePath();
+  let first: PersistentContext | null = null;
+  let second: PersistentContext | null = null;
+  let fixturePowers: PowerState | null = null;
+  try {
+    first = openPersistentManager(temporary.path, {
+      autoCompleteHakoStartSetup: true,
+      powerStateFactory: () => {
+        const powers = createPowerState({
+          shuffle: (values) => [...values],
+          initialHand: ["P01", "P02", "P10"],
+        });
+        powers.drawPile = powers.drawPile.filter(
+          (cardId) => cardId !== "P03" && cardId !== "P04",
+        );
+        powers.setPowers.left = "P03";
+        fixturePowers = powers;
+        return powers;
+      },
+      gameStateFixture: ({ board, story, visitorIds }) => {
+        assert.ok(fixturePowers);
+        const studySlot = board.shadowSlots.find(
+          (slot) => slot.roomId === "study",
+        );
+        assert.ok(studySlot);
+        detachStoryTile(story, "ST-HAKO-01");
+        story.slots[studySlot.shadowId] = [
+          ...(story.slots[studySlot.shadowId] ?? []),
+          "ST-HAKO-01",
+        ];
+        story.hakoShadowId = studySlot.shadowId;
+        board.hakoRoomId = "study";
+        story.diaryTiles = ["ST-DIARY-01", "ST-DIARY-02"];
+        fixturePowers.outOfPlay = [
+          {
+            cardId: "P04",
+            originalSlot: "left",
+            sourcePlayerId: visitorIds[0] ?? "visitor",
+            actionId: "phase-three-persistence-out-of-play",
+            turnId: "phase-three-persistence-turn",
+            gameRound: 1,
+          },
+        ];
+        fixturePowers.p10State.usedThisGame = true;
+        fixturePowers.p10State.status = "complete";
+        fixturePowers.p10State.triggeredByPlayerId =
+          visitorIds[0] ?? "visitor";
+        fixturePowers.p10State.triggerTurnId =
+          "phase-three-persistence-trigger";
+        fixturePowers.p10State.completedByPlayerId =
+          visitorIds[1] ?? visitorIds[0] ?? "visitor";
+      },
+    });
+    const players = createThreePlayers(first.rooms);
+    first.rooms.startGame("PERS26", players.host.session.playerId);
+    const before = first.rooms.getSnapshot(
+      "PERS26",
+      players.hako.session.playerId,
+    ).hakoPrivateInfo;
+    assert.ok(before);
+    assert.equal(before.currentRoomName, "Study");
+    assert.equal(before.diaryArchive.unlockedCount, 2);
+    const entryByPower = Object.fromEntries(
+      before.diaryArchive.entries.map((entry) => [entry.power.id, entry]),
+    );
+    assert.equal(entryByPower.P01?.powerState, "hand");
+    assert.equal(entryByPower.P02?.activationBlockedByUnlockedCount, true);
+    assert.equal(entryByPower.P03?.powerState, "left-slot");
+    assert.equal(entryByPower.P04?.powerState, "out-of-play");
+    assert.equal(entryByPower.P10?.powerState, "used");
+
+    first.rooms.close();
+    first = null;
+    second = openPersistentManager(temporary.path);
+    const resumedHako = second.rooms.reconnect(
+      players.hako.session,
+      "phase-three-persistence-hako",
+    ).snapshot;
+    assert.deepEqual(resumedHako.hakoPrivateInfo, before);
+
+    for (const visitor of [players.host, players.second]) {
+      const resumedVisitor: RoomSnapshot = second.rooms.reconnect(
+        visitor.session,
+        `phase-three-persistence-${visitor.session.playerId}`,
+      ).snapshot;
+      assert.equal(resumedVisitor.hakoPrivateInfo, null);
+      const json = JSON.stringify(resumedVisitor);
+      assert.equal(
+        json.includes(
+          `"currentShadowId":"${before.currentShadowId}"`,
+        ),
+        false,
+      );
+      assert.equal(json.includes("hakoShadowId"), false);
+      assert.equal(json.includes("currentShadowLabel"), false);
+      assert.equal(json.includes("currentShadowPosition"), false);
+      assert.equal(json.includes("diaryArchive"), false);
+      assert.equal(json.includes("hakoTile"), false);
+      assert.equal(json.includes('"slot":"left"'), false);
+    }
+  } finally {
+    first?.rooms.close();
+    second?.rooms.close();
+    rmSync(temporary.directory, { recursive: true, force: true });
+  }
+});
+
 test("processed action signatures survive restart with duplicate and conflict semantics", () => {
   const temporary = createTempDatabasePath();
   let first: PersistentContext | null = null;

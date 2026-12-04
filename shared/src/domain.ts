@@ -1083,10 +1083,46 @@ export interface HakoTurnView {
   power: HakoPowerTurnView;
 }
 
+export type HakoDiaryPowerState =
+  | "not-acquired"
+  | "hand"
+  | "left-slot"
+  | "right-slot"
+  | "used"
+  | "out-of-play";
+
+/**
+ * 箱女私有 Diary 档案中的固定 D01–D10 → P01–P10 对应项。
+ * unlocked 只来自服务器真实 diaryTiles；powerState 只来自服务端 Power 状态。
+ */
+export interface HakoDiaryArchiveEntryView {
+  diaryId: string;
+  diaryTileId: string;
+  diaryNumber: number;
+  unlocked: boolean;
+  power: PowerCardSnapshot;
+  powerState: HakoDiaryPowerState;
+  /** 例如 P02 尚不足 3 张已解锁 Power 时的临时阻塞。 */
+  activationBlockedByUnlockedCount: boolean;
+}
+
+/** 固定十项的私有档案；不包含牌堆顺序或其他隐藏卡。 */
+export interface HakoDiaryArchiveView {
+  unlockedCount: number;
+  totalCount: 10;
+  entries: HakoDiaryArchiveEntryView[];
+}
+
 /** 箱女本人持续可见的私有栏信息；普通访客始终收到 null。 */
 export interface HakoPrivateView {
   currentRoomId: string;
+  currentRoomName: string;
+  currentShadowId: string;
+  currentShadowLabel: string;
+  currentShadowPosition: number;
+  hakoTile: StoryTileSnapshot;
   weaknessTile: StoryTileSnapshot;
+  diaryArchive: HakoDiaryArchiveView;
 }
 
 export type HakobitoMovePreview = HakoMovePreview;

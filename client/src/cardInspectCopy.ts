@@ -34,6 +34,12 @@ export interface CardInspectContent {
   source: CardInspectSource;
   sourceLabel: string;
   translationNotice: string;
+  linkedDiary?: {
+    id: string;
+    unlocked: boolean;
+    narrativeStatus: "pending";
+    narrativeNotice: string;
+  };
 }
 
 export interface CardInspectAction {
@@ -123,6 +129,10 @@ const STORY_CHINESE_ITEM_COPY: Readonly<Record<string, string>> =
 
 export function powerInspectContent(
   card: PowerCardSnapshot,
+  options: {
+    diaryId?: string;
+    diaryUnlocked?: boolean;
+  } = {},
 ): CardInspectContent {
   const chinese = POWER_CHINESE_COPY[card.id];
   const source =
@@ -155,6 +165,17 @@ export function powerInspectContent(
       source === "official"
         ? OFFICIAL_CHINESE_NOTICE
         : "中文状态说明 · 非官方译文",
+    ...(options.diaryId
+      ? {
+          linkedDiary: {
+            id: options.diaryId,
+            unlocked: options.diaryUnlocked ?? false,
+            narrativeStatus: "pending" as const,
+            narrativeNotice:
+              "官方 Diary 叙事文字待补；不得根据编号补写日记内容。",
+          },
+        }
+      : {}),
   };
 }
 

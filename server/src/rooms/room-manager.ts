@@ -17,6 +17,7 @@ import type {
   GameEndReason,
   GameActionPayload,
   HakoMovePreview,
+  HakoPrivateView,
   HakoSetupView,
   HakoStartPreview,
   HakoTurnView,
@@ -76,6 +77,7 @@ import {
   type BoardState,
 } from "../game/board.ts";
 import {
+  BASIC_POWER_IDS,
   activateP06Interrupt,
   activateP07Interrupt,
   activateP08Interrupt,
@@ -7458,12 +7460,15 @@ export class RoomManager {
       if (
         viewer.role === "hako-onna" &&
         room.board.hakoRoomId !== null &&
+        room.story.hakoShadowId !== null &&
+        room.powers &&
         room.story.weaknessTileId !== null
       ) {
-        hakoPrivateInfo = {
-          currentRoomId: room.board.hakoRoomId,
-          weaknessTile: storyTileSnapshot(room.story.weaknessTileId),
-        };
+        hakoPrivateInfo = hakoPrivateInfoView(
+          room.board,
+          room.story,
+          room.powers,
+        );
       }
       board = {
         tiles: publicBoardTiles(room.board.tiles),
@@ -8126,6 +8131,96 @@ function determineSetupPhase(
     return "INITIAL_POWER";
   }
   return null;
+}
+
+function hakoPrivateInfoView(
+  board: BoardState,
+  story: StoryState,
+  powers: PowerState,
+): HakoPrivateView | null {
+  if (
+    !board.hakoRoomId ||
+    !story.hakoShadowId ||
+    !story.weaknessTileId
+  ) {
+    throw new RoomError(
+      "HAKO_PRIVATE_STATE_INCOMPLETE",
+      "箱女的当前位置或真实弱点尚未完整设置。",
+    );
+  }
+  const roomSlots = board.shadowSlots.filter(
+    (slot) => slot.roomId === board.hakoRoomId,
+  );
+  const currentSlot = roomSlots.find(
+    (slot) => slot.shadowId === story.hakoShadowId,
+  );
+  const suitcaseSlot = story.suitcaseShadows.find(
+    (suitcase) =>
+      suitcase.shadowId === story.hakoShadowId &&
+      suitcase.roomId === board.hakoRoomId,
+  );
+  if (!currentSlot && !suitcaseSlot) {
+    return null;
+  }
+  const currentShadowPosition = currentSlot
+    ? roomSlots.findIndex(
+        (slot) => slot.shadowId === currentSlot.shadowId,
+      ) + 1
+    : roomSlots.length + 1;
+  const unlockedPowerCount = unlockedPowerIdsFromDiary(
+    story.diaryTiles,
+  ).length;
+  const entries = BASIC_POWER_IDS.map((powerId, index) => {
+    const diaryNumber = index + 1;
+    const diaryId = `D${String(diaryNumber).padStart(2, "0")}`;
+    const diaryTileId = `ST-DIARY-${String(diaryNumber).padStart(2, "0")}`;
+    const power = powerCardSnapshot(powerId, story.diaryTiles);
+    let powerState: HakoPrivateView["diaryArchive"]["entries"][number]["powerState"];
+    if (powers.outOfPlay.some((record) => record.cardId === powerId)) {
+      powerState = "out-of-play";
+    } else if (powers.setPowers.left === powerId) {
+      powerState = "left-slot";
+    } else if (powers.setPowers.right === powerId) {
+      powerState = "right-slot";
+    } else if (
+      powerId === "P10" &&
+      powers.p10State.usedThisGame
+    ) {
+      powerState = "used";
+    } else if (powers.hand.includes(powerId)) {
+      powerState = "hand";
+    } else {
+      powerState = "not-acquired";
+    }
+    return {
+      diaryId,
+      diaryTileId,
+      diaryNumber,
+      unlocked: story.diaryTiles.includes(diaryTileId),
+      power,
+      powerState,
+      activationBlockedByUnlockedCount:
+        power.requiredUnlockedPowers > unlockedPowerCount,
+    };
+  });
+  return {
+    currentRoomId: board.hakoRoomId,
+    currentRoomName: roomName(board.hakoRoomId),
+    currentShadowId: story.hakoShadowId,
+    currentShadowLabel:
+      currentSlot?.label ??
+      (suitcaseSlot
+        ? "Suitcase 额外 Shadow"
+        : `Shadow ${currentShadowPosition}`),
+    currentShadowPosition,
+    hakoTile: storyTileSnapshot("ST-HAKO-01"),
+    weaknessTile: storyTileSnapshot(story.weaknessTileId),
+    diaryArchive: {
+      unlockedCount: unlockedPowerCount,
+      totalCount: 10,
+      entries,
+    },
+  };
 }
 
 function requireSetupPhase(

@@ -168,6 +168,15 @@ export function CardInspectDialog({
                   <dt>当前状态</dt>
                   <dd>{status}</dd>
                 </div>
+                {content.linkedDiary ? (
+                  <div>
+                    <dt>对应 Diary</dt>
+                    <dd>
+                      {content.linkedDiary.id} ·{" "}
+                      {content.linkedDiary.unlocked ? "已解锁" : "未解锁"}
+                    </dd>
+                  </div>
+                ) : null}
               </dl>
             </div>
             <button
@@ -226,6 +235,11 @@ export function CardInspectDialog({
             <p className="visitor-item-inspect-effect">{rule}</p>
             {warning ? (
               <p className="visitor-item-inspect-warning">{warning}</p>
+            ) : null}
+            {content.linkedDiary ? (
+              <p className="visitor-item-inspect-diary-pending">
+                {content.linkedDiary.narrativeNotice}
+              </p>
             ) : null}
           </div>
 

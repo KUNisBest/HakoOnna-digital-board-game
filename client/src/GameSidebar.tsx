@@ -8,6 +8,7 @@ import {
 
 import type {
   GameActionPayload,
+  HakoDiaryArchiveEntryView,
   PowerCardSnapshot,
   RoomSnapshot,
   StoryTileSnapshot,
@@ -22,6 +23,7 @@ import {
 } from "./cardInspectCopy.ts";
 import { FreeActionsPanel } from "./FreeActionsPanel.tsx";
 import {
+  diaryPowerStateLabel,
   powerSidebarStatus,
   sidebarSectionOrder,
 } from "./gameSidebarModel.ts";
@@ -203,6 +205,26 @@ export function GameSidebar({
     });
   };
 
+  const inspectDiaryPower = (
+    entry: HakoDiaryArchiveEntryView,
+    returnFocus: HTMLButtonElement,
+  ) => {
+    const location = diaryPowerStateLabel(entry.powerState);
+    setInspectTarget({
+      content: powerInspectContent(entry.power, {
+        diaryId: entry.diaryId,
+        diaryUnlocked: entry.unlocked,
+      }),
+      imageUrl: visiblePowerCardAsset(entry.power.id),
+      status: `${entry.unlocked ? "Diary 已解锁" : "Diary 未解锁"} · ${location}${
+        entry.activationBlockedByUnlockedCount
+          ? ` · 暂不可激活（需 ${entry.power.requiredUnlockedPowers} 个已解锁 Power）`
+          : ""
+      }`,
+      returnFocus,
+    });
+  };
+
   return (
     <aside
       id="game-sidebar"
@@ -288,6 +310,22 @@ export function GameSidebar({
               </p>
             )}
           </section>
+
+          {snapshot.hakoPrivateInfo ? (
+            <DiaryArchiveSection
+              archive={snapshot.hakoPrivateInfo.diaryArchive}
+              sectionIndex="05"
+              onInspect={inspectDiaryPower}
+            />
+          ) : null}
+
+          {snapshot.hakoPrivateInfo ? (
+            <HakoSecretLocationSection
+              privateInfo={snapshot.hakoPrivateInfo}
+              sectionIndex="06"
+              onInspect={inspectStoryTile}
+            />
+          ) : null}
         </>
       ) : (
         <>
@@ -411,7 +449,7 @@ export function GameSidebar({
 
       <PublicVisitorItemsSection
         entries={snapshot.visitorItemTable}
-        sectionIndex="05"
+        sectionIndex={isHako ? "07" : "05"}
         onInspect={inspectPublicVisitorCard}
       />
 
@@ -434,6 +472,152 @@ export function GameSidebar({
         />
       ) : null}
     </aside>
+  );
+}
+
+function DiaryArchiveSection({
+  archive,
+  sectionIndex,
+  onInspect,
+}: {
+  archive: NonNullable<RoomSnapshot["hakoPrivateInfo"]>["diaryArchive"];
+  sectionIndex: string;
+  onInspect: (
+    entry: HakoDiaryArchiveEntryView,
+    returnFocus: HTMLButtonElement,
+  ) => void;
+}) {
+  const headingId = useId();
+  return (
+    <section
+      className="sidebar-section diary-archive-section"
+      aria-labelledby={headingId}
+      data-testid="hako-diary-archive"
+    >
+      <p className="sidebar-section-index" aria-hidden="true">
+        {sectionIndex}
+      </p>
+      <div className="diary-archive-heading">
+        <h3 id={headingId}>Diary 解锁档案</h3>
+        <strong>
+          已解锁 {archive.unlockedCount} / {archive.totalCount}
+        </strong>
+      </div>
+      <p className="diary-archive-note">
+        D01–D10 与 P01–P10 固定对应；此处不显示牌堆顺序或其他隐藏卡。
+      </p>
+      <div className="diary-archive-list">
+        {archive.entries.map((entry) => {
+          const content = powerInspectContent(entry.power, {
+            diaryId: entry.diaryId,
+            diaryUnlocked: entry.unlocked,
+          });
+          const location = diaryPowerStateLabel(entry.powerState);
+          return (
+            <button
+              key={entry.diaryId}
+              type="button"
+              className={`diary-archive-entry ${
+                entry.unlocked ? "unlocked" : "locked"
+              }`}
+              aria-haspopup="dialog"
+              aria-label={`查看 ${entry.diaryId} / ${entry.power.id} ${entry.power.officialName}，${
+                entry.unlocked ? "Diary 已解锁" : "Diary 未解锁"
+              }，${location}`}
+              onClick={(event) =>
+                onInspect(entry, event.currentTarget)
+              }
+            >
+              <span className="diary-archive-number">
+                <small>{entry.unlocked ? "UNLOCKED" : "LOCKED"}</small>
+                <strong>{entry.diaryId}</strong>
+                <em>{entry.power.id}</em>
+              </span>
+              <span className="diary-archive-copy">
+                <small>
+                  {location}
+                  {entry.activationBlockedByUnlockedCount
+                    ? ` · 需 ${entry.power.requiredUnlockedPowers} 个已解锁`
+                    : ""}
+                </small>
+                <strong>{entry.power.officialName}</strong>
+                <span>
+                  {content.titleZh} · {content.ruleZh}
+                </span>
+              </span>
+              <span
+                className="diary-archive-status"
+                aria-hidden="true"
+              >
+                {entry.unlocked ? "已解锁" : "锁定"}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function HakoSecretLocationSection({
+  privateInfo,
+  sectionIndex,
+  onInspect,
+}: {
+  privateInfo: NonNullable<RoomSnapshot["hakoPrivateInfo"]>;
+  sectionIndex: string;
+  onInspect: (
+    tile: StoryTileSnapshot,
+    options: {
+      faceUp?: boolean;
+      status?: string;
+      canUse?: boolean;
+      useDangerous?: boolean;
+    },
+    returnFocus: HTMLButtonElement,
+  ) => void;
+}) {
+  const headingId = useId();
+  const status = `秘密位置 · 仅你可见 · ${privateInfo.currentRoomName} · ${privateInfo.currentShadowLabel}`;
+  return (
+    <section
+      className="sidebar-section hako-secret-location-section"
+      aria-labelledby={headingId}
+      data-testid="hako-private-location"
+    >
+      <p className="sidebar-section-index" aria-hidden="true">
+        {sectionIndex}
+      </p>
+      <h3 id={headingId}>我的秘密位置</h3>
+      <button
+        type="button"
+        className="hako-secret-location-card"
+        aria-haspopup="dialog"
+        aria-label={`查看箱女当前秘密位置：${privateInfo.currentRoomName}，${privateInfo.currentShadowLabel}`}
+        onClick={(event) =>
+          onInspect(
+            privateInfo.hakoTile,
+            { faceUp: true, status },
+            event.currentTarget,
+          )
+        }
+      >
+        <img
+          src={storyTileFrontAsset("ST-HAKO-01")}
+          alt="箱女 ST-HAKO-01 当前秘密位置"
+          loading="lazy"
+        />
+        <span className="hako-secret-location-copy">
+          <small>ST-HAKO-01 · HAKO ONNA</small>
+          <strong>{privateInfo.currentRoomName}</strong>
+          <span>
+            位置 {privateInfo.currentShadowPosition} ·{" "}
+            {privateInfo.currentShadowLabel}
+          </span>
+          <em>秘密位置 · 仅你可见</em>
+        </span>
+      </button>
+    </section>
   );
 }
 

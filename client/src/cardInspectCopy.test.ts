@@ -14,6 +14,7 @@ import {
   visitorItemInspectContent,
 } from "./cardInspectCopy.ts";
 import {
+  diaryPowerStateLabel,
   HAKO_SIDEBAR_SECTIONS,
   VISITOR_SIDEBAR_SECTIONS,
   powerSidebarStatus,
@@ -108,6 +109,22 @@ test("Diary has its P mapping but no invented narrative", () => {
   assert.match(content.ruleEn, /pending/i);
 });
 
+test("Diary-linked Power inspection names the D card and keeps narrative pending", () => {
+  const content = powerInspectContent(power("P04"), {
+    diaryId: "D04",
+    diaryUnlocked: true,
+  });
+
+  assert.equal(content.linkedDiary?.id, "D04");
+  assert.equal(content.linkedDiary?.unlocked, true);
+  assert.equal(content.linkedDiary?.narrativeStatus, "pending");
+  assert.match(content.linkedDiary?.narrativeNotice ?? "", /叙事文字待补/);
+  assert.doesNotMatch(
+    content.linkedDiary?.narrativeNotice ?? "",
+    /很久|那一天|她曾经|我的日记/,
+  );
+});
+
 test("face-down Story inspection never exposes the real tile name or ID", () => {
   const hidden = storyTileInspectContent(
     {
@@ -144,6 +161,8 @@ test("sidebar order matches the phase-one information architecture", () => {
       "set-power-left",
       "set-power-right",
       "power-hand",
+      "diary-archive",
+      "secret-location",
       "public-visitor-items",
     ],
   );
@@ -160,6 +179,10 @@ test("sidebar order matches the phase-one information architecture", () => {
     ),
     /本局已使用/,
   );
+  assert.equal(diaryPowerStateLabel("not-acquired"), "尚未获得");
+  assert.equal(diaryPowerStateLabel("left-slot"), "左侧 Set Power");
+  assert.equal(diaryPowerStateLabel("right-slot"), "右侧 Set Power");
+  assert.equal(diaryPowerStateLabel("out-of-play"), "已永久移出");
 });
 
 test("public Visitor Items are disclosed in the sidebar and removed from center", () => {

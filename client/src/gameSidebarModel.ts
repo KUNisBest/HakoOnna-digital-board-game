@@ -1,4 +1,5 @@
 import type {
+  HakoDiaryPowerState,
   PlayerRole,
   PowerCardSnapshot,
 } from "@hako/shared";
@@ -16,6 +17,8 @@ export const HAKO_SIDEBAR_SECTIONS = Object.freeze([
   "set-power-left",
   "set-power-right",
   "power-hand",
+  "diary-archive",
+  "secret-location",
   "public-visitor-items",
 ] as const);
 
@@ -63,4 +66,23 @@ export function powerInitialCandidateStatus(
     return "官方资料待补";
   }
   return "初始 Power 候选";
+}
+
+export function diaryPowerStateLabel(
+  state: HakoDiaryPowerState,
+): string {
+  switch (state) {
+    case "not-acquired":
+      return "尚未获得";
+    case "hand":
+      return "在箱女手牌";
+    case "left-slot":
+      return "左侧 Set Power";
+    case "right-slot":
+      return "右侧 Set Power";
+    case "used":
+      return "本局已使用";
+    case "out-of-play":
+      return "已永久移出";
+  }
 }

@@ -494,6 +494,201 @@ input:focus {
   line-height: 1.4;
 }
 
+.diary-archive-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.55rem;
+  align-items: baseline;
+}
+
+.diary-archive-heading h3 {
+  margin-bottom: 0.28rem;
+}
+
+.diary-archive-heading > strong {
+  flex: 0 0 auto;
+  color: #d9b978;
+  font-size: 0.55rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.diary-archive-note {
+  margin: 0 0 0.6rem;
+  color: var(--muted);
+  font-size: 0.54rem;
+  line-height: 1.5;
+}
+
+.diary-archive-list {
+  display: grid;
+  gap: 0.32rem;
+}
+
+.diary-archive-entry {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid rgba(216, 201, 174, 0.12);
+  border-left: 2px solid rgba(165, 130, 77, 0.36);
+  padding: 0.42rem 0.4rem;
+  color: var(--paper);
+  background: rgba(8, 7, 6, 0.28);
+  text-align: left;
+}
+
+.diary-archive-entry.unlocked {
+  border-left-color: #b38a4d;
+  background:
+    linear-gradient(90deg, rgba(165, 130, 77, 0.12), transparent 72%),
+    rgba(8, 7, 6, 0.32);
+}
+
+.diary-archive-entry.locked {
+  color: #81796e;
+  background: rgba(8, 7, 6, 0.2);
+}
+
+.diary-archive-entry:hover,
+.diary-archive-entry:focus-visible {
+  border-color: rgba(214, 181, 117, 0.58);
+  background-color: rgba(101, 70, 36, 0.16);
+}
+
+.diary-archive-number {
+  display: grid;
+  gap: 0.04rem;
+  border-right: 1px solid rgba(216, 201, 174, 0.14);
+  padding-right: 0.4rem;
+}
+
+.diary-archive-number small,
+.diary-archive-number em,
+.diary-archive-copy small {
+  color: var(--muted);
+  font-size: 0.45rem;
+  font-style: normal;
+  letter-spacing: 0.045em;
+}
+
+.diary-archive-entry.unlocked .diary-archive-number small {
+  color: var(--brass);
+}
+
+.diary-archive-number strong {
+  color: inherit;
+  font-family: "Bahnschrift SemiCondensed", "Arial Narrow", sans-serif;
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+}
+
+.diary-archive-copy {
+  display: grid;
+  gap: 0.08rem;
+  min-width: 0;
+}
+
+.diary-archive-copy strong {
+  overflow-wrap: anywhere;
+  color: inherit;
+  font-family: Georgia, "Microsoft YaHei", serif;
+  font-size: 0.67rem;
+  font-weight: 500;
+}
+
+.diary-archive-copy > span {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.51rem;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.diary-archive-status {
+  align-self: start;
+  border: 1px solid rgba(216, 201, 174, 0.16);
+  padding: 0.12rem 0.2rem;
+  color: #92887a;
+  font-size: 0.44rem;
+  white-space: nowrap;
+}
+
+.diary-archive-entry.unlocked .diary-archive-status {
+  border-color: rgba(214, 181, 117, 0.45);
+  color: #e1c58e;
+}
+
+.hako-secret-location-card {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: 0.7rem;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid rgba(165, 130, 77, 0.42);
+  padding: 0.42rem;
+  color: var(--paper);
+  background:
+    radial-gradient(circle at 18% 50%, rgba(146, 54, 50, 0.16), transparent 45%),
+    rgba(8, 7, 6, 0.34);
+  text-align: left;
+}
+
+.hako-secret-location-card:hover,
+.hako-secret-location-card:focus-visible {
+  border-color: rgba(214, 181, 117, 0.72);
+  background-color: rgba(101, 70, 36, 0.15);
+}
+
+.hako-secret-location-card > img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  filter: drop-shadow(0 0.2rem 0.35rem rgba(0, 0, 0, 0.45));
+}
+
+.hako-secret-location-copy {
+  display: grid;
+  gap: 0.16rem;
+  min-width: 0;
+}
+
+.hako-secret-location-copy small {
+  color: var(--brass);
+  font-size: 0.48rem;
+  letter-spacing: 0.06em;
+}
+
+.hako-secret-location-copy strong {
+  overflow-wrap: anywhere;
+  color: var(--paper);
+  font-family: Georgia, "Microsoft YaHei", serif;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.hako-secret-location-copy span {
+  overflow-wrap: anywhere;
+  color: var(--paper-deep);
+  font-size: 0.61rem;
+  line-height: 1.42;
+}
+
+.hako-secret-location-copy em {
+  color: #d9b978;
+  font-size: 0.54rem;
+  font-style: normal;
+  line-height: 1.4;
+}
+
 .sidebar-actions {
   display: grid;
   gap: 0.65rem;
@@ -3501,6 +3696,17 @@ input:focus {
   font-size: 0.64rem;
   line-height: 1.55;
   letter-spacing: 0.035em;
+}
+
+.visitor-item-inspect-diary-pending {
+  overflow-wrap: anywhere;
+  border-left: 2px solid rgba(214, 181, 117, 0.5);
+  margin: 0.85rem 0 0;
+  padding: 0.48rem 0.6rem;
+  color: #d8c5a6;
+  background: rgba(165, 130, 77, 0.08);
+  font-size: 0.62rem;
+  line-height: 1.55;
 }
 
 .visitor-item-inspect-actions {

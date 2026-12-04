@@ -677,6 +677,164 @@ test("Hako position and legal targets are exposed only to the Hako player", () =
   assert.deepEqual(visitorView.board?.availableMoves, []);
 });
 
+test("Hako private sidebar tracks Shadow, Diary unlocks, Power locations, and privacy", () => {
+  const setup = createManagerWithStoryState(
+    (board, story) => {
+      for (const tileIds of Object.values(story.slots)) {
+        const index = tileIds.indexOf("ST-HAKO-01");
+        if (index >= 0) {
+          tileIds.splice(index, 1);
+        }
+      }
+      const studySlot = board.shadowSlots.find(
+        (slot) => slot.roomId === "study",
+      );
+      assert.ok(studySlot);
+      story.slots[studySlot.shadowId] = [
+        ...(story.slots[studySlot.shadowId] ?? []),
+        "ST-HAKO-01",
+      ];
+      story.hakoShadowId = studySlot.shadowId;
+      board.hakoRoomId = "study";
+      story.diaryTiles = ["ST-DIARY-01", "ST-DIARY-02"];
+    },
+    () => {
+      const powers = createPowerState({
+        shuffle: (values) => [...values],
+        initialHand: ["P01", "P02", "P10"],
+      });
+      powers.drawPile = powers.drawPile.filter(
+        (cardId) => cardId !== "P03" && cardId !== "P04",
+      );
+      powers.setPowers.left = "P03";
+      powers.outOfPlay = [
+        {
+          cardId: "P04",
+          originalSlot: "left",
+          sourcePlayerId: "phase-three-fixture",
+          actionId: "phase-three-out-of-play",
+          turnId: "fixture-turn",
+          gameRound: 1,
+        },
+      ];
+      powers.p10State.usedThisGame = true;
+      return powers;
+    },
+  );
+  const players = createThreePlayerRoom(setup.rooms);
+  setup.rooms.startGame("TEST24", players.host.session.playerId);
+  const hakoId = players.third.session.playerId;
+  const hakoView = setup.rooms.getSnapshot("TEST24", hakoId);
+  const privateInfo = hakoView.hakoPrivateInfo;
+  assert.ok(privateInfo);
+  assert.equal(privateInfo.currentRoomId, "study");
+  assert.equal(privateInfo.currentRoomName, "Study");
+  assert.ok(privateInfo.currentShadowId);
+  assert.ok(privateInfo.currentShadowLabel);
+  assert.ok(privateInfo.currentShadowPosition >= 1);
+  assert.equal(privateInfo.hakoTile.id, "ST-HAKO-01");
+  assert.equal(privateInfo.diaryArchive.unlockedCount, 2);
+  assert.equal(privateInfo.diaryArchive.entries.length, 10);
+  assert.deepEqual(
+    privateInfo.diaryArchive.entries.map((entry) => [
+      entry.diaryId,
+      entry.power.id,
+    ]),
+    Array.from({ length: 10 }, (_, index) => [
+      `D${String(index + 1).padStart(2, "0")}`,
+      `P${String(index + 1).padStart(2, "0")}`,
+    ]),
+  );
+  const byPower = Object.fromEntries(
+    privateInfo.diaryArchive.entries.map((entry) => [
+      entry.power.id,
+      entry,
+    ]),
+  );
+  assert.equal(byPower.P01?.powerState, "hand");
+  assert.equal(byPower.P02?.activationBlockedByUnlockedCount, true);
+  assert.equal(byPower.P03?.powerState, "left-slot");
+  assert.equal(byPower.P04?.powerState, "out-of-play");
+  assert.equal(byPower.P10?.powerState, "used");
+  assert.equal(byPower.P05?.powerState, "not-acquired");
+
+  for (const visitor of [players.host, players.second]) {
+    const visitorView = setup.rooms.getSnapshot(
+      "TEST24",
+      visitor.session.playerId,
+    );
+    assert.equal(visitorView.hakoPrivateInfo, null);
+    const json = JSON.stringify(visitorView);
+    assert.equal(
+      json.includes(
+        `"currentShadowId":"${privateInfo.currentShadowId}"`,
+      ),
+      false,
+    );
+    assert.equal(json.includes("hakoShadowId"), false);
+    assert.equal(json.includes("diaryArchive"), false);
+    assert.equal(json.includes("currentShadowLabel"), false);
+    assert.equal(json.includes("currentShadowPosition"), false);
+    assert.equal(json.includes("hakoTile"), false);
+    assert.equal(json.includes("unlockedPowerIds"), false);
+    assert.equal(json.includes("powerState"), false);
+    assert.equal(
+      visitorView.log.join("\n").includes(privateInfo.currentShadowId),
+      false,
+    );
+  }
+
+  const reconnected = setup.rooms.reconnect(
+    {
+      roomCode: "TEST24",
+      playerId: hakoId,
+      reconnectToken: players.third.session.reconnectToken,
+    },
+    "socket-phase-three-hako-reconnect",
+  ).snapshot;
+  assert.deepEqual(
+    reconnected.hakoPrivateInfo,
+    privateInfo,
+  );
+
+  enterHakoTurn(setup.rooms, players.host, players.second);
+  advanceHakoToMove(setup.rooms, hakoId, "phase-three-location");
+  const targetSlot = setup
+    .getBoard()
+    .shadowSlots.find(
+      (slot) =>
+        slot.roomId === "red-bedroom" &&
+        slot.shadowId !== privateInfo.currentShadowId,
+    );
+  assert.ok(targetSlot);
+  setup.rooms.previewHakoMove("TEST24", hakoId, "red-bedroom");
+  const moved = setup.rooms.performAction("TEST24", hakoId, {
+    type: "hako.move",
+    roomId: "red-bedroom",
+    shadowId: targetSlot.shadowId,
+    flipFaceDown: [],
+    actionId: "phase-three-hako-move",
+  });
+  assert.equal(
+    moved.snapshot.hakoPrivateInfo?.currentShadowId,
+    targetSlot.shadowId,
+  );
+  assert.equal(
+    moved.snapshot.hakoPrivateInfo?.currentShadowPosition,
+    setup
+      .getBoard()
+      .shadowSlots.filter((slot) => slot.roomId === "red-bedroom")
+      .findIndex((slot) => slot.shadowId === targetSlot.shadowId) + 1,
+  );
+  assert.equal(
+    setup.rooms.getSnapshot(
+      "TEST24",
+      players.host.session.playerId,
+    ).hakoPrivateInfo,
+    null,
+  );
+});
+
 test("Hako preview is private, requires Hako identity, and can be cancelled", () => {
   const { rooms, host, second, third } = createThreePlayerRoom();
   rooms.startGame("TEST24", host.session.playerId);

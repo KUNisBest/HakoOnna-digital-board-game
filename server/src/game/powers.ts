@@ -130,7 +130,7 @@ export interface TimeOfDespairMoveResolution {
   state: PowerState;
   outcome: TimeOfDespairMoveOutcome;
 }
-const BASIC_POWER_IDS = [
+export const BASIC_POWER_IDS = [
   "P01",
   "P02",
   "P03",
