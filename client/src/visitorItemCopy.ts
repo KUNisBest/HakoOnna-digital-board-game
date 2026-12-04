@@ -20,6 +20,18 @@ export const OFFICIAL_CHINESE_NOTICE =
 export const PRIVATE_HOUSE_RULE_NOTICE =
   "私人房规 · 用户确认规则";
 
+export const VISITOR_ITEM_SAME_ROOM_DEATH_WARNING_EN =
+  "IF THE HAKO ONNA IS IN YOUR ROOM, YOU DIE. THE ITEM DOES NOT RESOLVE.";
+
+export const VISITOR_ITEM_SAME_ROOM_DEATH_WARNING_ZH =
+  "如果箱女与你同房，你会死亡；物品效果不会结算。";
+
+export const V13_SAME_ROOM_DIARY_DEATH_WARNING_EN =
+  "IF THE HAKO ONNA IS IN YOUR ROOM AND THE CHOSEN SHADOW CONTAINS A DIARY, YOU DIE. INFRARED GOGGLES DOES NOT RESOLVE.";
+
+export const V13_SAME_ROOM_DIARY_DEATH_WARNING_ZH =
+  "如果箱女与你同房，且你选择查看的暗格包含 Diary，你会死亡；红外护目镜效果不会结算。";
+
 export interface VisitorItemInspectCopy {
   id: string;
   titleEn: string;
@@ -95,8 +107,6 @@ interface PrivateHouseRuleCopy {
   titleEn: string;
   titleZh: string;
   effectEn: string;
-  warningEn: string;
-  warningZh: string;
 }
 
 const PRIVATE_HOUSE_RULE_COPY: Readonly<
@@ -107,34 +117,58 @@ const PRIVATE_HOUSE_RULE_COPY: Readonly<
     titleZh: "相机",
     effectEn:
       "Choose any public room. You learn only whether that room currently contains at least one Diary tile in a Shadow. You do not learn its number, Shadow, count, stack order, or any other tile type.",
-    warningEn:
-      "IF THE HAKO ONNA IS IN YOUR ROOM, YOU DIE. THE ITEM DOES NOT RESOLVE.",
-    warningZh: "如果箱女与你同房，你会死亡；物品效果不会结算。",
   },
   V05: {
     titleEn: "Flashlight",
     titleZh: "手电筒",
     effectEn:
       "Choose one occupied Shadow in your current room. You privately inspect every tile stacked there. Do not trigger, take, move, or change any tile. Finding an enemy does not kill you, but ends this item action immediately.",
-    warningEn:
-      "IF THE HAKO ONNA IS IN YOUR ROOM, YOU DIE. THE ITEM DOES NOT RESOLVE.",
-    warningZh: "如果箱女与你同房，你会死亡；物品效果不会结算。",
   },
   V06: {
     titleEn: "Crowbar",
     titleZh: "撬棍",
     effectEn:
       "If a Door Barrier is attached to a connection from your current room, remove it. Cannot be used without a legal Barrier. Removing it does not alter P03's activation history.",
-    warningEn:
-      "IF THE HAKO ONNA IS IN YOUR ROOM, YOU DIE. THE ITEM DOES NOT RESOLVE.",
-    warningZh: "如果箱女与你同房，你会死亡；物品效果不会结算。",
   },
+});
+
+interface VisitorItemWarning {
+  warningEn: string;
+  warningZh: string;
+}
+
+const SAME_ROOM_DEATH_WARNING: VisitorItemWarning = Object.freeze({
+  warningEn: VISITOR_ITEM_SAME_ROOM_DEATH_WARNING_EN,
+  warningZh: VISITOR_ITEM_SAME_ROOM_DEATH_WARNING_ZH,
+});
+
+const V13_SAME_ROOM_DIARY_DEATH_WARNING: VisitorItemWarning =
+  Object.freeze({
+    warningEn: V13_SAME_ROOM_DIARY_DEATH_WARNING_EN,
+    warningZh: V13_SAME_ROOM_DIARY_DEATH_WARNING_ZH,
+  });
+
+const VISITOR_ITEM_WARNING_BY_ID: Readonly<
+  Record<string, VisitorItemWarning>
+> = Object.freeze({
+  V01: SAME_ROOM_DEATH_WARNING,
+  V02: SAME_ROOM_DEATH_WARNING,
+  V03: SAME_ROOM_DEATH_WARNING,
+  V04: SAME_ROOM_DEATH_WARNING,
+  V05: SAME_ROOM_DEATH_WARNING,
+  V06: SAME_ROOM_DEATH_WARNING,
+  V07: SAME_ROOM_DEATH_WARNING,
+  V08: SAME_ROOM_DEATH_WARNING,
+  V10: SAME_ROOM_DEATH_WARNING,
+  V11: SAME_ROOM_DEATH_WARNING,
+  V13: V13_SAME_ROOM_DIARY_DEATH_WARNING,
 });
 
 export function visitorItemInspectCopy(
   card: VisitorItemCardSnapshot,
 ): VisitorItemInspectCopy {
   const houseRule = PRIVATE_HOUSE_RULE_COPY[card.id];
+  const warning = VISITOR_ITEM_WARNING_BY_ID[card.id] ?? null;
   if (houseRule) {
     return {
       id: card.id,
@@ -143,8 +177,8 @@ export function visitorItemInspectCopy(
       effectEn: houseRule.effectEn,
       effectZh:
         card.houseRule?.houseRuleText ?? "中文提示待补",
-      warningEn: houseRule.warningEn,
-      warningZh: houseRule.warningZh,
+      warningEn: warning?.warningEn ?? null,
+      warningZh: warning?.warningZh ?? null,
       translationStatus: "private-house-rule",
     };
   }
@@ -166,8 +200,8 @@ export function visitorItemInspectCopy(
     effectZh:
       official?.effectZh ||
       "中文提示待补",
-    warningEn: null,
-    warningZh: null,
+    warningEn: warning?.warningEn ?? null,
+    warningZh: warning?.warningZh ?? null,
     translationStatus: "official-text-with-unofficial-zh",
   };
 }

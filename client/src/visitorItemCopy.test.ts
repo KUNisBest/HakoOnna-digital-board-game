@@ -1,12 +1,20 @@
 import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import test from "node:test";
 
 import type { VisitorItemCardSnapshot } from "@hako/shared";
 
+import { CardInspectWarning } from "./CardInspectWarning.ts";
+import { visitorItemInspectContent } from "./cardInspectCopy.ts";
 import {
   OFFICIAL_CHINESE_NOTICE,
   PRIVATE_HOUSE_RULE_NOTICE,
   VISITOR_ITEM_INSPECT_IDS,
+  VISITOR_ITEM_SAME_ROOM_DEATH_WARNING_EN,
+  VISITOR_ITEM_SAME_ROOM_DEATH_WARNING_ZH,
+  V13_SAME_ROOM_DIARY_DEATH_WARNING_EN,
+  V13_SAME_ROOM_DIARY_DEATH_WARNING_ZH,
   visitorItemInspectCopy,
 } from "./visitorItemCopy.ts";
 
@@ -98,6 +106,25 @@ test("unknown and unimplemented cards do not receive guessed effects", () => {
     assert.equal(copy.effectZh, "中文提示待补");
     assert.match(copy.effectEn, /unavailable/i);
     assert.doesNotMatch(copy.effectZh, /相机|手电筒|撬棍|护目镜/);
+    assert.equal(copy.warningEn, null);
+    assert.equal(copy.warningZh, null);
+  }
+});
+
+test("official Visitor Items share the same-room death warning", () => {
+  for (const id of ["V01", "V02", "V03", "V07", "V08", "V10", "V11"]) {
+    const copy = visitorItemInspectCopy(officialCard(id));
+
+    assert.equal(
+      copy.warningEn,
+      VISITOR_ITEM_SAME_ROOM_DEATH_WARNING_EN,
+      `${id} English warning`,
+    );
+    assert.equal(
+      copy.warningZh,
+      VISITOR_ITEM_SAME_ROOM_DEATH_WARNING_ZH,
+      `${id} Chinese warning`,
+    );
   }
 });
 
@@ -107,8 +134,14 @@ test("V04-V06 are marked as private house rules with art and source text", () =>
 
     assert.equal(copy.translationStatus, "private-house-rule");
     assert.equal(copy.effectZh, HOUSE_RULE_TEXTS[id]);
-    assert.match(copy.warningEn ?? "", /YOU DIE/);
-    assert.ok(copy.warningZh);
+    assert.equal(
+      copy.warningEn,
+      VISITOR_ITEM_SAME_ROOM_DEATH_WARNING_EN,
+    );
+    assert.equal(
+      copy.warningZh,
+      VISITOR_ITEM_SAME_ROOM_DEATH_WARNING_ZH,
+    );
     assert.equal(
       PRIVATE_HOUSE_RULE_NOTICE,
       "私人房规 · 用户确认规则",
@@ -119,6 +152,44 @@ test("V04-V06 are marked as private house rules with art and source text", () =>
     visitorItemInspectCopy(houseRuleCard("V06")).effectEn,
     /Cannot be used without a legal Barrier/,
   );
+});
+
+test("V13 uses its Diary-target warning instead of the ordinary warning", () => {
+  const copy = visitorItemInspectCopy(officialCard("V13"));
+
+  assert.equal(copy.warningEn, V13_SAME_ROOM_DIARY_DEATH_WARNING_EN);
+  assert.equal(copy.warningZh, V13_SAME_ROOM_DIARY_DEATH_WARNING_ZH);
+  assert.match(copy.warningEn ?? "", /CHOSEN SHADOW CONTAINS A DIARY/);
+  assert.match(copy.warningZh ?? "", /选择查看的暗格包含 Diary/);
+  assert.notEqual(
+    copy.warningEn,
+    VISITOR_ITEM_SAME_ROOM_DEATH_WARNING_EN,
+  );
+  assert.notEqual(
+    copy.warningZh,
+    VISITOR_ITEM_SAME_ROOM_DEATH_WARNING_ZH,
+  );
+});
+
+test("V09 and V12 do not receive guessed warnings", () => {
+  for (const id of ["V09", "V12"]) {
+    const copy = visitorItemInspectCopy(card(id));
+
+    assert.equal(copy.warningEn, null);
+    assert.equal(copy.warningZh, null);
+  }
+});
+
+test("unified inspection content preserves Visitor Item warnings", () => {
+  for (const id of ["V01", "V04", "V13"]) {
+    const snapshot =
+      id === "V04" ? houseRuleCard(id) : officialCard(id);
+    const copy = visitorItemInspectCopy(snapshot);
+    const content = visitorItemInspectContent(snapshot);
+
+    assert.equal(content.warningEn, copy.warningEn);
+    assert.equal(content.warningZh, copy.warningZh);
+  }
 });
 
 test("official cards use current official text and an unofficial Chinese notice", () => {
@@ -132,4 +203,24 @@ test("official cards use current official text and an unofficial Chinese notice"
     );
   }
   assert.equal(OFFICIAL_CHINESE_NOTICE, "中文提示 · 非官方译文");
+});
+
+test("shared warning component renders red warning text and no empty bar", () => {
+  const warningHtml = renderToStaticMarkup(
+    createElement(CardInspectWarning, {
+      warning: visitorItemInspectCopy(
+        officialCard("V01"),
+      ).warningEn,
+    }),
+  );
+  const emptyHtml = renderToStaticMarkup(
+    createElement(CardInspectWarning, { warning: null }),
+  );
+
+  assert.match(
+    warningHtml,
+    /class="visitor-item-inspect-warning"/,
+  );
+  assert.match(warningHtml, /IF THE HAKO ONNA IS IN YOUR ROOM/);
+  assert.equal(emptyHtml, "");
 });

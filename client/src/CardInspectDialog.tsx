@@ -11,6 +11,7 @@ import type {
   CardInspectAction,
   CardInspectContent,
 } from "./cardInspectCopy.ts";
+import { CardInspectWarning } from "./CardInspectWarning.ts";
 
 type InspectionLanguage = "en" | "zh";
 
@@ -233,15 +234,14 @@ export function CardInspectDialog({
                 : "ENGLISH · ORIGINAL CARD FACE"}
             </p>
             <p className="visitor-item-inspect-effect">{rule}</p>
-            {warning ? (
-              <p className="visitor-item-inspect-warning">{warning}</p>
-            ) : null}
             {content.linkedDiary ? (
               <p className="visitor-item-inspect-diary-pending">
                 {content.linkedDiary.narrativeNotice}
               </p>
             ) : null}
           </div>
+
+          <CardInspectWarning warning={warning} />
 
           <footer className="visitor-item-inspect-actions">
             <p aria-live="polite">

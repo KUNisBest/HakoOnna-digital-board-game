@@ -89,6 +89,8 @@ test("V04-V06 inspection keeps the private house-rule version visible", () => {
   assert.equal(content.source, "private-house-rule");
   assert.match(content.sourceLabel, /私人房规/);
   assert.match(content.sourceLabel, /v0\.1/);
+  assert.match(content.warningEn ?? "", /YOU DIE/);
+  assert.match(content.warningZh ?? "", /你会死亡/);
 });
 
 test("Diary has its P mapping but no invented narrative", () => {
